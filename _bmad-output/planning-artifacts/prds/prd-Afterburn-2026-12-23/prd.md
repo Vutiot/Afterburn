@@ -15,7 +15,7 @@ Two smugglers chase one stolen cargo through a huge arena, with no guns. They wi
 
 The first playable answers one question: **is it fun to fly and shove someone into a wall?** If the answer is no, flight is reworked before anything is added.
 
-**Player journey.** Al hosts a match and a friend joins from another PC on the same network. Both race to point A. The friend grabs the Cargo first, and Al hunts them through walls with the hunt camera. In a tight passage Al cuts the engines, drops below the friend, relights and uses the Force Field. The friend hits the rock and is destroyed. Al takes the Cargo, reaches point B and wins the round. The next one starts within seconds.
+**Player journey.** Al hosts a match and a friend joins from another PC on the same network. Both search for the hidden Cargo. The friend finds it first, everyone can now see it, and Al hunts them through walls with the hunt camera. In a tight passage Al cuts the engines, drops below the friend, relights and uses the Force Field. The friend hits the rock and is destroyed. Al takes the Cargo, reaches point B and wins the round. The next one starts within seconds.
 
 ## 2. Glossary
 
@@ -27,7 +27,7 @@ The first playable answers one question: **is it fun to fly and shove someone in
 - **Force Field**: the only power in this version. Pushes opponents away at short range.
 - **Cargo**: the single object both teams fight over.
 - **Carrier**: the player holding the Cargo.
-- **Point A / Point B**: where the Cargo starts / where it must be delivered.
+- **Point A / Point B**: where the Cargo starts, hidden from the team starts / where it must be delivered.
 - **Round**: from the start until a delivery. **Match**: a series of Rounds.
 
 ## 3. Functional Requirements
@@ -94,11 +94,15 @@ The first playable answers one question: **is it fun to fly and shove someone in
 - Tight passages help to lose a pursuer. None is a faster route to Point A or Point B.
 
 **FR-14: Cameras.** A player can switch with one button between a chase camera behind the Ship and a hunt camera that keeps the Cargo in view.
+- The hunt camera is available once the Cargo has been picked up in the Round, so it never gives away the hiding place. `[ASSUMPTION]`
 - The camera keeps the world's "down" at the bottom of the screen.
 - Distance and field of view can be adjusted.
 
-**FR-15: Essential information.** A player can always see the Cargo's position through walls, their Hull, their cooldowns and whether their Engines are on.
-- When the Cargo is off screen, an indicator points to it.
+**FR-15: Essential information.** A player can always see their Hull, their cooldowns and whether their Engines are on. Once the Cargo has been picked up, every player also sees its position through walls.
+- Before the first pick-up of a Round, nothing shows where the Cargo is: players must find it by sight.
+- From the first pick-up, when the Cargo is off screen, an indicator points to it.
+- If the Carrier drops the Cargo or is destroyed, it stays visible through walls until the end of the Round. `[ASSUMPTION]`
+- The next Round starts with the Cargo hidden again.
 
 ### 3.5 Playing Together
 
@@ -139,7 +143,9 @@ Rules such as damage, cooldowns, Cargo ownership and scoring are checked by auto
 
 ## 7. Open Questions
 
-1. Can a Carrier stall by hiding? The Cargo is visible through walls, so no rule is planned; check in step 3.
+1. Can a Carrier stall by hiding? The Cargo is visible through walls once picked up, so no rule is planned; check in step 3.
 2. Is an arena this large still exciting with only two players? Check in step 2.
 3. Should the Hull repair itself after a few seconds of clean flying? It does not in this version.
 4. Does the early "ejection zone" idea still have a place? Decide after step 3.
+5. Does the search for the Cargo stay short and fun, or can it drag on? Check in step 3.
+6. If an arena has several hiding places, how is the one for each Round chosen? It must respect "No hidden chance" and be equally fair to both teams. Decide before step 3.
