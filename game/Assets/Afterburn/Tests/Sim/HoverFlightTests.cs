@@ -51,6 +51,47 @@ namespace Afterburn.Sim.Tests
             Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(maxSpeed * 0.95f));
         }
 
+        // The next four tests hold the response Al asked for after the first flight. If Al tunes
+        // flight to answer more slowly on purpose, change these times too.
+        [Test]
+        public void ShipIsAlmostAtMaxSpeedAtOnce([ValueSource(nameof(Directions))] Vector3 direction)
+        {
+            using var world = new FlightWorld();
+            world.Run(new ShipInput(direction.ToNumerics()), 0.2f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(FlightWorld.Tuning.Flight.MaxSpeed * 0.9f));
+        }
+
+        [Test]
+        public void ShipStopsQuicklyFromMaxSpeed()
+        {
+            using var world = new FlightWorld();
+            world.Run(new ShipInput(Forward), 2f);
+            world.Run(ShipInput.None, 0.45f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(FlightWorld.Tuning.Flight.MaxSpeed * 0.02f));
+        }
+
+        [Test]
+        public void ShipChangesDirectionQuicklyAtMaxSpeed([Values(90f, 180f)] float angle)
+        {
+            var newDirection = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+            using var world = new FlightWorld();
+            world.Run(new ShipInput(Forward), 2f);
+            world.Run(new ShipInput(newDirection.ToNumerics()), 0.4f);
+            Assert.That(Vector3.Dot(world.Ship.Velocity, newDirection),
+                Is.GreaterThan(FlightWorld.Tuning.Flight.MaxSpeed * 0.9f));
+        }
+
+        [Test]
+        public void TurningStartsAndStopsSharply([Values(-1f, 1f)] float yaw)
+        {
+            var fullSpeed = FlightWorld.Tuning.Flight.YawSpeed * Mathf.Deg2Rad;
+            using var world = new FlightWorld();
+            world.Run(new ShipInput(default, yaw), 0.1f);
+            Assert.That(world.Ship.AngularVelocity.y * yaw, Is.GreaterThan(fullSpeed * 0.95f));
+            world.Run(ShipInput.None, 0.1f);
+            Assert.That(world.Ship.AngularVelocity.magnitude, Is.LessThan(fullSpeed * 0.05f));
+        }
+
         [Test]
         public void MaxSpeedHoldsWhileTurningAndChangingDirection()
         {
@@ -88,7 +129,7 @@ namespace Afterburn.Sim.Tests
             var level = -Mathf.Sin(noseUp * Mathf.Deg2Rad);
             var forward = new ShipInput(new Numerics.Vector3(0f, level, 1f));
             var hit = false;
-            for (var tick = FlightWorld.Ticks(8f); tick > 0 && !hit; tick--)
+            for (var tick = FlightWorld.Ticks(12f); tick > 0 && !hit; tick--)
             {
                 var speed = world.Ship.Velocity.magnitude;
                 world.Step(forward);
@@ -115,7 +156,7 @@ namespace Afterburn.Sim.Tests
         public void PitchTurnsAtTheTunedSpeed([Values(-1f, 1f)] float pitch)
         {
             using var world = new FlightWorld();
-            world.Run(new ShipInput(default, 0f, pitch), 0.35f);
+            world.Run(new ShipInput(default, 0f, pitch), 0.2f);
             var expected = -pitch * FlightWorld.Tuning.Flight.PitchSpeed * Mathf.Deg2Rad;
             Assert.That(world.Ship.AngularVelocity.x, Is.EqualTo(expected).Within(0.1f));
         }

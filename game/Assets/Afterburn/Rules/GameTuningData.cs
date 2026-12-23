@@ -11,6 +11,7 @@ namespace Afterburn.Rules
     {
         public int TicksPerSecond;
         public FlightTuning Flight = new FlightTuning();
+        public LeanTuning Lean = new LeanTuning();
         public CameraTuning Camera = new CameraTuning();
         public ControlsTuning Controls = new ControlsTuning();
     }
@@ -54,6 +55,15 @@ namespace Afterburn.Rules
                 return "SpinResistance must be at least 1.";
             return null;
         }
+    }
+
+    /// <summary>Presentation only: how far the visible Ship leans, in degrees. Its real rotation stays level.</summary>
+    [Serializable]
+    public sealed class LeanTuning
+    {
+        public float TurnAngle;
+        public float StrafeAngle;
+        public float Response;
     }
 
     /// <summary>Presentation only: the simulation never reads this.</summary>

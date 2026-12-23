@@ -53,6 +53,7 @@ namespace Afterburn.Client
                 unspentSeconds -= ticks * simulation.TickSeconds;
             }
 
+            shipView.UpdateLean(tuning.Values, Time.deltaTime);
             shipView.Show(Mathf.Clamp01(unspentSeconds / simulation.TickSeconds));
             followCamera.Follow(shipView.transform, tuning.Values.Camera, Time.deltaTime);
         }

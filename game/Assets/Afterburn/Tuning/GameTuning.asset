@@ -15,23 +15,27 @@ MonoBehaviour:
   values:
     TicksPerSecond: 120
     Flight:
-      MaxSpeed: 40
-      Acceleration: 45
-      Braking: 60
-      MoveResponse: 5
-      YawSpeed: 170
-      PitchSpeed: 130
+      MaxSpeed: 80
+      Acceleration: 600
+      Braking: 270
+      MoveResponse: 18
+      YawSpeed: 320
+      PitchSpeed: 200
       MaxPitch: 80
-      TurnAcceleration: 1500
-      TurnResponse: 14
-      LevelingResponse: 5
+      TurnAcceleration: 7000
+      TurnResponse: 40
+      LevelingResponse: 8
       SpinResistance: 5
+    Lean:
+      TurnAngle: 45
+      StrafeAngle: 35
+      Response: 12
     Camera:
       Distance: 11
       Height: 3
       LookAhead: 8
       FieldOfView: 75
-      FollowResponse: 9
+      FollowResponse: 14
     Controls:
       MouseDegreesPerPixel: 0.12
       MouseCarrySeconds: 0.1

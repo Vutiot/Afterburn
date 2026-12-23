@@ -23,7 +23,8 @@ namespace Afterburn.Rules
             // Sideways and forward follow the Ship; vertical follows the world, like the camera.
             var direction = Vector3.Transform(horizontalInput, rotation) + Vector3.UnitY * input.Move.Y;
             var wanted = LimitLength(direction, 1f) * tuning.MaxSpeed;
-            var limit = input.Move == Vector3.Zero ? tuning.Braking : tuning.Acceleration;
+            // Between the two for a partly pushed stick, so there is no jump when it is released.
+            var limit = tuning.Braking + (tuning.Acceleration - tuning.Braking) * input.Move.Length();
             return Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds);
         }
 
