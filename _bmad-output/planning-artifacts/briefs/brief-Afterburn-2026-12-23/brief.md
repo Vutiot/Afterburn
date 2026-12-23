@@ -24,7 +24,7 @@ Rocket League is loved here for three things: everyone starts equal, nothing is 
 1. Both teams race to point A for the one cargo.
 2. Whoever takes it becomes the prey, visible to everyone through walls.
 3. Everyone else hunts the carrier and tries to push or drop them to steal the cargo.
-4. A destroyed ship returns after 3 seconds. A destroyed carrier drops the cargo.
+4. A destroyed ship returns after 3 seconds. A destroyed carrier drops the cargo, and a carrier can also drop it on purpose, for instance to pass it to a teammate as a diversion.
 5. Delivering to point B wins the round.
 
 Every ship can always ram, dash to dodge, and throw a cushion to soften a crash, its own or a teammate's. Whether the cushion stays permanent will be settled by playtesting.
@@ -89,5 +89,4 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 - Can the same power be drawn twice in a row?
 - Does a permanent cushion make crashes too easy to survive? It may need a limit, such as one per life.
 - Does the early "ejection zone" idea survive now that delivery wins the round?
-- How many rounds make a match?
 - What happens when the carrier hides or stops?

@@ -1,13 +1,13 @@
 ---
 title: "PRD: Afterburn, First Playable"
-status: draft
+status: final
 created: 2026-12-23
 updated: 2026-12-23
 ---
 
 # PRD: Afterburn, First Playable
 
-This PRD covers only the first playable version of Afterburn. It builds on the [product brief](../../briefs/brief-Afterburn-2026-12-23/brief.md), which holds the wider vision. Technical choices belong in the architecture. Items marked `[ASSUMPTION]` were inferred and are listed in section 8. Items marked *(tunable)* are starting values to adjust by playing.
+This PRD covers only the first playable version of Afterburn. It builds on the [product brief](../../briefs/brief-Afterburn-2026-12-23/brief.md), which holds the wider vision. Technical choices belong in the architecture. Items marked *(tunable)* are starting values to adjust by playing.
 
 ## 1. Vision and Purpose
 
@@ -45,7 +45,7 @@ The first playable answers one question: **is it fun to fly and shove someone in
 
 **FR-3: Dash.** A player can Dash in the direction they are steering, to dodge or attack.
 - The Dash has a cooldown of 2 seconds *(tunable)*.
-- `[ASSUMPTION]` It gives no invulnerability, and using it with Engines off relights them.
+- It gives no invulnerability, and using it with Engines off relights them.
 
 ### 3.2 Impacts and Destruction
 
@@ -55,10 +55,10 @@ The first playable answers one question: **is it fun to fly and shove someone in
 - The same impact always causes the same damage, for every Ship.
 
 **FR-5: Floor.** Crashing into the bottom of the arena destroys the Ship.
-- `[ASSUMPTION]` A slow, controlled touch is safe.
+- A slow, controlled touch is safe.
 
 **FR-6: Ram.** Two Ships that collide push each other according to their speed and direction.
-- `[ASSUMPTION]` The collision itself causes no Hull damage. The danger is where it sends you.
+- The collision itself causes no Hull damage. The danger is where it sends you.
 
 **FR-7: Force Field.** A player can push away every opponent within short range.
 - The push is strongest up close and has no effect beyond its range.
@@ -74,14 +74,16 @@ The first playable answers one question: **is it fun to fly and shove someone in
 - There is never more than one Cargo or one Carrier.
 - Speed, handling and damage are exactly the same with or without the Cargo.
 
-**FR-10: Drop.** When the Carrier is destroyed, the Cargo is released where it happened, and any player can take it.
-- `[ASSUMPTION]` It floats in place and always stays reachable. A Carrier cannot drop it on purpose.
+**FR-10: Drop.** The Cargo is released where the Carrier is destroyed, or whenever the Carrier chooses to drop it. Any player can then take it.
+- It floats in place and always stays reachable.
+- A player who drops it on purpose cannot pick it up again for 1 second *(tunable)*, so a teammate or opponent right behind can take it.
+- In team matches, this will allow handing the Cargo to a teammate as a diversion.
 
 **FR-11: Delivery.** The Carrier wins the Round by reaching Point B with the Cargo.
 - Both teams deliver to the same Point B.
 - At the start, both teams are equally far from Point A, and Point B favours neither side.
 
-**FR-12: Match flow.** A Match is won by the first player to win 3 Rounds `[ASSUMPTION]` *(tunable)*.
+**FR-12: Match flow.** A Match is won by the first player to win 3 Rounds *(tunable)*.
 - The next Round starts within 5 seconds, with players, Cargo and Hulls reset.
 - The score is visible, and a rematch can be started from the end screen.
 
@@ -141,11 +143,3 @@ Rules such as damage, cooldowns, Cargo ownership and scoring are checked by auto
 2. Is an arena this large still exciting with only two players? Check in step 2.
 3. Should the Hull repair itself after a few seconds of clean flying? It does not in this version.
 4. Does the early "ejection zone" idea still have a place? Decide after step 3.
-
-## 8. Assumptions to Confirm
-
-- FR-3: the Dash gives no invulnerability and relights the Engines.
-- FR-5: a slow touch on the floor is safe.
-- FR-6: Ramming causes no direct damage.
-- FR-10: the Cargo floats where the Carrier was destroyed and cannot be dropped on purpose.
-- FR-12: first to 3 Rounds wins the Match.
