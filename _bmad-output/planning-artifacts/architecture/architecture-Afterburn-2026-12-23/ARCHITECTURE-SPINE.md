@@ -5,7 +5,7 @@ purpose: build-substrate
 altitude: feature
 paradigm: 'host-authoritative fixed-tick simulation with a separate presentation layer'
 scope: 'The first playable version: flight, impacts, Force Field, Cargo, Rounds and 1v1 local network play'
-status: draft
+status: final
 created: '2026-12-23'
 updated: '2026-12-23'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18]
