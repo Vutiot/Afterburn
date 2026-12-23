@@ -1,0 +1,22 @@
+installation:
+  version: 6.12.4
+  installDate: 2026-12-23T14:21:45.275Z
+  lastUpdated: 2026-12-23T14:21:45.275Z
+  installShims: false
+modules:
+  - name: core
+    version: 6.12.4
+    installDate: 2026-12-23T14:21:45.147Z
+    lastUpdated: 2026-12-23T14:21:45.274Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+  - name: bmm
+    version: 6.12.4
+    installDate: 2026-12-23T14:21:45.224Z
+    lastUpdated: 2026-12-23T14:21:45.275Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+ides:
+  - claude-code

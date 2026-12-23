@@ -1,0 +1,5 @@
+- The product brief and PRD are the only durable docs; archive epics and stories once delivered.
+- Each story states what "done" looks like, how it is verified, what is out of scope, and forbidden areas.
+- Turn acceptance criteria into tests before implementation.
+- When in doubt, code and tests are the source of truth.
+- Write all code, comments and documentation in English.
