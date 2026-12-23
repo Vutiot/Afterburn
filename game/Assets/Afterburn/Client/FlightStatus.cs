@@ -10,12 +10,18 @@ namespace Afterburn.Client
         private float textHeight;
         private GUIStyle style;
 
-        public static string Describe(bool enginesOn) => enginesOn ? "Engines ON" : "Engines OFF";
+        public static string Describe(bool enginesOn, float dashSecondsLeft)
+        {
+            // Rounded up, so it never shows 0 seconds before the Dash is ready.
+            var tenths = Mathf.CeilToInt(dashSecondsLeft * 10f);
+            var dash = tenths > 0 ? $"in {tenths / 10}.{tenths % 10} s" : "READY";
+            return $"Engines {(enginesOn ? "ON" : "OFF")}     Dash {dash}";
+        }
 
         /// <summary>Call once per frame.</summary>
-        public void Show(bool enginesOn, DisplayTuning tuning)
+        public void Show(bool enginesOn, float dashSecondsLeft, DisplayTuning tuning)
         {
-            text = Describe(enginesOn);
+            text = Describe(enginesOn, dashSecondsLeft);
             textHeight = tuning.TextHeight;
         }
 

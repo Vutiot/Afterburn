@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Afterburn.Sim
 {
     /// <summary>
-    /// The only access to a Ship's physics. Every push goes through here, as an acceleration;
+    /// The only access to a Ship's physics. Every push goes through here;
     /// nothing writes velocity or position.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -34,11 +34,15 @@ namespace Afterburn.Sim
             Body.inertiaTensor *= resistance;
         }
 
-        internal void ToggleEngines()
+        internal void SwitchEngines(bool on)
         {
-            EnginesOn = !EnginesOn;
-            FallSpeed = EnginesOn ? Mathf.Max(0f, -Velocity.y) : 0f;
+            if (on && !EnginesOn)
+                FallSpeed = Mathf.Max(0f, -Velocity.y);
+            EnginesOn = on;
         }
+
+        /// <summary>A sudden push, in world space, as the speed it adds in metres per second.</summary>
+        internal void Push(Vector3 speed) => Body.AddForce(speed, ForceMode.VelocityChange);
 
         /// <summary>In world space, in metres per second squared, for the next tick only.</summary>
         internal void Accelerate(Vector3 acceleration) =>

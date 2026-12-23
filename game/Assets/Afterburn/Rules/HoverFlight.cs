@@ -15,7 +15,8 @@ namespace Afterburn.Rules
 
         /// <summary>
         /// Moves the velocity towards the one asked for. Both lie within the maximum speed and each
-        /// tick goes at most all the way, so thrust alone can never exceed that speed.
+        /// tick goes at most all the way, so thrust alone can never exceed that speed. Only a Dash can,
+        /// for a moment.
         /// </summary>
         /// <param name="fallSpeed">
         /// The downward speed that relit Engines still have to stop. It is updated for the next tick.
@@ -38,12 +39,26 @@ namespace Afterburn.Rules
                 velocity.Y += fall;
                 wanted.Y = MathF.Min(0f, wanted.Y + fallSpeed);
             }
-            return Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds)
+            return KeepDash(velocity, Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds), tuning, tickSeconds)
                 + Vector3.UnitY * ((fall - fallSpeed) / tickSeconds);
         }
 
+        /// <summary>
+        /// Normal thrust would erase a Dash almost at once. So above the maximum speed it may turn the
+        /// Ship as usual, but the speed itself only fades at its own pace.
+        /// </summary>
+        private static Vector3 KeepDash(Vector3 velocity, Vector3 acceleration, FlightTuning tuning, float tickSeconds)
+        {
+            var leastSpeed = velocity.Length() - tuning.DashFade * tickSeconds;
+            var next = velocity + acceleration * tickSeconds;
+            var nextSpeed = next.Length();
+            if (leastSpeed <= tuning.MaxSpeed || nextSpeed >= leastSpeed)
+                return acceleration;
+            return (next * (leastSpeed / nextSpeed) - velocity) / tickSeconds;
+        }
+
         /// <summary>The way the player steers, in world space, with a length of at most 1.</summary>
-        private static Vector3 SteeredDirection(in ShipInput input, Quaternion rotation)
+        public static Vector3 SteeredDirection(in ShipInput input, Quaternion rotation)
         {
             var horizontalInput = new Vector3(input.Move.X, 0f, input.Move.Z);
             // Sideways and forward follow the Ship; vertical follows the world, like the camera.

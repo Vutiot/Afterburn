@@ -19,7 +19,8 @@ namespace Afterburn.Sim.Tests
         {
             base.Setup();
             gamepad = InputSystem.AddDevice<Gamepad>();
-            world = new FlightWorld();
+            // Without a cooldown, a Dash used twice would show.
+            world = new FlightWorld(tuning: FlightWorld.TuningWith(tuning => tuning.Dash.Cooldown = 0f));
             controls = new PlayerControls(FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions"));
             runner = new TickRunner(world.Simulation, controls, FlightWorld.Tuning);
             ticks = switches = 0;
@@ -67,6 +68,28 @@ namespace Afterburn.Sim.Tests
                 RunFrame(ticksPerFrame);
             Assert.That(switches, Is.EqualTo(2));
             Assert.That(world.Ship.EnginesOn, Is.True);
+        }
+
+        [Test]
+        public void OnePressDashesOnceInAFrameOfSeveralTicks([Values(1, 2, 7)] int ticksPerFrame)
+        {
+            Press(gamepad.rightShoulder);
+            RunFrame(ticksPerFrame);
+            RunFrame(ticksPerFrame);
+            Assert.That(world.Ship.Velocity.magnitude,
+                Is.InRange(FlightWorld.Tuning.Flight.MaxSpeed, FlightWorld.Tuning.Dash.Speed));
+        }
+
+        [Test]
+        public void DashPressedDuringFramesWithoutATickIsKeptForTheNextTick()
+        {
+            RunFrame(0.3f);
+            PressAndRelease(gamepad.rightShoulder);
+            RunFrame(0.3f);
+            RunFrame(0.3f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(0f));
+            RunFrame(0.3f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(FlightWorld.Tuning.Flight.MaxSpeed));
         }
 
         [Test]

@@ -101,6 +101,9 @@ namespace Afterburn.Sim.Tests
             // The constant-braking distance, less the last tick, which the loop above leaves out.
             Assert.That(height - world.Ship.Position.y,
                 Is.GreaterThan(fall * fall / (2f * Tuning.FallRecovery) - fall * TickSeconds));
+            // It must not take longer either, unless the player dives: the timing has to be learnable.
+            if (vertical >= 0f)
+                Assert.That(-world.Ship.Velocity.y, Is.LessThan(Tuning.FallRecovery * TickSeconds * 2f));
         }
 
         [Test]

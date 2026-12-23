@@ -1,0 +1,66 @@
+using NUnit.Framework;
+
+namespace Afterburn.Rules.Tests
+{
+    public sealed class MatchStateTests
+    {
+        private const int CooldownTicks = 240;
+        private GameTuningData tuning;
+        private MatchState match;
+
+        [SetUp]
+        public void Create()
+        {
+            tuning = new GameTuningData { TicksPerSecond = 120 };
+            tuning.Dash.Cooldown = 2f;
+            match = new MatchState(2, tuning);
+        }
+
+        [Test]
+        public void DashIsReadyAtTheStart()
+        {
+            Assert.That(match.DashTicksLeft(0), Is.EqualTo(0));
+            Assert.That(match.TryDash(0), Is.True);
+        }
+
+        [Test]
+        public void DashIsReadyAgainExactlyWhenTheCooldownIsOver()
+        {
+            match.TryDash(0);
+            for (var tick = 1; tick < CooldownTicks; tick++)
+            {
+                match.EndTick();
+                Assert.That(match.DashTicksLeft(0), Is.EqualTo(CooldownTicks - tick));
+                Assert.That(match.TryDash(0), Is.False);
+            }
+            match.EndTick();
+            Assert.That(match.TryDash(0), Is.True);
+        }
+
+        [Test]
+        public void DashOnCooldownDoesNotChangeTheCooldown()
+        {
+            match.TryDash(0);
+            match.EndTick();
+            for (var press = 0; press < 5; press++)
+                match.TryDash(0);
+            Assert.That(match.DashTicksLeft(0), Is.EqualTo(CooldownTicks - 1));
+        }
+
+        [Test]
+        public void EachPlayerHasTheirOwnCooldown()
+        {
+            match.TryDash(0);
+            Assert.That(match.DashTicksLeft(1), Is.EqualTo(0));
+            Assert.That(match.TryDash(1), Is.True);
+        }
+
+        [Test]
+        public void CooldownIsCountedInTicks([Values(30, 60, 240)] int ticksPerSecond)
+        {
+            tuning.TicksPerSecond = ticksPerSecond;
+            match.TryDash(0);
+            Assert.That(match.DashTicksLeft(0), Is.EqualTo(2 * ticksPerSecond));
+        }
+    }
+}

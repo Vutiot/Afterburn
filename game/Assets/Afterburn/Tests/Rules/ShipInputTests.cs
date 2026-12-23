@@ -35,7 +35,7 @@ namespace Afterburn.Rules.Tests
         [Test]
         public void RepeatingAnInputKeepsTheSteeringButNotThePress()
         {
-            var pressed = new ShipInput(Vector3.UnitX, 0.5f, -0.5f, toggleEngines: true);
+            var pressed = new ShipInput(Vector3.UnitX, 0.5f, -0.5f, toggleEngines: true, dash: true);
             Assert.That(pressed.WithoutPresses(), Is.EqualTo(new ShipInput(Vector3.UnitX, 0.5f, -0.5f)));
             Assert.That(pressed.WithoutPresses(), Is.Not.EqualTo(pressed));
         }

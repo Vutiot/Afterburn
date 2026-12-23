@@ -5,11 +5,13 @@ namespace Afterburn.Sim.Tests
 {
     public sealed class FlightStatusTests
     {
-        [Test]
-        public void TextTellsWhetherTheEnginesAreOn()
+        [TestCase(true, 0f, "Engines ON     Dash READY")]
+        [TestCase(false, 2f, "Engines OFF     Dash in 2.0 s")]
+        [TestCase(true, 1.23f, "Engines ON     Dash in 1.3 s")]
+        [TestCase(true, 0.01f, "Engines ON     Dash in 0.1 s")]
+        public void TextTellsWhatTheShipCanDo(bool enginesOn, float dashSecondsLeft, string expected)
         {
-            Assert.That(FlightStatus.Describe(enginesOn: true), Does.Contain("Engines ON"));
-            Assert.That(FlightStatus.Describe(enginesOn: false), Does.Contain("Engines OFF"));
+            Assert.That(FlightStatus.Describe(enginesOn, dashSecondsLeft), Is.EqualTo(expected));
         }
     }
 }

@@ -14,7 +14,8 @@ namespace Afterburn.Sim.Tests
         private readonly Scene scene;
         private readonly ShipInput[] inputs = new ShipInput[1];
 
-        public FlightWorld(Quaternion? rotation = null, bool inTestRoom = false)
+        /// <param name="tuning">The game's own by default.</param>
+        public FlightWorld(Quaternion? rotation = null, bool inTestRoom = false, GameTuningData tuning = null)
         {
             scene = EditorSceneManager.NewPreviewScene();
             var position = Vector3.zero;
@@ -28,10 +29,18 @@ namespace Afterburn.Sim.Tests
             Ship = UnityEngine.Object.Instantiate(
                 Load<GameObject>("Sim/Ship.prefab"), position, rotation ?? Quaternion.identity).GetComponent<ShipBody>();
             SceneManager.MoveGameObjectToScene(Ship.gameObject, scene);
-            Simulation = new MatchSimulation(scene.GetPhysicsScene(), Tuning, new[] { Ship });
+            Simulation = new MatchSimulation(scene.GetPhysicsScene(), tuning ?? Tuning, new[] { Ship });
         }
 
         public static GameTuningData Tuning => Load<GameTuning>("Tuning/GameTuning.asset").Values;
+
+        /// <summary>A copy that a test may change.</summary>
+        public static GameTuningData TuningWith(Action<GameTuningData> change)
+        {
+            var copy = JsonUtility.FromJson<GameTuningData>(JsonUtility.ToJson(Tuning));
+            change(copy);
+            return copy;
+        }
 
         public MatchSimulation Simulation { get; }
         public ShipBody Ship { get; }

@@ -1,0 +1,39 @@
+using System;
+
+namespace Afterburn.Rules
+{
+    /// <summary>
+    /// What the rules remember from one tick to the next. Physics keeps the rest: position, speed
+    /// and Engines.
+    /// </summary>
+    public sealed class MatchState
+    {
+        private readonly GameTuningData tuning;
+        private readonly int[] dashTicksLeft;
+
+        public MatchState(int players, GameTuningData tuning)
+        {
+            this.tuning = tuning;
+            dashTicksLeft = new int[players];
+        }
+
+        /// <summary>0 when the Dash is ready.</summary>
+        public int DashTicksLeft(int player) => dashTicksLeft[player];
+
+        /// <summary>Uses the Dash if it is ready. Otherwise nothing changes, not even the cooldown.</summary>
+        public bool TryDash(int player)
+        {
+            if (dashTicksLeft[player] > 0)
+                return false;
+            dashTicksLeft[player] = (int)MathF.Round(tuning.Dash.Cooldown * tuning.TicksPerSecond);
+            return true;
+        }
+
+        /// <summary>Call once at the end of every tick.</summary>
+        public void EndTick()
+        {
+            for (var player = 0; player < dashTicksLeft.Length; player++)
+                dashTicksLeft[player] = Math.Max(0, dashTicksLeft[player] - 1);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using System.Linq;
+using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -42,11 +43,18 @@ namespace Afterburn.Client
             // cause an ever-growing backlog of ticks.
             runner.RunFrame(Time.deltaTime, () => shipView.Record(simulation.Ships[0]));
 
+            var dashSecondsLeft = simulation.DashSecondsLeft(0);
+            var dashing = HasJustDashed(dashSecondsLeft, tuning.Values);
             shipView.UpdateLean(tuning.Values, Time.deltaTime);
             shipView.Show(runner.Blend);
-            followCamera.Follow(shipView.transform, tuning.Values.Camera, Time.deltaTime);
-            flightStatus.Show(simulation.Ships[0].EnginesOn, tuning.Values.Display);
+            shipView.ShowDash(dashing, tuning.Values.DashEffect);
+            followCamera.Follow(shipView.transform, tuning.Values, Time.deltaTime, dashing);
+            flightStatus.Show(simulation.Ships[0].EnginesOn, dashSecondsLeft, tuning.Values.Display);
         }
+
+        /// <summary>The cooldown tells when the last Dash was, so the view needs no memory of its own.</summary>
+        public static bool HasJustDashed(float dashSecondsLeft, GameTuningData tuning) =>
+            dashSecondsLeft > 0f && dashSecondsLeft > tuning.Dash.Cooldown - tuning.DashEffect.Seconds;
 
         private void OnDestroy() => controls?.Dispose();
     }

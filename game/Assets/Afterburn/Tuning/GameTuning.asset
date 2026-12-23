@@ -19,6 +19,7 @@ MonoBehaviour:
       Acceleration: 600
       Braking: 270
       MoveResponse: 18
+      DashFade: 200
       Gravity: 45
       FallRecovery: 90
       YawSpeed: 320
@@ -28,6 +29,10 @@ MonoBehaviour:
       TurnResponse: 40
       LevelingResponse: 8
       SpinResistance: 5
+    Dash:
+      Speed: 120
+      Cooldown: 2
+      LeastSteering: 0.2
     Lean:
       TurnAngle: 45
       StrafeAngle: 35
@@ -38,6 +43,11 @@ MonoBehaviour:
       LookAhead: 8
       FieldOfView: 75
       FollowResponse: 14
+    DashEffect:
+      Seconds: 0.35
+      TrailWidth: 0.35
+      FieldOfView: 16
+      Response: 14
     Display:
       TextHeight: 0.03
     Controls:

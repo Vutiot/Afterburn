@@ -17,6 +17,7 @@ namespace Afterburn.Client
         private readonly InputAction captureMouse;
         private readonly InputAction releaseMouse;
         private readonly PressCounter toggleEngines;
+        private readonly PressCounter dash;
 
         // Mouse movement waits here until the Ship can turn that far. Only a flick beyond
         // MouseCarrySeconds of full turning is cut, so the Ship never keeps turning for long.
@@ -35,6 +36,7 @@ namespace Afterburn.Client
             captureMouse = map.FindAction("CaptureMouse", throwIfNotFound: true);
             releaseMouse = map.FindAction("ReleaseMouse", throwIfNotFound: true);
             toggleEngines = new PressCounter(map.FindAction("ToggleEngines", throwIfNotFound: true));
+            dash = new PressCounter(map.FindAction("Dash", throwIfNotFound: true));
             map.Enable();
         }
 
@@ -65,7 +67,8 @@ namespace Afterburn.Client
                 new System.Numerics.Vector3(stickMove.x, climb.ReadValue<float>() - descend.ReadValue<float>(), stickMove.y),
                 wantedTurn.x,
                 tuning.Controls.InvertPitch ? -wantedTurn.y : wantedTurn.y,
-                toggleEngines.Take());
+                toggleEngines.Take(),
+                dash.Take());
         }
 
         /// <summary>Uses what the Ship can turn in the given time, and keeps the rest for later.</summary>

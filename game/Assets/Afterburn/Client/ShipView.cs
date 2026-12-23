@@ -1,6 +1,8 @@
+using System.Linq;
 using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Afterburn.Client
 {
@@ -20,6 +22,7 @@ namespace Afterburn.Client
         private float turnSpeed;
         private float strafeSpeed;
         private float lean;
+        private TrailRenderer[] dashTrails;
 
         public void Place(ShipBody ship)
         {
@@ -39,6 +42,31 @@ namespace Afterburn.Client
             turnSpeed = ship.AngularVelocity.y * Mathf.Rad2Deg;
             strafeSpeed = Vector3.Dot(ship.Velocity, ship.Rotation * Vector3.right);
             engineGlow.SetActive(ship.EnginesOn);
+        }
+
+        /// <summary>Leaves a trail behind every flame for as long as this is called with true.</summary>
+        public void ShowDash(bool dashing, DashEffectTuning tuning)
+        {
+            // Made from the flames and not set up in the prefab, so every ship model has its own.
+            dashTrails ??= engineGlow.GetComponentsInChildren<MeshRenderer>(includeInactive: true)
+                .Select(flame => CreateTrail(flame, tuning)).ToArray();
+            foreach (var trail in dashTrails)
+                trail.emitting = dashing;
+        }
+
+        private TrailRenderer CreateTrail(Renderer flame, DashEffectTuning tuning)
+        {
+            var trail = new GameObject("Dash Trail").AddComponent<TrailRenderer>();
+            // Not under the flame, which is hidden while the Engines are off.
+            trail.transform.SetParent(transform, false);
+            trail.transform.position = flame.transform.position;
+            trail.sharedMaterial = flame.sharedMaterial;
+            trail.time = tuning.Seconds;
+            trail.startWidth = tuning.TrailWidth;
+            trail.endWidth = 0f;
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.emitting = false;
+            return trail;
         }
 
         /// <summary>Call once per frame, before Show.</summary>

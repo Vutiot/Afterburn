@@ -77,6 +77,19 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        [Test]
+        public void RightShoulderAndEDash()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.rightShoulder, keyboard.eKey })
+            {
+                Assert.That(Read().Dash, Is.False);
+                Assert.That(ReadWhilePressing(button).Dash, Is.True, button.name);
+                Assert.That(Read().Dash, Is.False);
+            }
+        }
+
         private ShipInput Read() => controls.Read(FlightWorld.Tuning, FrameSeconds);
 
         private ShipInput ReadWhilePressing(UnityEngine.InputSystem.Controls.ButtonControl key)
