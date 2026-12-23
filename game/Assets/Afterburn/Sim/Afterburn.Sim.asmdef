@@ -1,0 +1,7 @@
+{
+    "name": "Afterburn.Sim",
+    "rootNamespace": "Afterburn.Sim",
+    "references": ["Afterburn.Rules"],
+    "autoReferenced": false,
+    "noEngineReferences": false
+}

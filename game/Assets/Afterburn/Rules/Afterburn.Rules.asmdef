@@ -1,0 +1,7 @@
+{
+    "name": "Afterburn.Rules",
+    "rootNamespace": "Afterburn.Rules",
+    "references": [],
+    "autoReferenced": false,
+    "noEngineReferences": true
+}

@@ -1,0 +1,11 @@
+{
+    "name": "Afterburn.Rules.Tests",
+    "rootNamespace": "Afterburn.Rules.Tests",
+    "references": ["Afterburn.Rules"],
+    "autoReferenced": false,
+    "noEngineReferences": true,
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

@@ -1,0 +1,7 @@
+{
+    "name": "Afterburn.Client",
+    "rootNamespace": "Afterburn.Client",
+    "references": ["Afterburn.Rules", "Afterburn.Sim", "Afterburn.Net", "Unity.InputSystem"],
+    "autoReferenced": false,
+    "noEngineReferences": false
+}
