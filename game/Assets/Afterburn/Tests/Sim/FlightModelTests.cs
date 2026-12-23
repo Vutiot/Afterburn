@@ -16,6 +16,7 @@ namespace Afterburn.Sim.Tests
         private static readonly Numerics.Vector3 Forward = new Numerics.Vector3(0f, 0f, 1f);
 
         private static float TickSeconds => 1f / FlightWorld.Tuning.TicksPerSecond;
+        private static float Gravity => FlightWorld.Tuning.Flight.Gravity;
         private static float DashSpeed => FlightWorld.Tuning.Dash.Speed;
 
         private static FlightModelTuning Tuning(FlightModel model) => FlightModels.Of(model).Tuning(FlightWorld.Tuning);
@@ -111,7 +112,7 @@ namespace Afterburn.Sim.Tests
             {
                 fallen += TickSeconds;
                 Assert.That(
-                    Vector3.Distance(world.Ship.Velocity, velocity + Vector3.down * (Tuning(model).Gravity * fallen)),
+                    Vector3.Distance(world.Ship.Velocity, velocity + Vector3.down * (Gravity * fallen)),
                     Is.LessThan(SpeedTolerance));
             });
             Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.GreaterThan(45f));
@@ -126,7 +127,7 @@ namespace Afterburn.Sim.Tests
             world.Run(ShipInput.None, 2f);
             var fall = -world.Ship.Velocity.y;
             var height = world.Ship.Position.y;
-            Assert.That(fall, Is.GreaterThan(Tuning(model).Gravity * 1.99f));
+            Assert.That(fall, Is.GreaterThan(Gravity * 1.99f));
 
             world.Step(new ShipInput(Forward, toggleEngines: true));
             Assert.That(world.Ship.EnginesOn, Is.True);
@@ -204,6 +205,41 @@ namespace Afterburn.Sim.Tests
             Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(3.5f));
             Assert.That(Vector3.Distance(world.Ship.AngularVelocity, turning), Is.LessThan(1.3f));
             Assert.That(world.Ship.EnginesOn, Is.EqualTo(enginesOn));
+        }
+
+        /// <summary>Hover would stop it almost at once, and Grip would turn it into forward speed.</summary>
+        [Test]
+        public void ModelThatTakesOverInAFallDoesNotCancelIt(
+            [Values(FlightModel.Hover, FlightModel.GripDrift)] FlightModel to)
+        {
+            const float fall = 60f;
+            using var world = new FlightWorld(model: FlightModel.Rocket, ships: 2);
+            world.Throw(Vector3.zero, Quaternion.identity, Vector3.down * fall);
+            SwitchAtOnce(world, to);
+            for (var tick = 1; tick <= FlightWorld.Ticks(0.2f); tick++)
+            {
+                Assert.That(-world.Ship.Velocity.y, Is.GreaterThanOrEqualTo(
+                    fall - FlightWorld.Tuning.Flight.FallRecovery * TickSeconds * tick - SpeedTolerance), $"Tick {tick}.");
+                world.Step(ShipInput.None);
+            }
+        }
+
+        [Test]
+        public void GravityAndSpinResistanceAreTheSameInEveryModel([Values] FlightModel model)
+        {
+            const float gravity = 20f;
+            using var usual = new FlightWorld(model: model);
+            using var world = new FlightWorld(model: model, tuning: FlightWorld.TuningWith(tuning =>
+            {
+                tuning.Flight.Gravity = gravity;
+                tuning.Flight.SpinResistance *= 2f;
+            }));
+            usual.Step(ShipInput.None);
+            world.Step(Toggle);
+            world.Run(ShipInput.None, 1f - TickSeconds);
+            Assert.That(-world.Ship.Velocity.y, Is.EqualTo(gravity).Within(SpeedTolerance));
+            Assert.That(world.Ship.GetComponent<Rigidbody>().inertiaTensor.x,
+                Is.EqualTo(usual.Ship.GetComponent<Rigidbody>().inertiaTensor.x * 2f).Within(0.01f).Percent);
         }
 
         [Test]

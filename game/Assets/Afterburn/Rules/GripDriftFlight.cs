@@ -173,8 +173,7 @@ namespace Afterburn.Rules
                 return "TurnAtRest, TurnAtMaxSpeed and DriftTurn must be above 0.";
             if (!float.IsFinite(BankAngle))
                 return "BankAngle must be a normal number.";
-            return FindCommonProblem()
-                ?? FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
+            return FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
         }
     }
 }

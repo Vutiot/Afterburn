@@ -44,6 +44,8 @@ namespace Afterburn.Sim.Tests
         [TestCase("Rocket.YawDamping", FlightModel.Rocket)]
         [TestCase("GripDrift.CoastSeconds", FlightModel.GripDrift)]
         [TestCase("GripDrift.YawSpeed", FlightModel.GripDrift)]
+        [TestCase("Camera.LoopTurnSpeed", FlightModel.Rocket)]
+        [TestCase("Camera.LookAtTravelSpeed", FlightModel.GripDrift)]
         public void ValueThatPassesThroughZeroWhileTypedDoesNothing(string field, FlightModel model)
         {
             var values = asset.BeginPlay();
@@ -63,6 +65,44 @@ namespace Afterburn.Sim.Tests
             world.Run(flying, 0.5f);
             AssertFinite(world.Ship);
             Assert.That(JsonUtility.ToJson(values), Is.EqualTo(JsonUtility.ToJson(asset.Values)));
+        }
+
+        [Test]
+        public void RunningGameKeepsItsTickRate()
+        {
+            var running = FlightWorld.Tuning.TicksPerSecond;
+            var values = asset.BeginPlay();
+            using var world = new FlightWorld(tuning: values);
+            TypeTicksPerSecond(running / 4);
+            Type("Flight.MaxSpeed", 50f);
+            Assert.That(values.TicksPerSecond, Is.EqualTo(running));
+            Assert.That(values.Flight.MaxSpeed, Is.EqualTo(50f), "The other values still change.");
+
+            world.Step(new ShipInput(default, dash: true));
+            Assert.That(world.Simulation.DashSecondsLeft(0),
+                Is.EqualTo(values.Dash.Cooldown).Within(2f * world.Simulation.TickSeconds));
+            Assert.That(asset.BeginPlay().TicksPerSecond, Is.EqualTo(running / 4), "The next start uses the new rate.");
+        }
+
+        /// <summary>Whatever rate is typed for the next start, flight must be stable at the running one.</summary>
+        [Test]
+        public void StabilityIsCheckedAtTheRunningTickRate()
+        {
+            var values = asset.BeginPlay();
+            var good = values.Flight.LevelingResponse;
+            TypeTicksPerSecond(1000);
+            Type("Flight.TurnAcceleration", 1e6f);
+            Type("Flight.TurnResponse", 1000f);
+            LogAssert.Expect(LogType.Warning, new Regex("keeps the last good tuning.*LevelingResponse"));
+            Type("Flight.LevelingResponse", 100f);
+            Assert.That(values.Flight.LevelingResponse, Is.EqualTo(good));
+        }
+
+        private void TypeTicksPerSecond(int value)
+        {
+            var inspector = new SerializedObject(asset);
+            inspector.FindProperty("values.TicksPerSecond").intValue = value;
+            inspector.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>The way the Inspector writes a value.</summary>

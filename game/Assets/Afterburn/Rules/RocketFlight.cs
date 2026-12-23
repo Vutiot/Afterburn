@@ -21,7 +21,11 @@ namespace Afterburn.Rules
         /// </summary>
         public ShipInput DashSteering(in ShipInput input) => input.StickSteering();
 
-        /// <summary>Where damping holds a light turn, so that a movement of the mouse always turns as far.</summary>
+        /// <summary>
+        /// Where damping holds a full turn of the mouse. Damping never waits for the mouse, so the same movement
+        /// of it turns the Ship as far, fast or slow. Only a flick that asks for more than MouseCarrySeconds can
+        /// keep loses the rest, as in every flight model. A held stick turns a little faster than this.
+        /// </summary>
         public Vector2 TurnSpeed(float speed, GameTuningData tuning) => new Vector2(
             tuning.Rocket.YawAcceleration / tuning.Rocket.YawDamping,
             tuning.Rocket.PitchAcceleration / tuning.Rocket.PitchDamping) / FlightMath.DegreesToRadians;
@@ -56,9 +60,9 @@ namespace Afterburn.Rules
             var turning = Vector3.Transform(ship.AngularVelocity, Quaternion.Conjugate(ship.Rotation));
             var acceleration = new Vector3(
                 -input.Pitch * tuning.PitchAcceleration
-                    - turning.X * tuning.PitchDamping * (1f - MathF.Abs(input.Pitch)),
+                    - turning.X * tuning.PitchDamping * (1f - MathF.Abs(input.HeldTurn.Y)),
                 input.Yaw * tuning.YawAcceleration
-                    - turning.Y * tuning.YawDamping * (1f - MathF.Abs(input.Yaw)),
+                    - turning.Y * tuning.YawDamping * (1f - MathF.Abs(input.HeldTurn.X)),
                 -roll * tuning.RollAcceleration - turning.Z * tuning.RollDamping);
 
             // A Ship that turns faster, for instance after a crash, is brought back by the strongest axis.
@@ -88,7 +92,10 @@ namespace Afterburn.Rules
         public float YawAcceleration;
         public float RollAcceleration;
 
-        /// <summary>How eagerly turning stops, per second. A fully pushed stick suspends it, except for roll.</summary>
+        /// <summary>
+        /// How eagerly turning stops, per second. A fully pushed stick suspends it, except for roll. The mouse
+        /// does not.
+        /// </summary>
         public float PitchDamping;
         public float YawDamping;
         public float RollDamping;
@@ -108,7 +115,7 @@ namespace Afterburn.Rules
                 return "PitchDamping, YawDamping and RollDamping must be above 0, or the Ship would spin for ever.";
             if (!(MathF.Max(PitchDamping, MathF.Max(YawDamping, RollDamping)) <= ticksPerSecond))
                 return "PitchDamping, YawDamping and RollDamping must be at most TicksPerSecond.";
-            return FindCommonProblem();
+            return null;
         }
     }
 }

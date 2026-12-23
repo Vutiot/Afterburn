@@ -93,8 +93,7 @@ namespace Afterburn.Rules
         {
             if (!AllAboveZero(MaxSpeed, ForwardThrust, SideThrust, GlideSeconds))
                 return "MaxSpeed, ForwardThrust, SideThrust and GlideSeconds must be above 0.";
-            return FindCommonProblem()
-                ?? FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
+            return FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
         }
     }
 }

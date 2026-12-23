@@ -105,6 +105,17 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void StickAndArrowsHoldATurn()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            Set(gamepad.rightStick, new Vector2(1f, 0f));
+            Assert.That(Read().HeldTurn.X, Is.EqualTo(1f).Within(0.01f));
+            Set(gamepad.rightStick, Vector2.zero);
+            Assert.That(ReadWhilePressing(keyboard.upArrowKey).HeldTurn, Is.EqualTo(System.Numerics.Vector2.UnitY));
+        }
+
+        [Test]
         public void MovementKeysKeepFullStrengthTogether()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -132,6 +143,19 @@ namespace Afterburn.Sim.Tests
             }
             Assert.That(ReadWhilePressing(gamepad.dpad.left).PreviousModel, Is.True);
             Assert.That(Read(), Is.EqualTo(ShipInput.None));
+        }
+
+        [Test]
+        public void AltTabLeavesTheFlightModelAlone([Values] bool rightAlt)
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var alt = rightAlt ? keyboard.rightAltKey : keyboard.leftAltKey;
+            Press(alt);
+            PressAndRelease(keyboard.tabKey);
+            PressAndRelease(keyboard.tabKey);
+            Release(alt);
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            Assert.That(ReadWhilePressing(keyboard.tabKey).NextModel, Is.True);
         }
 
         [Test]

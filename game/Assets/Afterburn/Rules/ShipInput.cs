@@ -52,11 +52,19 @@ namespace Afterburn.Rules
         /// <summary>From 0 to 1.</summary>
         public readonly float LeftTrigger;
 
+        /// <summary>
+        /// The part of Yaw (X) and Pitch (Y) that a stick or keys hold, without the mouse. A test or a bot
+        /// that only gives a Yaw and a Pitch gives this as well.
+        /// </summary>
+        public readonly Vector2 HeldTurn;
+
         /// <param name="keys">The same as <paramref name="move"/> by default.</param>
+        /// <param name="heldTurn">The same as <paramref name="yaw"/> and <paramref name="pitch"/> by default.</param>
         public ShipInput(
             Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false,
             bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
-            Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f)
+            Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f,
+            Vector2? heldTurn = null)
         {
             // Limiting each axis first keeps the length computable for any finite value.
             var safe = SafeAxes(move);
@@ -72,6 +80,8 @@ namespace Afterburn.Rules
             Stick = new Vector2(SafeAxis(stick.X), SafeAxis(stick.Y));
             RightTrigger = MathF.Max(0f, SafeAxis(rightTrigger));
             LeftTrigger = MathF.Max(0f, SafeAxis(leftTrigger));
+            var held = heldTurn ?? new Vector2(yaw, pitch);
+            HeldTurn = new Vector2(SafeAxis(held.X), SafeAxis(held.Y));
         }
 
         /// <summary>
@@ -85,7 +95,8 @@ namespace Afterburn.Rules
 
         /// <summary>The same steering with no button pressed, to repeat an input without repeating a press.</summary>
         public ShipInput WithoutPresses() => new ShipInput(
-            Move, Yaw, Pitch, keys: Keys, stick: Stick, rightTrigger: RightTrigger, leftTrigger: LeftTrigger);
+            Move, Yaw, Pitch, keys: Keys, stick: Stick, rightTrigger: RightTrigger, leftTrigger: LeftTrigger,
+            heldTurn: HeldTurn);
 
         public bool Equals(ShipInput other) =>
             Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch
@@ -93,13 +104,14 @@ namespace Afterburn.Rules
             && NextModel == other.NextModel && PreviousModel == other.PreviousModel
             && ToggleSpeedLimit == other.ToggleSpeedLimit
             && Keys == other.Keys && Stick == other.Stick
-            && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger;
+            && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger
+            && HeldTurn == other.HeldTurn;
 
         public override bool Equals(object obj) => obj is ShipInput other && Equals(other);
 
         public override int GetHashCode() => HashCode.Combine(
             Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
-            Keys, Stick, RightTrigger, LeftTrigger);
+            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger));
 
         private static Vector3 SafeAxes(Vector3 value) =>
             new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));

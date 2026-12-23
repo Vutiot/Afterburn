@@ -42,6 +42,15 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void TurnIsHeldUnlessTheMouseAsksForIt()
+        {
+            Assert.That(new ShipInput(default, 0.5f, -3f).HeldTurn, Is.EqualTo(new Vector2(0.5f, -1f)));
+            var mouse = new ShipInput(default, 0.5f, 1f, heldTurn: new Vector2(0f, 2f));
+            Assert.That(mouse.Yaw, Is.EqualTo(0.5f));
+            Assert.That(mouse.HeldTurn, Is.EqualTo(Vector2.UnitY));
+        }
+
+        [Test]
         public void SticksAndTriggersAreLimitedAndInvalidNumbersBecomeNoInput()
         {
             var tooFar = new ShipInput(default, stick: new Vector2(-3f, 7f), rightTrigger: 2f, leftTrigger: -1f);
@@ -52,7 +61,8 @@ namespace Afterburn.Rules.Tests
             var invalid = new ShipInput(
                 default, keys: new Vector3(float.NaN, float.PositiveInfinity, 0f),
                 stick: new Vector2(float.NaN, float.NegativeInfinity),
-                rightTrigger: float.NaN, leftTrigger: float.PositiveInfinity);
+                rightTrigger: float.NaN, leftTrigger: float.PositiveInfinity,
+                heldTurn: new Vector2(float.NaN, float.PositiveInfinity));
             Assert.That(invalid, Is.EqualTo(ShipInput.None));
         }
 
@@ -61,9 +71,11 @@ namespace Afterburn.Rules.Tests
         {
             var pressed = new ShipInput(
                 default, 0f, 0f, nextModel: true, previousModel: true, toggleSpeedLimit: true,
-                keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f);
+                keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f,
+                heldTurn: new Vector2(0.5f, 0.6f));
             Assert.That(pressed.WithoutPresses(), Is.EqualTo(new ShipInput(
-                default, keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f)));
+                default, keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f,
+                heldTurn: new Vector2(0.5f, 0.6f))));
         }
 
         [Test]

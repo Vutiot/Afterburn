@@ -83,8 +83,7 @@ namespace Afterburn.Sim
         {
             var ship = ships[player];
             var flight = FlightModels.Of(match.Model);
-            var common = flight.Tuning(tuning);
-            ship.ResistSpin(common.SpinResistance);
+            ship.ResistSpin(tuning.Flight.SpinResistance);
 
             // A Dash always leaves the Engines on, so it wins over a toggle in the same tick.
             var dashes = input.Dash && match.TryDash(player);
@@ -101,7 +100,7 @@ namespace Afterburn.Sim
             // Physics adds the push later in this tick, but thrust must already take it into account.
             var motion = new ShipMotion(rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes);
 
-            var acceleration = new System.Numerics.Vector3(0f, -common.Gravity, 0f);
+            var acceleration = new System.Numerics.Vector3(0f, -tuning.Flight.Gravity, 0f);
             if (enginesOn)
             {
                 var memory = ship.Memory;
@@ -117,7 +116,8 @@ namespace Afterburn.Sim
             {
                 // A Ship already above the limit slows down as fast as a fall would speed it up.
                 ship.Push(SpeedLimit.Correction(
-                    velocity, push + acceleration * TickSeconds, tuning.SpeedLimit, common.Gravity * TickSeconds).ToUnity());
+                    velocity, push + acceleration * TickSeconds, tuning.SpeedLimit,
+                    tuning.Flight.Gravity * TickSeconds).ToUnity());
             }
         }
     }

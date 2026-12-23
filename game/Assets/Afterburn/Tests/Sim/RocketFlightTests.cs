@@ -87,6 +87,21 @@ namespace Afterburn.Sim.Tests
             Assert.That(Quaternion.Angle(world.Ship.Rotation, upsideDown), Is.LessThan(0.1f));
         }
 
+        /// <summary>The same movement of the mouse, from as fast as it can be used to slow.</summary>
+        [Test]
+        public void MouseTurnsAsFarHoweverFastItMoves([Values(0.4f, 1f, 3f)] float seconds, [Values] bool pitches)
+        {
+            const float asked = 90f;
+            var fullTurn = FlightModels.Of(FlightModel.Rocket).TurnSpeed(0f, FlightWorld.Tuning);
+            var share = asked / seconds / (pitches ? fullTurn.Y : fullTurn.X);
+            Assert.That(share, Is.LessThan(1f));
+            using var world = new FlightWorld(model: FlightModel.Rocket);
+            world.Run(new ShipInput(
+                default, pitches ? 0f : share, pitches ? share : 0f, heldTurn: Numerics.Vector2.Zero), seconds);
+            world.Run(ShipInput.None, 5f);
+            Assert.That(Vector3.Angle(world.Ship.Rotation * Vector3.forward, Vector3.forward), Is.EqualTo(asked).Within(0.5f));
+        }
+
         [Test]
         public void DampingStopsATurnLittleByLittle()
         {

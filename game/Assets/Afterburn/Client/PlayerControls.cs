@@ -96,7 +96,9 @@ namespace Afterburn.Client
         {
             var turnSpeed = FlightModels.Of(model).TurnSpeed(speed, tuning);
             var stickMove = move.ReadValue<Vector2>();
-            var wantedTurn = turn.ReadValue<Vector2>();
+            var heldTurn = turn.ReadValue<Vector2>();
+            var wantedTurn = heldTurn;
+            var pitchSide = tuning.Controls.InvertPitch ? -1f : 1f;
             var keys = moveKeys.ReadValue<Vector2>();
             var leftStick = stick.ReadValue<Vector2>();
 
@@ -106,7 +108,7 @@ namespace Afterburn.Client
             return new ShipInput(
                 new System.Numerics.Vector3(stickMove.x, climb.ReadValue<float>() - descend.ReadValue<float>(), stickMove.y),
                 wantedTurn.x,
-                tuning.Controls.InvertPitch ? -wantedTurn.y : wantedTurn.y,
+                wantedTurn.y * pitchSide,
                 toggleEngines.Take(),
                 dash.Take(),
                 nextModel.Take(),
@@ -115,7 +117,8 @@ namespace Afterburn.Client
                 new System.Numerics.Vector3(keys.x, climbKeys.ReadValue<float>(), keys.y),
                 new System.Numerics.Vector2(leftStick.x, leftStick.y),
                 rightTrigger.ReadValue<float>(),
-                leftTrigger.ReadValue<float>());
+                leftTrigger.ReadValue<float>(),
+                new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide));
         }
 
         /// <summary>Uses what the Ship can turn in the given time, and keeps the rest for later.</summary>
@@ -143,9 +146,17 @@ namespace Afterburn.Client
         {
             private int waiting;
 
-            public PressCounter(InputAction button) => button.performed += _ => Add();
+            public PressCounter(InputAction button) => button.performed += press =>
+            {
+                if (!LeavesTheGame(press.control))
+                    Add();
+            };
 
             public void Add() => waiting++;
+
+            /// <summary>Alt+Tab is for Windows and not for the game.</summary>
+            private static bool LeavesTheGame(InputControl pressed) =>
+                pressed.device is Keyboard keyboard && pressed == keyboard.tabKey && keyboard.altKey.isPressed;
 
             /// <summary>One press at a time: a second one in the same frame waits for the next read.</summary>
             public bool Take()

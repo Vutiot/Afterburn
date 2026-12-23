@@ -11,6 +11,9 @@ namespace Afterburn.Client
     /// </summary>
     public static class FlightModelLook
     {
+        // In degrees. Closer to straight up or down, a small movement would turn the view round.
+        private const float SteepestView = 80f;
+
         /// <summary>One line of the list of controls.</summary>
         public readonly struct Control
         {
@@ -128,14 +131,27 @@ namespace Afterburn.Client
         /// </summary>
         public static Vector3 ViewDirection(FlightModel model, Vector3 nose, Vector3 velocity, CameraTuning tuning)
         {
-            var speed = velocity.magnitude;
-            if (model != FlightModel.GripDrift || speed == 0f)
+            if (model != FlightModel.GripDrift)
                 return nose;
-            var travel = velocity / speed;
-            // Moving backwards has no side to look to, so the view returns to the nose on the way there.
-            var share = tuning.LookAtTravel * Mathf.Clamp01(speed / tuning.LookAtTravelSpeed)
-                * Mathf.Clamp01(1f + Vector3.Dot(nose, travel));
-            return Vector3.Slerp(nose, travel, share);
+
+            // Side and height apart: the shortest way between two steep directions would lead over the top,
+            // and turn the picture over. Moving backwards has no side to look to, so the view returns to the
+            // nose on the way there. A fall has hardly any side, so there only its height counts.
+            var aside = Mathf.DeltaAngle(Yaw(nose), Yaw(velocity));
+            var yaw = Yaw(nose) + aside * tuning.LookAtTravel
+                * Mathf.Clamp01(Level(velocity) / tuning.LookAtTravelSpeed)
+                * Mathf.Clamp01(1f + Mathf.Cos(aside * Mathf.Deg2Rad));
+            var pitch = Mathf.Lerp(Pitch(nose), Pitch(velocity), tuning.LookAtTravel
+                * Mathf.Clamp01(velocity.magnitude / tuning.LookAtTravelSpeed)
+                * Mathf.Clamp01(1f + Vector3.Dot(nose, velocity.normalized)));
+            return Quaternion.Euler(-Mathf.Clamp(pitch, -SteepestView, SteepestView), yaw, 0f) * Vector3.forward;
         }
+
+        private static float Yaw(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+
+        private static float Pitch(Vector3 direction) => Mathf.Atan2(direction.y, Level(direction)) * Mathf.Rad2Deg;
+
+        /// <summary>The length without its height.</summary>
+        private static float Level(Vector3 direction) => new Vector2(direction.x, direction.z).magnitude;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
@@ -138,6 +139,96 @@ namespace Afterburn.Sim.Tests
             Assert.That(Heading(), Is.EqualTo(0f).Within(1f));
             Follow(FlightModel.SixAxis, new Vector3(60f, 0f, 0f), 2f);
             Assert.That(Heading(), Is.EqualTo(0f).Within(1f));
+        }
+
+        /// <summary>Seen from a drift, the way there from a steep nose must not lead over the top.</summary>
+        [Test]
+        public void ViewStaysLevelWhenADriftingShipLooksUpOrDown(
+            [Values(-1f, 1f)] float pitch, [Values(60f, 120f, 150f, 175f)] float driftAngle, [Values(75f, 25f)] float speed)
+        {
+            using var world = new FlightWorld(model: FlightModel.GripDrift);
+            world.Throw(Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, driftAngle, 0f) * Vector3.forward * speed);
+            Follow(FlightModel.GripDrift, world.Ship.Velocity, 2f);
+            FlyLevel(world, new ShipInput(default, 0f, pitch, leftTrigger: 0.4f), 1.5f);
+        }
+
+        [Test]
+        public void ViewStaysLevelInAFall(
+            [ValueSource(nameof(Falls))] Vector3 velocity, [Values(-80f, -60f, 0f, 60f)] float noseUp,
+            [Values(-1f, 0f, 1f)] float pitch)
+        {
+            using var world = new FlightWorld(model: FlightModel.GripDrift);
+            world.Step(new ShipInput(default, toggleEngines: true));
+            world.Throw(Vector3.zero, Quaternion.Euler(-noseUp, 0f, 0f), velocity);
+            target.rotation = world.Ship.Rotation;
+            Follow(FlightModel.GripDrift, velocity, 2f);
+            FlyLevel(world, new ShipInput(default, 0f, pitch), 1.5f);
+        }
+
+        [Test]
+        public void ViewStaysLevelAtTheHighestPitchThatTuningAllows(
+            [Values(FlightModel.Hover, FlightModel.SixAxis, FlightModel.GripDrift)] FlightModel model,
+            [Values(-1f, 1f)] float pitch)
+        {
+            const float highest = 85f;
+            using var world = new FlightWorld(model: model, tuning: FlightWorld.TuningWith(tuning =>
+                tuning.Flight.MaxPitch = tuning.SixAxis.MaxPitch = tuning.GripDrift.MaxPitch = highest));
+            FlyLevel(world, new ShipInput(new System.Numerics.Vector3(0f, 0f, 1f), 0.7f, pitch), 3f, model);
+        }
+
+        /// <summary>Mostly falls that go a little backwards, where the side to look to changes fastest.</summary>
+        [Test]
+        public void ViewStaysLevelAndCalmInAnyGripDriftFlight([NUnit.Framework.Range(1, 10)] int seed)
+        {
+            var random = new System.Random(seed);
+            float Between(float least, float most) => Mathf.Lerp(least, most, (float)random.NextDouble());
+            using var world = new FlightWorld(model: FlightModel.GripDrift);
+            for (var flight = 0; flight < 10; flight++)
+            {
+                world.Throw(Vector3.zero, Quaternion.Euler(Between(-80f, 80f), 0f, 0f),
+                    new Vector3(Between(-10f, 10f), Between(-90f, 20f), Between(-30f, 10f)));
+                target.rotation = world.Ship.Rotation;
+                follow.Snap(target, Tuning.Camera);
+                Follow(FlightModel.GripDrift, world.Ship.Velocity, 2f);
+                for (var part = 0; part < 4; part++)
+                {
+                    world.Step(new ShipInput(default, toggleEngines: random.Next(2) == 0));
+                    FlyLevel(world, new ShipInput(default, 0f, Between(-1.5f, 1.5f), rightTrigger: Between(-1f, 1f),
+                        leftTrigger: Between(-1f, 0.5f)), 0.4f);
+                }
+            }
+        }
+
+        private static IEnumerable<Vector3> Falls()
+        {
+            yield return new Vector3(0f, -60f, -20f);
+            yield return new Vector3(3f, -60f, -20f);
+            yield return new Vector3(0.5f, -60f, -3f);
+            yield return new Vector3(3f, -60f, 0.5f);
+            yield return new Vector3(0.1f, -90f, -40f);
+        }
+
+        /// <summary>Lets the camera follow a flight and checks each picture.</summary>
+        private void FlyLevel(
+            FlightWorld world, ShipInput input, float seconds, FlightModel model = FlightModel.GripDrift)
+        {
+            var fastest = 0f;
+            var fastestShip = 0f;
+            for (var frame = 0; frame < seconds / FrameSeconds; frame++)
+            {
+                var right = follow.transform.right;
+                var nose = Vector3.ProjectOnPlane(target.forward, Vector3.up);
+                world.Run(input, FrameSeconds);
+                target.rotation = world.Ship.Rotation;
+                Follow(model, world.Ship.Velocity);
+                Assert.That(follow.transform.right.y, Is.EqualTo(0f).Within(0.01f), $"Frame {frame} is tilted.");
+                Assert.That(follow.transform.up.y, Is.GreaterThan(0f), $"Frame {frame} is upside down.");
+                fastestShip = Mathf.Max(fastestShip, Vector3.Angle(
+                    nose, Vector3.ProjectOnPlane(target.forward, Vector3.up)) / FrameSeconds);
+                fastest = Mathf.Max(fastest, Vector3.Angle(right, follow.transform.right) / FrameSeconds);
+            }
+            TestContext.WriteLine($"Fastest: {fastest} degrees per second, Ship {fastestShip}.");
+            Assert.That(fastest, Is.LessThan(fastestShip + 150f), "The view turns round by itself.");
         }
 
         private float Heading() =>

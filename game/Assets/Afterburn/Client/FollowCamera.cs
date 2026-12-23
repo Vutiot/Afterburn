@@ -10,8 +10,9 @@ namespace Afterburn.Client
     [RequireComponent(typeof(Camera))]
     public sealed class FollowCamera : MonoBehaviour
     {
-        // Closer to straight up or down than this, the world's up no longer says which way up the view is.
-        private const float LeastLevel = 0.1f;
+        // Closer to straight up or down than this, about 1 degree, the world's up no longer says which way up
+        // the view is. Only a loop gets there: a Ship that stays upright stops at HighestSafePitch.
+        private const float LeastLevel = 0.02f;
 
         private Camera view;
         private Vector3 heading;

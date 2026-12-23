@@ -16,6 +16,7 @@ namespace Afterburn.Sim
         /// <summary>
         /// A copy for a running game. It follows every change made in the Inspector, except while a value
         /// would break the game, for instance a 0 on the way to 0.5. Then the last good values stay.
+        /// TicksPerSecond only changes with the next start, because the clock of a game cannot.
         /// </summary>
         public GameTuningData BeginPlay()
         {
@@ -29,9 +30,12 @@ namespace Afterburn.Sim
         {
             if (inPlay == null)
                 return;
-            var problem = values.FindProblem();
+            var changed = new GameTuningData();
+            Copy(values, changed);
+            changed.TicksPerSecond = inPlay.TicksPerSecond;
+            var problem = changed.FindProblem();
             if (problem == null)
-                Copy(values, inPlay);
+                Copy(changed, inPlay);
             else
                 Debug.LogWarning($"The game keeps the last good tuning. {problem}", this);
         }

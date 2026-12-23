@@ -46,7 +46,7 @@ namespace Afterburn.Rules
             var topSpeed = FlightModels.All.Max(model => model.Tuning(this).MaxSpeed);
             if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
-            return Dash.FindProblem();
+            return Dash.FindProblem() ?? Camera.FindProblem();
         }
     }
 
@@ -63,24 +63,9 @@ namespace Afterburn.Rules
         /// <summary>Thrust alone never goes beyond it.</summary>
         public float MaxSpeed;
 
-        /// <summary>How fast a Ship gathers speed downward with its Engines off, per second squared.</summary>
-        public float Gravity;
-
-        /// <summary>How hard the Ship is to spin in a collision. 1 is a plain solid box; 5 is five times harder.</summary>
-        public float SpinResistance;
-
         /// <summary>Explains the first value that would make flight unstable, or returns null.</summary>
         /// <param name="ticksPerSecond">By default, only the values themselves are checked.</param>
         public abstract string FindProblem(float ticksPerSecond = float.PositiveInfinity);
-
-        protected string FindCommonProblem()
-        {
-            if (!AllAboveZero(Gravity))
-                return "Gravity must be above 0.";
-            if (!(SpinResistance >= 1f && float.IsFinite(SpinResistance)))
-                return "SpinResistance must be at least 1.";
-            return null;
-        }
 
         /// <summary>For a Ship that stays upright and answers smoothly, in TurnSeconds.</summary>
         protected static string FindTurnProblem(
@@ -118,6 +103,11 @@ namespace Afterburn.Rules
         public float DashFade;
 
         /// <summary>
+        /// How fast a Ship gathers speed downward with its Engines off, per second squared, in every flight model.
+        /// </summary>
+        public float Gravity;
+
+        /// <summary>
         /// How fast relit Engines stop a fall, per second squared. Hover thrust is far stronger and never
         /// does it, or falling would carry no risk.
         /// </summary>
@@ -130,14 +120,20 @@ namespace Afterburn.Rules
         public float TurnResponse;
         public float LevelingResponse;
 
+        /// <summary>
+        /// How hard the Ship is to spin in a collision, in every flight model. 1 is a plain solid box; 5 is
+        /// five times harder.
+        /// </summary>
+        public float SpinResistance;
+
         public override string FindProblem(float ticksPerSecond = float.PositiveInfinity)
         {
             if (!AllAboveZero(MaxSpeed, Acceleration, Braking, MoveResponse))
                 return "MaxSpeed, Acceleration, Braking and MoveResponse must be above 0.";
             if (!AllAboveZero(DashFade))
                 return "DashFade must be above 0, or a Ship would never return to MaxSpeed.";
-            if (!AllAboveZero(FallRecovery))
-                return "FallRecovery must be above 0.";
+            if (!AllAboveZero(Gravity, FallRecovery))
+                return "Gravity and FallRecovery must be above 0.";
             if (!AllAboveZero(YawSpeed, PitchSpeed, TurnAcceleration, TurnResponse, LevelingResponse))
                 return "YawSpeed, PitchSpeed, TurnAcceleration, TurnResponse and LevelingResponse must be above 0.";
             if (!(MaxPitch > 0f && MaxPitch <= HighestSafePitch))
@@ -148,7 +144,9 @@ namespace Afterburn.Rules
             // Weaker, it could not stop the nose at MaxPitch, and the Ship would flip over.
             if (!(TurnAcceleration >= LowestSafeResponseRatio * PitchSpeed * LevelingResponse))
                 return $"TurnAcceleration must be at least {LowestSafeResponseRatio} x PitchSpeed x LevelingResponse.";
-            return FindCommonProblem();
+            if (!(SpinResistance >= 1f && float.IsFinite(SpinResistance)))
+                return "SpinResistance must be at least 1.";
+            return null;
         }
     }
 
@@ -212,6 +210,20 @@ namespace Afterburn.Rules
 
         /// <summary>The speed from which the view does so fully.</summary>
         public float LookAtTravelSpeed;
+
+        /// <summary>Explains the first value that would break the view for good, or returns null.</summary>
+        public string FindProblem()
+        {
+            if (!(LoopTurnSpeed > 0f && float.IsFinite(LoopTurnSpeed)))
+                return "The Camera's LoopTurnSpeed must be above 0.";
+            if (!(LookAtTravelSpeed > 0f && float.IsFinite(LookAtTravelSpeed)))
+                return "The Camera's LookAtTravelSpeed must be above 0.";
+            if (!(LookAtTravel >= 0f && LookAtTravel <= 1f))
+                return "The Camera's LookAtTravel must be from 0 to 1.";
+            if (!(LevelingResponse > 0f && float.IsFinite(LevelingResponse)))
+                return "The Camera's LevelingResponse must be above 0, or the horizon would stay tilted.";
+            return null;
+        }
     }
 
     /// <summary>Presentation only: a trail and a wider view for a short time after a Dash.</summary>
