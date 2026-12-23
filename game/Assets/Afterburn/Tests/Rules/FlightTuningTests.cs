@@ -19,10 +19,13 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.MaxPitch = 90f,
             tuning => tuning.TurnResponse = tuning.LevelingResponse,
             tuning => tuning.SpinResistance = 0f,
+            tuning => tuning.Gravity = 0f,
+            tuning => tuning.FallRecovery = -1f,
+            tuning => tuning.FallRecovery = float.NaN,
         };
 
         [Test]
-        public void ValuesThatBreakFlightAreExplained([Range(0, 5)] int mistake)
+        public void ValuesThatBreakFlightAreExplained([Range(0, 8)] int mistake)
         {
             var tuning = Sensible();
             Mistakes[mistake](tuning);
@@ -35,6 +38,7 @@ namespace Afterburn.Rules.Tests
             YawSpeed = 90f, PitchSpeed = 90f, MaxPitch = 80f,
             TurnAcceleration = 900f, TurnResponse = 10f, LevelingResponse = 5f,
             SpinResistance = 1f,
+            Gravity = 10f, FallRecovery = 20f,
         };
     }
 }

@@ -54,6 +54,16 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>Sets up a situation that would take long to fly into. Only tests may do this.</summary>
+        public void Throw(Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            var body = Ship.GetComponent<Rigidbody>();
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = velocity;
+            body.angularVelocity = Vector3.zero;
+        }
+
         public void Dispose() => EditorSceneManager.ClosePreviewScene(scene);
 
         public static T Load<T>(string path) where T : UnityEngine.Object

@@ -1,3 +1,4 @@
+using System.Linq;
 using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
@@ -6,13 +7,19 @@ using Numerics = System.Numerics;
 
 namespace Afterburn.Sim.Tests
 {
+    [TestFixture("Client/ShipView.prefab")]
+    [TestFixture("Client/Ship3Orange.prefab")]
+    [TestFixture("Client/Ship3Blue.prefab")]
     public sealed class ShipViewTests
     {
         private const float FrameSeconds = 1f / 60f;
+        private readonly string prefab;
         private ShipView view;
 
+        public ShipViewTests(string prefab) => this.prefab = prefab;
+
         [SetUp]
-        public void CreateView() => view = Object.Instantiate(FlightWorld.Load<GameObject>("Client/ShipView.prefab")).GetComponent<ShipView>();
+        public void CreateView() => view = Object.Instantiate(FlightWorld.Load<GameObject>(prefab)).GetComponent<ShipView>();
 
         [TearDown]
         public void DestroyView() => Object.DestroyImmediate(view.gameObject);
@@ -24,6 +31,18 @@ namespace Afterburn.Sim.Tests
         [Test]
         public void ShipLeansIntoAStrafe([Values(-1f, 1f)] float side) =>
             AssertLeans(new ShipInput(new Numerics.Vector3(side, 0f, 0f)), side);
+
+        [Test]
+        public void EnginesGlowOnlyWhileTheyAreOn()
+        {
+            var glow = view.GetComponentsInChildren<Transform>().Single(part => part.name == "Engine Glow").gameObject;
+            using var world = new FlightWorld();
+            view.Place(world.Ship);
+            Assert.That(glow.activeInHierarchy, Is.True);
+            world.Step(new ShipInput(default, toggleEngines: true));
+            view.Record(world.Ship);
+            Assert.That(glow.activeInHierarchy, Is.False);
+        }
 
         private void AssertLeans(ShipInput input, float side)
         {

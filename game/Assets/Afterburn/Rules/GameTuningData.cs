@@ -13,6 +13,7 @@ namespace Afterburn.Rules
         public FlightTuning Flight = new FlightTuning();
         public LeanTuning Lean = new LeanTuning();
         public CameraTuning Camera = new CameraTuning();
+        public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
     }
 
@@ -24,6 +25,15 @@ namespace Afterburn.Rules
         public float Acceleration;
         public float Braking;
         public float MoveResponse;
+
+        /// <summary>How fast a Ship gathers speed downward with its Engines off, per second squared.</summary>
+        public float Gravity;
+
+        /// <summary>
+        /// How fast relit Engines stop a fall, per second squared. Hover thrust is far stronger and never
+        /// does it, or falling would carry no risk.
+        /// </summary>
+        public float FallRecovery;
 
         public float YawSpeed;
         public float PitchSpeed;
@@ -45,6 +55,8 @@ namespace Afterburn.Rules
 
             if (!(MaxSpeed > 0f && Acceleration > 0f && Braking > 0f && MoveResponse > 0f))
                 return "MaxSpeed, Acceleration, Braking and MoveResponse must be above 0.";
+            if (!(Gravity > 0f && FallRecovery > 0f))
+                return "Gravity and FallRecovery must be above 0.";
             if (!(YawSpeed > 0f && PitchSpeed > 0f && TurnAcceleration > 0f && LevelingResponse > 0f))
                 return "YawSpeed, PitchSpeed, TurnAcceleration and LevelingResponse must be above 0.";
             if (!(MaxPitch > 0f && MaxPitch <= highestSafePitch))
@@ -75,6 +87,14 @@ namespace Afterburn.Rules
         public float LookAhead;
         public float FieldOfView;
         public float FollowResponse;
+    }
+
+    /// <summary>Presentation only: the text on the screen.</summary>
+    [Serializable]
+    public sealed class DisplayTuning
+    {
+        /// <summary>As a share of the screen's height, so it reads the same on any screen.</summary>
+        public float TextHeight;
     }
 
     /// <summary>Presentation only: how devices become a ShipInput.</summary>

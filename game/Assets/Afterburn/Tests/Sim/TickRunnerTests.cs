@@ -1,0 +1,95 @@
+using Afterburn.Client;
+using NUnit.Framework;
+using UnityEngine.InputSystem;
+
+namespace Afterburn.Sim.Tests
+{
+    /// <summary>A press must act exactly once, whether a frame runs no tick or several.</summary>
+    public sealed class TickRunnerTests : InputTestFixture
+    {
+        private FlightWorld world;
+        private PlayerControls controls;
+        private TickRunner runner;
+        private Gamepad gamepad;
+        private int ticks;
+        private int switches;
+        private bool enginesWereOn;
+
+        public override void Setup()
+        {
+            base.Setup();
+            gamepad = InputSystem.AddDevice<Gamepad>();
+            world = new FlightWorld();
+            controls = new PlayerControls(FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions"));
+            runner = new TickRunner(world.Simulation, controls, FlightWorld.Tuning);
+            ticks = switches = 0;
+            enginesWereOn = true;
+        }
+
+        public override void TearDown()
+        {
+            controls.Dispose();
+            world.Dispose();
+            base.TearDown();
+        }
+
+        [Test]
+        public void OnePressSwitchesTheEnginesOnceInAFrameOfSeveralTicks([Values(1, 2, 7)] int ticksPerFrame)
+        {
+            Press(gamepad.leftShoulder);
+            RunFrame(ticksPerFrame);
+            RunFrame(ticksPerFrame);
+            Assert.That(ticks, Is.EqualTo(2 * ticksPerFrame));
+            Assert.That(switches, Is.EqualTo(1), "Holding the button must not repeat it either.");
+            Assert.That(world.Ship.EnginesOn, Is.False);
+        }
+
+        [Test]
+        public void PressDuringFramesWithoutATickIsKeptForTheNextTick()
+        {
+            RunFrame(0.3f);
+            PressAndRelease(gamepad.leftShoulder);
+            RunFrame(0.3f);
+            RunFrame(0.3f);
+            Assert.That(ticks, Is.EqualTo(0));
+
+            RunFrame(0.3f);
+            Assert.That(ticks, Is.EqualTo(1));
+            Assert.That(switches, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TwoPressesInOneFrameBothCount([Values(0.3f, 1f, 5f)] float ticksPerFrame)
+        {
+            PressAndRelease(gamepad.leftShoulder);
+            PressAndRelease(gamepad.leftShoulder);
+            for (var frame = 0; frame < 10; frame++)
+                RunFrame(ticksPerFrame);
+            Assert.That(switches, Is.EqualTo(2));
+            Assert.That(world.Ship.EnginesOn, Is.True);
+        }
+
+        [Test]
+        public void EveryTickIsRunWhateverTheFrameRate([Values(30f, 60f, 144f, 500f)] float framesPerSecond)
+        {
+            for (var frame = 0; frame < framesPerSecond; frame++)
+                RunFrame(FlightWorld.Tuning.TicksPerSecond / framesPerSecond);
+            Assert.That(ticks, Is.EqualTo(FlightWorld.Tuning.TicksPerSecond).Within(1));
+            Assert.That(runner.Blend, Is.InRange(0f, 1f));
+        }
+
+        private void RunFrame(float ticksInFrame)
+        {
+            // A hair more than asked, so that rounding never decides whether a tick runs.
+            runner.RunFrame((ticksInFrame + 0.001f) * world.Simulation.TickSeconds, CountTick);
+        }
+
+        private void CountTick()
+        {
+            ticks++;
+            if (world.Ship.EnginesOn != enginesWereOn)
+                switches++;
+            enginesWereOn = world.Ship.EnginesOn;
+        }
+    }
+}

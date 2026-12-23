@@ -4,7 +4,8 @@ using System.Numerics;
 namespace Afterburn.Rules
 {
     /// <summary>
-    /// Flight with the Engines on. Turns a ShipInput into accelerations; the simulation applies them.
+    /// Turns a ShipInput into accelerations; the simulation applies them. Thrust needs the Engines,
+    /// turning does not.
     /// Directions follow Unity: X right, Y up, Z forward, and positive angles turn clockwise
     /// when looking along the axis.
     /// </summary>
@@ -16,16 +17,37 @@ namespace Afterburn.Rules
         /// Moves the velocity towards the one asked for. Both lie within the maximum speed and each
         /// tick goes at most all the way, so thrust alone can never exceed that speed.
         /// </summary>
+        /// <param name="fallSpeed">
+        /// The downward speed that relit Engines still have to stop. It is updated for the next tick.
+        /// </param>
         public static Vector3 LinearAcceleration(
-            in ShipInput input, Quaternion rotation, Vector3 velocity, FlightTuning tuning, float tickSeconds)
+            in ShipInput input, Quaternion rotation, Vector3 velocity, ref float fallSpeed,
+            FlightTuning tuning, float tickSeconds)
+        {
+            var wanted = SteeredDirection(input, rotation) * tuning.MaxSpeed;
+            // Between the two for a partly pushed stick, so there is no jump when it is released.
+            var limit = tuning.Braking + (tuning.Acceleration - tuning.Braking) * input.Move.Length();
+
+            // The floor, for instance, may have stopped the fall already.
+            var fall = Math.Clamp(-velocity.Y, 0f, fallSpeed);
+            fallSpeed = MathF.Max(0f, fall - tuning.FallRecovery * tickSeconds);
+            if (fall > 0f)
+            {
+                // Thrust works as if the Ship was not falling, so it stays just as sharp. It may add
+                // to the fall, but never helps to stop it.
+                velocity.Y += fall;
+                wanted.Y = MathF.Min(0f, wanted.Y + fallSpeed);
+            }
+            return Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds)
+                + Vector3.UnitY * ((fall - fallSpeed) / tickSeconds);
+        }
+
+        /// <summary>The way the player steers, in world space, with a length of at most 1.</summary>
+        private static Vector3 SteeredDirection(in ShipInput input, Quaternion rotation)
         {
             var horizontalInput = new Vector3(input.Move.X, 0f, input.Move.Z);
             // Sideways and forward follow the Ship; vertical follows the world, like the camera.
-            var direction = Vector3.Transform(horizontalInput, rotation) + Vector3.UnitY * input.Move.Y;
-            var wanted = LimitLength(direction, 1f) * tuning.MaxSpeed;
-            // Between the two for a partly pushed stick, so there is no jump when it is released.
-            var limit = tuning.Braking + (tuning.Acceleration - tuning.Braking) * input.Move.Length();
-            return Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds);
+            return LimitLength(Vector3.Transform(horizontalInput, rotation) + Vector3.UnitY * input.Move.Y, 1f);
         }
 
         /// <summary>

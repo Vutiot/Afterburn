@@ -1,5 +1,4 @@
 using System.Linq;
-using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,12 +13,12 @@ namespace Afterburn.Client
         [SerializeField] private ShipBody shipPrefab;
         [SerializeField] private ShipView shipViewPrefab;
         [SerializeField] private FollowCamera followCamera;
+        [SerializeField] private FlightStatus flightStatus;
 
-        private readonly ShipInput[] inputs = new ShipInput[1];
         private MatchSimulation simulation;
         private PlayerControls controls;
+        private TickRunner runner;
         private ShipView shipView;
-        private float unspentSeconds;
 
         public MatchSimulation Simulation => simulation;
 
@@ -29,6 +28,7 @@ namespace Afterburn.Client
             var ship = Instantiate(shipPrefab, start.position, start.rotation);
             simulation = new MatchSimulation(gameObject.scene.GetPhysicsScene(), tuning.Values, new[] { ship });
             controls = new PlayerControls(controlsAsset);
+            runner = new TickRunner(simulation, controls, tuning.Values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
             followCamera.Snap(shipView.transform, tuning.Values.Camera);
@@ -40,22 +40,12 @@ namespace Afterburn.Client
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.
-            unspentSeconds += Time.deltaTime;
-            var ticks = Mathf.FloorToInt(unspentSeconds / simulation.TickSeconds);
-            if (ticks > 0)
-            {
-                inputs[0] = controls.Read(tuning.Values, ticks * simulation.TickSeconds);
-                for (var i = 0; i < ticks; i++)
-                {
-                    simulation.Step(inputs);
-                    shipView.Record(simulation.Ships[0]);
-                }
-                unspentSeconds -= ticks * simulation.TickSeconds;
-            }
+            runner.RunFrame(Time.deltaTime, () => shipView.Record(simulation.Ships[0]));
 
             shipView.UpdateLean(tuning.Values, Time.deltaTime);
-            shipView.Show(Mathf.Clamp01(unspentSeconds / simulation.TickSeconds));
+            shipView.Show(runner.Blend);
             followCamera.Follow(shipView.transform, tuning.Values.Camera, Time.deltaTime);
+            flightStatus.Show(simulation.Ships[0].EnginesOn, tuning.Values.Display);
         }
 
         private void OnDestroy() => controls?.Dispose();

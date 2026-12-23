@@ -20,7 +20,10 @@ namespace Afterburn.Rules
         /// <summary>From -1 (nose down) to 1 (nose up).</summary>
         public readonly float Pitch;
 
-        public ShipInput(Vector3 move, float yaw = 0f, float pitch = 0f)
+        /// <summary>Cuts the Engines, or relights them. True only in the tick of the press, not while held.</summary>
+        public readonly bool ToggleEngines;
+
+        public ShipInput(Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false)
         {
             var safe = new Vector3(Finite(move.X), Finite(move.Y), Finite(move.Z));
             // Limiting each axis first keeps the length computable for any finite value.
@@ -28,14 +31,18 @@ namespace Afterburn.Rules
             Move = safe.LengthSquared() > 1f ? Vector3.Normalize(safe) : safe;
             Yaw = Math.Clamp(Finite(yaw), -1f, 1f);
             Pitch = Math.Clamp(Finite(pitch), -1f, 1f);
+            ToggleEngines = toggleEngines;
         }
 
+        /// <summary>The same steering with no button pressed, to repeat an input without repeating a press.</summary>
+        public ShipInput WithoutPresses() => new ShipInput(Move, Yaw, Pitch);
+
         public bool Equals(ShipInput other) =>
-            Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch;
+            Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch && ToggleEngines == other.ToggleEngines;
 
         public override bool Equals(object obj) => obj is ShipInput other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Move, Yaw, Pitch);
+        public override int GetHashCode() => HashCode.Combine(Move, Yaw, Pitch, ToggleEngines);
 
         private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
     }

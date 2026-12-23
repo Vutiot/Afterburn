@@ -31,5 +31,13 @@ namespace Afterburn.Rules.Tests
             var input = new ShipInput(new Vector3(float.NaN, float.PositiveInfinity, 0f), float.NaN, float.NegativeInfinity);
             Assert.That(input, Is.EqualTo(ShipInput.None));
         }
+
+        [Test]
+        public void RepeatingAnInputKeepsTheSteeringButNotThePress()
+        {
+            var pressed = new ShipInput(Vector3.UnitX, 0.5f, -0.5f, toggleEngines: true);
+            Assert.That(pressed.WithoutPresses(), Is.EqualTo(new ShipInput(Vector3.UnitX, 0.5f, -0.5f)));
+            Assert.That(pressed.WithoutPresses(), Is.Not.EqualTo(pressed));
+        }
     }
 }

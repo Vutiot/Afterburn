@@ -19,6 +19,8 @@ MonoBehaviour:
       Acceleration: 600
       Braking: 270
       MoveResponse: 18
+      Gravity: 45
+      FallRecovery: 90
       YawSpeed: 320
       PitchSpeed: 200
       MaxPitch: 80
@@ -36,6 +38,8 @@ MonoBehaviour:
       LookAhead: 8
       FieldOfView: 75
       FollowResponse: 14
+    Display:
+      TextHeight: 0.03
     Controls:
       MouseDegreesPerPixel: 0.12
       MouseCarrySeconds: 0.1

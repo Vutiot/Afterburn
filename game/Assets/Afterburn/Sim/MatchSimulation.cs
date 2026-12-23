@@ -58,9 +58,21 @@ namespace Afterburn.Sim
 
         private void ApplyFlight(ShipBody ship, in ShipInput input)
         {
+            if (input.ToggleEngines)
+                ship.ToggleEngines();
+
             var rotation = ship.Rotation.ToNumerics();
-            ship.Accelerate(HoverFlight.LinearAcceleration(
-                input, rotation, ship.Velocity.ToNumerics(), tuning.Flight, TickSeconds).ToUnity());
+            if (ship.EnginesOn)
+            {
+                var fallSpeed = ship.FallSpeed;
+                ship.Accelerate(HoverFlight.LinearAcceleration(
+                    input, rotation, ship.Velocity.ToNumerics(), ref fallSpeed, tuning.Flight, TickSeconds).ToUnity());
+                ship.FallSpeed = fallSpeed;
+            }
+            else
+            {
+                ship.Accelerate(Vector3.down * tuning.Flight.Gravity);
+            }
             ship.AccelerateTurn(HoverFlight.AngularAcceleration(
                 input, rotation, ship.AngularVelocity.ToNumerics(), tuning.Flight, TickSeconds).ToUnity());
         }

@@ -223,7 +223,7 @@ namespace Afterburn.Sim.Tests
         }
 
         /// <summary>A long flight that turns, climbs, reverses and hits walls, the same every time.</summary>
-        private static ShipInput Manoeuvre(int tick)
+        internal static ShipInput Manoeuvre(int tick)
         {
             var phase = tick / (float)FlightWorld.Tuning.TicksPerSecond;
             return new ShipInput(
@@ -234,7 +234,7 @@ namespace Afterburn.Sim.Tests
         private static float NoseAngle(ShipBody ship) =>
             Mathf.Asin((ship.Rotation * Vector3.forward).y) * Mathf.Rad2Deg;
 
-        private static IEnumerable<Vector3> Directions()
+        internal static IEnumerable<Vector3> Directions()
         {
             yield return Vector3.forward;
             yield return Vector3.back;

@@ -63,6 +63,20 @@ namespace Afterburn.Sim.Tests
             Assert.That(ReadWhilePressing(keyboard.upArrowKey).Pitch, Is.EqualTo(1f));
         }
 
+        [Test]
+        public void LeftShoulderAndTheKeyInThePlaceOfQToggleTheEngines()
+        {
+            // The Input System names keys by their place, so this is the key marked A on an AZERTY keyboard.
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.leftShoulder, keyboard.qKey })
+            {
+                Assert.That(Read().ToggleEngines, Is.False);
+                Assert.That(ReadWhilePressing(button).ToggleEngines, Is.True, button.name);
+                Assert.That(Read().ToggleEngines, Is.False);
+            }
+        }
+
         private ShipInput Read() => controls.Read(FlightWorld.Tuning, FrameSeconds);
 
         private ShipInput ReadWhilePressing(UnityEngine.InputSystem.Controls.ButtonControl key)

@@ -18,6 +18,12 @@ namespace Afterburn.Sim
         public Vector3 Velocity => Body.linearVelocity;
         public Vector3 AngularVelocity => Body.angularVelocity;
 
+        /// <summary>With its Engines off, a Ship keeps its momentum and falls.</summary>
+        public bool EnginesOn { get; private set; } = true;
+
+        /// <summary>The downward speed that relit Engines still have to stop, in metres per second.</summary>
+        internal float FallSpeed { get; set; }
+
         /// <summary>
         /// Collisions spin the Ship less, while steering is unchanged because it is applied as an acceleration.
         /// </summary>
@@ -26,6 +32,12 @@ namespace Afterburn.Sim
             // Restores the shape's own value first, so calling this twice does not add up.
             Body.ResetInertiaTensor();
             Body.inertiaTensor *= resistance;
+        }
+
+        internal void ToggleEngines()
+        {
+            EnginesOn = !EnginesOn;
+            FallSpeed = EnginesOn ? Mathf.Max(0f, -Velocity.y) : 0f;
         }
 
         /// <summary>In world space, in metres per second squared, for the next tick only.</summary>

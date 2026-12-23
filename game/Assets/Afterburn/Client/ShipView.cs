@@ -11,6 +11,8 @@ namespace Afterburn.Client
     /// </summary>
     public sealed class ShipView : MonoBehaviour
     {
+        [SerializeField] private GameObject engineGlow;
+
         private Vector3 previousPosition;
         private Vector3 currentPosition;
         private Quaternion previousRotation;
@@ -36,6 +38,7 @@ namespace Afterburn.Client
             currentRotation = ship.Rotation;
             turnSpeed = ship.AngularVelocity.y * Mathf.Rad2Deg;
             strafeSpeed = Vector3.Dot(ship.Velocity, ship.Rotation * Vector3.right);
+            engineGlow.SetActive(ship.EnginesOn);
         }
 
         /// <summary>Call once per frame, before Show.</summary>
