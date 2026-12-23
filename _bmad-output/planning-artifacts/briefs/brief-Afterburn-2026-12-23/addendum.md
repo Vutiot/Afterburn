@@ -2,18 +2,19 @@
 
 Detail for the PRD and architecture work that does not belong in the brief.
 
-## Dash and Powers
+## Abilities and Powers
 
-The dash belongs to every ship. The other rows form the pool from which one shared power is drawn each round.
+Permanent abilities belong to every ship. One shared power is drawn from the pool each round.
 
-| Element | Effect | Status |
-| --- | --- | --- |
-| Dash | Short burst, inspired by Astro Duel 2 | First playable |
-| Force field | Pushes opponents away at short range | First playable |
-| EMP | Cuts opponents' engines in a small radius | Next |
-| Cushion | Thrown on a wall to absorb your own impact, or under a falling teammate | Next |
-| Grappling hook | Pulls the targeted player toward you | Next |
-| Portal | Placed, then recalls its owner when activated | Later |
+| Element | Type | Effect | Status |
+| --- | --- | --- | --- |
+| Ramming | Permanent | Fly into an opponent to push them | First playable |
+| Dash | Permanent | Short burst used to dodge, inspired by Astro Duel 2 | First playable |
+| Force field | Pool | Pushes opponents away at short range | First playable |
+| EMP | Pool | Cuts opponents' engines in a small radius | Next |
+| Cushion | Permanent, to confirm in playtests | Thrown on a wall to absorb your own impact, or under a falling teammate | Next |
+| Grappling hook | Pool | Pulls the targeted player toward you | Next |
+| Portal | Possible later pool addition | Placed, then recalls its owner when activated | Later |
 
 Unjudged proposals: the EMP also cuts its user's engines; a well-timed dash parries the EMP; short EMP immunity after a hit; hull repair through clean flying; the cargo slips away from a carrier who stops; 2-minute rounds; attacks telegraphed by sound and glow.
 

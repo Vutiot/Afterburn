@@ -27,7 +27,9 @@ Rocket League is loved here for three things: everyone starts equal, nothing is 
 4. A destroyed ship returns after 3 seconds. A destroyed carrier drops the cargo.
 5. Delivering to point B wins the round.
 
-Each round starts by drawing one power, and everyone gets the same one: force field, EMP, cushion, grappling hook or portal. Rounds feel different, fights stay readable, and nobody has an edge. `[ASSUMPTION]` Dashing and ramming are always available, so every round has a way to attack.
+Every ship can always ram, dash to dodge, and throw a cushion to soften a crash, its own or a teammate's. Whether the cushion stays permanent will be settled by playtesting.
+
+Each round also starts by drawing one power, and everyone gets the same one: force field, EMP or grappling hook. Rounds feel different, fights stay readable, and nobody has an edge.
 
 The signature move is cutting your engines. Engines on, the ship hovers and moves freely in every direction. Engines off, it falls. A beginner has fun simply flying and avoiding walls; an expert cuts the engines on purpose and treats walls as "suggestions".
 
@@ -53,14 +55,14 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 
 **First playable, to answer "is it fun to fly and shove someone into a wall?"**
 
-- Hover, engine cut, fall and dash
+- Hover, engine cut, fall, dash and ramming
 - Damage from walls and floor based on impact speed
 - One power, the short-range force field
 - One large, roughly round arena with open space and a few tight passages for losing a pursuer
 - One cargo from A to B, visible through walls, with a camera that can lock onto it
 - 1v1 over a local network, each player on their own PC
 
-**Next:** EMP, cushion and grappling hook, with the power draw at the start of each round; clouds for ambushes; 2v2 and 3v3.
+**Next:** the cushion for every ship; EMP and grappling hook, with the power draw at the start of each round; clouds for ambushes; 2v2 and 3v3.
 
 **Later:** remote play through a server, portal, training tunnel, boost recharged by grazing walls, smuggler theming.
 
@@ -85,7 +87,7 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 ## Open Questions
 
 - Can the same power be drawn twice in a row?
-- Is the cushion fun as the only power of a round, since it does not attack?
+- Does a permanent cushion make crashes too easy to survive? It may need a limit, such as one per life.
 - Does the early "ejection zone" idea survive now that delivery wins the round?
 - How many rounds make a match?
 - What happens when the carrier hides or stops?
