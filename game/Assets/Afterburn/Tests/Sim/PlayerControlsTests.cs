@@ -90,6 +90,91 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        [Test]
+        public void RawControlsReachTheInputSeparately()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            Set(gamepad.leftStick, new Vector2(1f, 0f));
+            Set(gamepad.rightTrigger, 0.8f);
+            Set(gamepad.leftTrigger, 0.3f);
+            var input = Read();
+            Assert.That(input.Stick.X, Is.EqualTo(1f).Within(0.01f));
+            Assert.That(input.RightTrigger, Is.EqualTo(0.8f).Within(0.01f));
+            Assert.That(input.LeftTrigger, Is.EqualTo(0.3f).Within(0.01f));
+            Assert.That(input.Keys, Is.EqualTo(System.Numerics.Vector3.Zero));
+        }
+
+        [Test]
+        public void MovementKeysKeepFullStrengthTogether()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            Press(keyboard.wKey);
+            Press(keyboard.dKey);
+            Press(keyboard.spaceKey);
+            Assert.That(Read().Keys, Is.EqualTo(System.Numerics.Vector3.One));
+            Release(keyboard.spaceKey);
+            Press(keyboard.leftShiftKey);
+            var input = Read();
+            Assert.That(input.Keys, Is.EqualTo(new System.Numerics.Vector3(1f, -1f, 1f)));
+            Assert.That(input.Stick, Is.EqualTo(System.Numerics.Vector2.Zero));
+            Assert.That(input.LeftTrigger, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void TabAndTheDirectionalPadAskForAnotherFlightModel()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.dpad.right, keyboard.tabKey })
+            {
+                Assert.That(ReadWhilePressing(button).NextModel, Is.True, button.name);
+                Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            }
+            Assert.That(ReadWhilePressing(gamepad.dpad.left).PreviousModel, Is.True);
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+        }
+
+        [Test]
+        public void PAndTheDirectionalPadSwitchTheSpeedLimit()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.dpad.up, keyboard.pKey })
+            {
+                Assert.That(ReadWhilePressing(button).ToggleSpeedLimit, Is.True, button.name);
+                Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            }
+        }
+
+        // Unity without a window never captures the mouse, so a test cannot check that part.
+        [Test]
+        public void ClickOnAButtonIsOnePressOfItsKey()
+        {
+            var model = new Rect(100f, 900f, 200f, 50f);
+            var speedLimit = new Rect(310f, 900f, 200f, 50f);
+            var mouse = InputSystem.AddDevice<Mouse>();
+
+            Click(mouse, model.center, model, speedLimit);
+            Assert.That(Read(), Is.EqualTo(new ShipInput(default, nextModel: true)));
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+
+            Click(mouse, speedLimit.center, model, speedLimit);
+            Assert.That(Read(), Is.EqualTo(new ShipInput(default, toggleSpeedLimit: true)));
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+
+            Click(mouse, model.min - Vector2.one, model, speedLimit);
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+        }
+
+        private void Click(Mouse mouse, Vector2 position, Rect model, Rect speedLimit)
+        {
+            Move(mouse.position, position);
+            Press(mouse.leftButton);
+            controls.UpdateMouse(model, speedLimit);
+            Release(mouse.leftButton);
+            controls.UpdateMouse(model, speedLimit);
+        }
+
         private ShipInput Read() => controls.Read(FlightWorld.Tuning, FrameSeconds);
 
         private ShipInput ReadWhilePressing(UnityEngine.InputSystem.Controls.ButtonControl key)

@@ -23,9 +23,10 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void EveryFlameLeavesATrailWhileDashing()
+        public void EveryFlameLeavesATrailWhileDashing(
+            [Values("Client/Ship3Orange.prefab", "Client/Ship3Blue.prefab")] string prefab)
         {
-            var view = Object.Instantiate(FlightWorld.Load<GameObject>("Client/ShipView.prefab")).GetComponent<ShipView>();
+            var view = Object.Instantiate(FlightWorld.Load<GameObject>(prefab)).GetComponent<ShipView>();
             try
             {
                 using var world = new FlightWorld();

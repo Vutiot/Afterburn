@@ -26,30 +26,84 @@ namespace Afterburn.Rules
         /// <summary>Like ToggleEngines, true only in the tick of the press.</summary>
         public readonly bool Dash;
 
+        /// <summary>Asks for the next flight model, for every player. True only in the tick of the press.</summary>
+        public readonly bool NextModel;
+
+        /// <summary>Asks for the previous flight model, for every player. True only in the tick of the press.</summary>
+        public readonly bool PreviousModel;
+
+        /// <summary>Asks to switch the speed limit, for every player. True only in the tick of the press.</summary>
+        public readonly bool ToggleSpeedLimit;
+
+        // The same devices as Move, untouched, for flight models that do not steer like Move.
+
+        /// <summary>
+        /// The movement keys, each axis from -1 to 1 and at full strength together: X is right, Y is up,
+        /// Z is forward. A test or a bot that only gives a Move gives this as well.
+        /// </summary>
+        public readonly Vector3 Keys;
+
+        /// <summary>The left stick: X is right, Y is forward, each from -1 to 1.</summary>
+        public readonly Vector2 Stick;
+
+        /// <summary>From 0 to 1.</summary>
+        public readonly float RightTrigger;
+
+        /// <summary>From 0 to 1.</summary>
+        public readonly float LeftTrigger;
+
+        /// <param name="keys">The same as <paramref name="move"/> by default.</param>
         public ShipInput(
-            Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false)
+            Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false,
+            bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
+            Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f)
         {
-            var safe = new Vector3(Finite(move.X), Finite(move.Y), Finite(move.Z));
             // Limiting each axis first keeps the length computable for any finite value.
-            safe = Vector3.Clamp(safe, -Vector3.One, Vector3.One);
+            var safe = SafeAxes(move);
             Move = safe.LengthSquared() > 1f ? Vector3.Normalize(safe) : safe;
-            Yaw = Math.Clamp(Finite(yaw), -1f, 1f);
-            Pitch = Math.Clamp(Finite(pitch), -1f, 1f);
+            Yaw = SafeAxis(yaw);
+            Pitch = SafeAxis(pitch);
             ToggleEngines = toggleEngines;
             Dash = dash;
+            NextModel = nextModel;
+            PreviousModel = previousModel;
+            ToggleSpeedLimit = toggleSpeedLimit;
+            Keys = SafeAxes(keys ?? move);
+            Stick = new Vector2(SafeAxis(stick.X), SafeAxis(stick.Y));
+            RightTrigger = MathF.Max(0f, SafeAxis(rightTrigger));
+            LeftTrigger = MathF.Max(0f, SafeAxis(leftTrigger));
         }
 
+        /// <summary>
+        /// Only the direction of the left stick or of its keys, whichever is pushed further, as a Move:
+        /// X is right and Z is forward.
+        /// </summary>
+        public ShipInput StickSteering() => new ShipInput(
+            Stick.LengthSquared() > Keys.X * Keys.X + Keys.Z * Keys.Z
+                ? new Vector3(Stick.X, 0f, Stick.Y)
+                : new Vector3(Keys.X, 0f, Keys.Z));
+
         /// <summary>The same steering with no button pressed, to repeat an input without repeating a press.</summary>
-        public ShipInput WithoutPresses() => new ShipInput(Move, Yaw, Pitch);
+        public ShipInput WithoutPresses() => new ShipInput(
+            Move, Yaw, Pitch, keys: Keys, stick: Stick, rightTrigger: RightTrigger, leftTrigger: LeftTrigger);
 
         public bool Equals(ShipInput other) =>
             Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch
-            && ToggleEngines == other.ToggleEngines && Dash == other.Dash;
+            && ToggleEngines == other.ToggleEngines && Dash == other.Dash
+            && NextModel == other.NextModel && PreviousModel == other.PreviousModel
+            && ToggleSpeedLimit == other.ToggleSpeedLimit
+            && Keys == other.Keys && Stick == other.Stick
+            && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger;
 
         public override bool Equals(object obj) => obj is ShipInput other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Move, Yaw, Pitch, ToggleEngines, Dash);
+        public override int GetHashCode() => HashCode.Combine(
+            Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
+            Keys, Stick, RightTrigger, LeftTrigger);
 
-        private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
+        private static Vector3 SafeAxes(Vector3 value) =>
+            new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));
+
+        private static float SafeAxis(float value) => float.IsFinite(value) ? Math.Clamp(value, -1f, 1f) : 0f;
     }
 }

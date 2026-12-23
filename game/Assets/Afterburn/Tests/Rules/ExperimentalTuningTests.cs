@@ -1,0 +1,102 @@
+using System;
+using NUnit.Framework;
+
+namespace Afterburn.Rules.Tests
+{
+    public sealed class ExperimentalTuningTests
+    {
+        private static readonly Action<SixAxisTuning>[] SixAxisMistakes =
+        {
+            tuning => tuning.MaxSpeed = 0f,
+            tuning => tuning.ForwardThrust = float.PositiveInfinity,
+            tuning => tuning.GlideSeconds = 0f,
+            tuning => tuning.TurnSeconds = 0f,
+            tuning => tuning.YawSpeed = float.NaN,
+            tuning => tuning.MaxPitch = 90f,
+            // The nose would swing past the pitch limit.
+            tuning => tuning.LevelingResponse = 6f,
+            tuning => tuning.Gravity = 0f,
+            tuning => tuning.SpinResistance = 0f,
+        };
+
+        private static readonly Action<RocketTuning>[] RocketMistakes =
+        {
+            tuning => tuning.MaxSpeed = float.PositiveInfinity,
+            tuning => tuning.ReverseThrust = 0f,
+            // A dive would get faster for ever.
+            tuning => tuning.OverspeedFade = tuning.GravityWithEngines,
+            tuning => tuning.PitchDamping = 0f,
+            tuning => tuning.MaxTurnSpeed = -1f,
+            tuning => tuning.RollAcceleration = float.NaN,
+            tuning => tuning.Gravity = float.PositiveInfinity,
+            tuning => tuning.SpinResistance = 0.5f,
+        };
+
+        private static readonly Action<GripDriftTuning>[] GripDriftMistakes =
+        {
+            tuning => tuning.Thrust = 0f,
+            tuning => tuning.DriftThrust = 2f,
+            tuning => tuning.GripSeconds = 0f,
+            tuning => tuning.GripReturnSeconds = 0f,
+            tuning => tuning.CoastSeconds = float.NaN,
+            tuning => tuning.BrakeTrigger = tuning.DriftTrigger,
+            tuning => tuning.BrakeTrigger = 1f,
+            tuning => tuning.BestTurnSpeed = tuning.MaxSpeed,
+            tuning => tuning.TurnAtRest = 0f,
+            tuning => tuning.FallRecovery = 0f,
+            tuning => tuning.LevelingResponse = 8f,
+            tuning => tuning.BankAngle = float.NaN,
+            tuning => tuning.Gravity = 0f,
+        };
+
+        [Test]
+        public void SixAxisMistakesAreExplained([Range(0, 8)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
+
+        [Test]
+        public void RocketMistakesAreExplained([Range(0, 7)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+
+        [Test]
+        public void GripDriftMistakesAreExplained([Range(0, 12)] int mistake) =>
+            AssertExplained(GripDrift(), GripDriftMistakes[mistake]);
+
+        [Test]
+        public void ResponseIsLimitedToOneFullCorrectionPerTick()
+        {
+            Assert.That(SixAxis().FindProblem(120f), Is.Null);
+            Assert.That(SixAxis().FindProblem(5f), Is.Not.Null);
+            Assert.That(GripDrift().FindProblem(120f), Is.Null);
+            Assert.That(GripDrift().FindProblem(5f), Is.Not.Null);
+            Assert.That(Rocket().FindProblem(120f), Is.Null);
+            Assert.That(Rocket().FindProblem(4f), Is.Not.Null);
+        }
+
+        private static void AssertExplained<T>(T tuning, Action<T> mistake) where T : FlightModelTuning
+        {
+            Assert.That(tuning.FindProblem(), Is.Null);
+            mistake(tuning);
+            Assert.That(tuning.FindProblem(), Is.Not.Null.And.Not.Empty);
+        }
+
+        private static SixAxisTuning SixAxis() => new SixAxisTuning
+        {
+            MaxSpeed = 10f, Gravity = 10f, SpinResistance = 1f, ForwardThrust = 20f, SideThrust = 10f, GlideSeconds = 0.5f,
+            YawSpeed = 90f, PitchSpeed = 90f, MaxPitch = 80f, TurnSeconds = 0.1f, LevelingResponse = 4f,
+        };
+
+        private static RocketTuning Rocket() => new RocketTuning
+        {
+            MaxSpeed = 10f, Gravity = 10f, SpinResistance = 1f, ForwardThrust = 20f, ReverseThrust = 5f,
+            GravityWithEngines = 5f, OverspeedFade = 20f, PitchAcceleration = 5f, YawAcceleration = 5f, RollAcceleration = 20f,
+            PitchDamping = 2f, YawDamping = 2f, RollDamping = 5f, MaxTurnSpeed = 5f,
+        };
+
+        private static GripDriftTuning GripDrift() => new GripDriftTuning
+        {
+            MaxSpeed = 10f, Gravity = 10f, SpinResistance = 1f, Thrust = 20f, DriftThrust = 0.5f, OverspeedFade = 10f,
+            GripSeconds = 0.2f, DriftGripSeconds = 2f, GripReturnSeconds = 0.2f, FallRecovery = 50f, CoastSeconds = 2f,
+            DriftTrigger = 0.2f, BrakeTrigger = 0.5f, LightBrakeSeconds = 1f, FullBrakeSeconds = 0.5f,
+            YawSpeed = 90f, PitchSpeed = 90f, BestTurnSpeed = 5f, TurnAtRest = 0.5f, TurnAtMaxSpeed = 0.5f, DriftTurn = 1.5f,
+            MaxPitch = 80f, TurnSeconds = 0.1f, LevelingResponse = 4f, BankAngle = 60f,
+        };
+    }
+}

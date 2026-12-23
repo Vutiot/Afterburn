@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Afterburn.Rules
 {
@@ -10,20 +11,102 @@ namespace Afterburn.Rules
     public sealed class GameTuningData
     {
         public int TicksPerSecond;
+
+        /// <summary>
+        /// The highest speed any force may give a Ship, in every flight model and even in a fall. Without
+        /// it, a Dash followed by an Engine cut keeps its speed and the next one adds to it. 0 means no
+        /// limit. Provisional: Al has yet to decide whether to keep it.
+        /// </summary>
+        public float SpeedLimit;
         public FlightTuning Flight = new FlightTuning();
+
+        // Experimental flight models, to compare with the one above.
+        public SixAxisTuning SixAxis = new SixAxisTuning();
+        public RocketTuning Rocket = new RocketTuning();
+        public GripDriftTuning GripDrift = new GripDriftTuning();
         public DashTuning Dash = new DashTuning();
         public LeanTuning Lean = new LeanTuning();
         public CameraTuning Camera = new CameraTuning();
         public DashEffectTuning DashEffect = new DashEffectTuning();
+        public FlameTuning Flames = new FlameTuning();
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
+
+        /// <summary>Explains the first value that would break the game, or returns null.</summary>
+        public string FindProblem()
+        {
+            if (TicksPerSecond <= 0)
+                return "TicksPerSecond must be above 0.";
+            foreach (var model in FlightModels.All)
+            {
+                var problem = model.Tuning(this).FindProblem(TicksPerSecond);
+                if (problem != null)
+                    return $"{model.Tuning(this).GetType().Name}: {problem}";
+            }
+            var topSpeed = FlightModels.All.Max(model => model.Tuning(this).MaxSpeed);
+            if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
+                return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
+            return Dash.FindProblem();
+        }
     }
 
-    /// <summary>Metres, seconds and degrees. "Response" is how eagerly an error is corrected, per second.</summary>
+    /// <summary>What every flight model needs. The rest depends on the way it flies.</summary>
     [Serializable]
-    public sealed class FlightTuning
+    public abstract class FlightModelTuning
     {
+        /// <summary>At 90 degrees the heading is lost, so the limit must leave some room.</summary>
+        protected const float HighestSafePitch = 85f;
+
+        /// <summary>Below this ratio the Ship swings past the angle it is returning to.</summary>
+        protected const float LowestSafeResponseRatio = 2f;
+
+        /// <summary>Thrust alone never goes beyond it.</summary>
         public float MaxSpeed;
+
+        /// <summary>How fast a Ship gathers speed downward with its Engines off, per second squared.</summary>
+        public float Gravity;
+
+        /// <summary>How hard the Ship is to spin in a collision. 1 is a plain solid box; 5 is five times harder.</summary>
+        public float SpinResistance;
+
+        /// <summary>Explains the first value that would make flight unstable, or returns null.</summary>
+        /// <param name="ticksPerSecond">By default, only the values themselves are checked.</param>
+        public abstract string FindProblem(float ticksPerSecond = float.PositiveInfinity);
+
+        protected string FindCommonProblem()
+        {
+            if (!AllAboveZero(Gravity))
+                return "Gravity must be above 0.";
+            if (!(SpinResistance >= 1f && float.IsFinite(SpinResistance)))
+                return "SpinResistance must be at least 1.";
+            return null;
+        }
+
+        /// <summary>For a Ship that stays upright and answers smoothly, in TurnSeconds.</summary>
+        protected static string FindTurnProblem(
+            float yawSpeed, float pitchSpeed, float maxPitch, float turnSeconds, float levelingResponse,
+            float ticksPerSecond)
+        {
+            if (!AllAboveZero(yawSpeed, pitchSpeed, turnSeconds, levelingResponse))
+                return "YawSpeed, PitchSpeed, TurnSeconds and LevelingResponse must be above 0.";
+            if (!(maxPitch > 0f && maxPitch <= HighestSafePitch))
+                return $"MaxPitch must be above 0 and at most {HighestSafePitch}.";
+            if (!(MathF.Min(1f / turnSeconds, ticksPerSecond) >= LowestSafeResponseRatio * levelingResponse))
+                return $"LevelingResponse must be at most 1 / ({LowestSafeResponseRatio} x TurnSeconds), "
+                    + $"and at most TicksPerSecond / {LowestSafeResponseRatio}.";
+            return null;
+        }
+
+        protected static bool AllAboveZero(params float[] values) =>
+            values.All(value => value > 0f && float.IsFinite(value));
+    }
+
+    /// <summary>
+    /// For HoverFlight. Metres, seconds and degrees. "Response" is how eagerly an error is corrected, per second.
+    /// </summary>
+    [Serializable]
+    public sealed class FlightTuning : FlightModelTuning
+    {
         public float Acceleration;
         public float Braking;
         public float MoveResponse;
@@ -33,9 +116,6 @@ namespace Afterburn.Rules
         /// weaker than normal thrust.
         /// </summary>
         public float DashFade;
-
-        /// <summary>How fast a Ship gathers speed downward with its Engines off, per second squared.</summary>
-        public float Gravity;
 
         /// <summary>
         /// How fast relit Engines stop a fall, per second squared. Hover thrust is far stronger and never
@@ -50,32 +130,25 @@ namespace Afterburn.Rules
         public float TurnResponse;
         public float LevelingResponse;
 
-        /// <summary>How hard the Ship is to spin in a collision. 1 is a plain solid box; 5 is five times harder.</summary>
-        public float SpinResistance;
-
-        /// <summary>Explains the first value that would make flight unstable, or returns null.</summary>
-        public string FindProblem()
+        public override string FindProblem(float ticksPerSecond = float.PositiveInfinity)
         {
-            // At 90 degrees the heading is lost, so the limit must leave some room.
-            const float highestSafePitch = 85f;
-            // Below this ratio the Ship swings past the angle it is returning to.
-            const float lowestSafeResponseRatio = 2f;
-
-            if (!(MaxSpeed > 0f && Acceleration > 0f && Braking > 0f && MoveResponse > 0f))
+            if (!AllAboveZero(MaxSpeed, Acceleration, Braking, MoveResponse))
                 return "MaxSpeed, Acceleration, Braking and MoveResponse must be above 0.";
-            if (!(DashFade > 0f))
+            if (!AllAboveZero(DashFade))
                 return "DashFade must be above 0, or a Ship would never return to MaxSpeed.";
-            if (!(Gravity > 0f && FallRecovery > 0f))
-                return "Gravity and FallRecovery must be above 0.";
-            if (!(YawSpeed > 0f && PitchSpeed > 0f && TurnAcceleration > 0f && LevelingResponse > 0f))
-                return "YawSpeed, PitchSpeed, TurnAcceleration and LevelingResponse must be above 0.";
-            if (!(MaxPitch > 0f && MaxPitch <= highestSafePitch))
-                return $"MaxPitch must be above 0 and at most {highestSafePitch}.";
-            if (!(TurnResponse >= lowestSafeResponseRatio * LevelingResponse))
-                return $"TurnResponse must be at least {lowestSafeResponseRatio} times LevelingResponse.";
-            if (!(SpinResistance >= 1f))
-                return "SpinResistance must be at least 1.";
-            return null;
+            if (!AllAboveZero(FallRecovery))
+                return "FallRecovery must be above 0.";
+            if (!AllAboveZero(YawSpeed, PitchSpeed, TurnAcceleration, TurnResponse, LevelingResponse))
+                return "YawSpeed, PitchSpeed, TurnAcceleration, TurnResponse and LevelingResponse must be above 0.";
+            if (!(MaxPitch > 0f && MaxPitch <= HighestSafePitch))
+                return $"MaxPitch must be above 0 and at most {HighestSafePitch}.";
+            // However high the response, a tick corrects at most the whole error.
+            if (!(MathF.Min(TurnResponse, ticksPerSecond) >= LowestSafeResponseRatio * LevelingResponse))
+                return $"TurnResponse and TicksPerSecond must be at least {LowestSafeResponseRatio} times LevelingResponse.";
+            // Weaker, it could not stop the nose at MaxPitch, and the Ship would flip over.
+            if (!(TurnAcceleration >= LowestSafeResponseRatio * PitchSpeed * LevelingResponse))
+                return $"TurnAcceleration must be at least {LowestSafeResponseRatio} x PitchSpeed x LevelingResponse.";
+            return FindCommonProblem();
         }
     }
 
@@ -127,6 +200,18 @@ namespace Afterburn.Rules
         public float LookAhead;
         public float FieldOfView;
         public float FollowResponse;
+
+        /// <summary>How eagerly the horizon becomes level again after a loop, per second.</summary>
+        public float LevelingResponse;
+
+        /// <summary>The horizon waits while the nose turns this fast, in degrees per second, as in a loop.</summary>
+        public float LoopTurnSpeed;
+
+        /// <summary>In GripDrift: how far the view turns from the nose to the movement, from 0 to 1.</summary>
+        public float LookAtTravel;
+
+        /// <summary>The speed from which the view does so fully.</summary>
+        public float LookAtTravelSpeed;
     }
 
     /// <summary>Presentation only: a trail and a wider view for a short time after a Dash.</summary>
@@ -141,12 +226,35 @@ namespace Afterburn.Rules
         public float Response;
     }
 
-    /// <summary>Presentation only: the text on the screen.</summary>
+    /// <summary>Presentation only: how long the flames of the Engines are, in metres.</summary>
+    [Serializable]
+    public sealed class FlameTuning
+    {
+        public float IdleLength;
+        public float ThrustLength;
+        public float DashLength;
+        public float Response;
+    }
+
+    /// <summary>
+    /// Presentation only: the text on the screen. Heights are a share of the screen's height, so they look
+    /// the same on any screen.
+    /// </summary>
     [Serializable]
     public sealed class DisplayTuning
     {
-        /// <summary>As a share of the screen's height, so it reads the same on any screen.</summary>
         public float TextHeight;
+
+        /// <summary>For the list of controls, which appears at the start and with each new flight model.</summary>
+        public float ControlsTextHeight;
+        public float ControlsSeconds;
+
+        /// <summary>The marker shows where the Ship is going, this many metres ahead.</summary>
+        public float MarkerDistance;
+        public float MarkerHeight;
+
+        /// <summary>Slower than this, the marker is hidden.</summary>
+        public float MarkerLeastSpeed;
     }
 
     /// <summary>Presentation only: how devices become a ShipInput.</summary>

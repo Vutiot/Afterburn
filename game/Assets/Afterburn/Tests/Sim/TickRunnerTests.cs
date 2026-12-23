@@ -1,5 +1,7 @@
 using Afterburn.Client;
+using Afterburn.Rules;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Afterburn.Sim.Tests
@@ -90,6 +92,51 @@ namespace Afterburn.Sim.Tests
             Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(0f));
             RunFrame(0.3f);
             Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(FlightWorld.Tuning.Flight.MaxSpeed));
+        }
+
+        [Test]
+        public void OnePressChangesTheFlightModelOnceInAFrameOfSeveralTicks([Values(1, 2, 7)] int ticksPerFrame)
+        {
+            Press(gamepad.dpad.right);
+            RunFrame(ticksPerFrame);
+            RunFrame(ticksPerFrame);
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.SixAxis));
+            Release(gamepad.dpad.right);
+            PressAndRelease(gamepad.dpad.left);
+            RunFrame(ticksPerFrame);
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.Hover));
+        }
+
+        [Test]
+        public void OnePressSwitchesTheSpeedLimitOnceInAFrameOfSeveralTicks([Values(1, 2, 7)] int ticksPerFrame)
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            Press(gamepad.dpad.up);
+            RunFrame(ticksPerFrame);
+            RunFrame(ticksPerFrame);
+            Assert.That(world.Simulation.SpeedLimitOn, Is.False);
+            Release(gamepad.dpad.up);
+            PressAndRelease(keyboard.pKey);
+            RunFrame(ticksPerFrame);
+            Assert.That(world.Simulation.SpeedLimitOn, Is.True);
+        }
+
+        [Test]
+        public void ClicksOnBothButtonsReachTheSimulation()
+        {
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var (model, speedLimit) = FlightComparison.Buttons(new Vector2(1920f, 1080f), FlightWorld.Tuning.Display);
+            foreach (var button in new[] { model, speedLimit })
+            {
+                Move(mouse.position, button.center);
+                Press(mouse.leftButton);
+                controls.UpdateMouse(model, speedLimit);
+                Release(mouse.leftButton);
+                RunFrame(2);
+                RunFrame(2);
+            }
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.SixAxis));
+            Assert.That(world.Simulation.SpeedLimitOn, Is.False);
         }
 
         [Test]

@@ -35,7 +35,8 @@ namespace Afterburn.Client
             if (ticks <= 0)
                 return;
 
-            inputs[0] = controls.Read(tuning, ticks * simulation.TickSeconds);
+            inputs[0] = controls.Read(
+                tuning, ticks * simulation.TickSeconds, simulation.Model, simulation.Ships[0].Velocity.magnitude);
             for (var i = 0; i < ticks; i++)
             {
                 simulation.Step(inputs);

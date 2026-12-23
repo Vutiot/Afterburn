@@ -8,12 +8,15 @@ namespace Afterburn.Client
 {
     /// <summary>
     /// What the player sees of a Ship. It glides between the last two ticks, so movement stays
-    /// smooth at any frame rate, and leans into turns and strafes. It has no physics and never
+    /// smooth at any frame rate, and leans the way its flight model does. It has no physics and never
     /// affects the simulation.
     /// </summary>
     public sealed class ShipView : MonoBehaviour
     {
         [SerializeField] private GameObject engineGlow;
+
+        /// <summary>The bright part of the hull inside the nozzles. None when Engine Glow already holds it.</summary>
+        [SerializeField] private Material nozzleMaterial;
 
         private Vector3 previousPosition;
         private Vector3 currentPosition;
@@ -21,7 +24,12 @@ namespace Afterburn.Client
         private Quaternion currentRotation;
         private float turnSpeed;
         private float strafeSpeed;
+        private float speed;
+        private float thrust;
         private float lean;
+        private float flameLength;
+        private bool enginesShownOn = true;
+        private Flame[] flames;
         private TrailRenderer[] dashTrails;
 
         public void Place(ShipBody ship)
@@ -41,15 +49,52 @@ namespace Afterburn.Client
             currentRotation = ship.Rotation;
             turnSpeed = ship.AngularVelocity.y * Mathf.Rad2Deg;
             strafeSpeed = Vector3.Dot(ship.Velocity, ship.Rotation * Vector3.right);
+            speed = ship.Velocity.magnitude;
+            thrust = ship.Thrust;
             engineGlow.SetActive(ship.EnginesOn);
+            if (ship.EnginesOn != enginesShownOn)
+                LightNozzles(ship.EnginesOn);
+            enginesShownOn = ship.EnginesOn;
         }
+
+        private void LightNozzles(bool on)
+        {
+            if (nozzleMaterial == null)
+                return;
+            // On this Ship only: the material itself is shared by all of them.
+            var dark = new MaterialPropertyBlock();
+            dark.SetColor("_EmissionColor", Color.black);
+            foreach (var part in GetComponentsInChildren<MeshRenderer>())
+            {
+                var materials = part.sharedMaterials;
+                for (var slot = 0; slot < materials.Length; slot++)
+                {
+                    if (materials[slot] == nozzleMaterial)
+                        part.SetPropertyBlock(on ? null : dark, slot);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Call once per frame. The flames grow with the thrust and burst during a Dash. They disappear
+        /// with the Engines.
+        /// </summary>
+        public void ShowFlames(bool dashing, FlameTuning tuning, float seconds)
+        {
+            var wanted = dashing ? tuning.DashLength : Mathf.Lerp(tuning.IdleLength, tuning.ThrustLength, thrust);
+            flameLength = Mathf.Lerp(wanted, flameLength, Mathf.Exp(-tuning.Response * seconds));
+            foreach (var flame in Flames)
+                flame.SetLength(flameLength);
+        }
+
+        // Found and not set up in the prefab, so every ship model has its own.
+        private Flame[] Flames => flames ??= engineGlow.GetComponentsInChildren<MeshRenderer>(includeInactive: true)
+            .Where(Flame.IsFlame).Select(part => new Flame(part)).ToArray();
 
         /// <summary>Leaves a trail behind every flame for as long as this is called with true.</summary>
         public void ShowDash(bool dashing, DashEffectTuning tuning)
         {
-            // Made from the flames and not set up in the prefab, so every ship model has its own.
-            dashTrails ??= engineGlow.GetComponentsInChildren<MeshRenderer>(includeInactive: true)
-                .Select(flame => CreateTrail(flame, tuning)).ToArray();
+            dashTrails ??= Flames.Select(flame => CreateTrail(flame.Renderer, tuning)).ToArray();
             foreach (var trail in dashTrails)
                 trail.emitting = dashing;
         }
@@ -70,13 +115,11 @@ namespace Afterburn.Client
         }
 
         /// <summary>Call once per frame, before Show.</summary>
-        public void UpdateLean(GameTuningData tuning, float seconds)
+        public void UpdateLean(GameTuningData tuning, float seconds, FlightModel model = FlightModel.Hover)
         {
-            var wanted = turnSpeed / tuning.Flight.YawSpeed * tuning.Lean.TurnAngle
-                + strafeSpeed / tuning.Flight.MaxSpeed * tuning.Lean.StrafeAngle;
-            var most = Mathf.Max(tuning.Lean.TurnAngle, tuning.Lean.StrafeAngle);
+            var wanted = FlightModelLook.Lean(model, turnSpeed, strafeSpeed, speed, tuning);
             // Exponential smoothing gives the same movement at any frame rate.
-            lean = Mathf.Lerp(Mathf.Clamp(wanted, -most, most), lean, Mathf.Exp(-tuning.Lean.Response * seconds));
+            lean = Mathf.Lerp(wanted, lean, Mathf.Exp(-tuning.Lean.Response * seconds));
         }
 
         /// <param name="blend">0 shows the previous tick, 1 the latest one.</param>
@@ -84,5 +127,41 @@ namespace Afterburn.Client
             Vector3.Lerp(previousPosition, currentPosition, blend),
             // Leaning turns around the nose, so the direction the camera follows never changes.
             Quaternion.Slerp(previousRotation, currentRotation, blend) * Quaternion.Euler(0f, 0f, -lean));
+
+        /// <summary>A flame that gets longer backwards while its front stays in the nozzle.</summary>
+        private sealed class Flame
+        {
+            private readonly Transform transform;
+            private readonly Vector3 position;
+            private readonly Vector3 scale;
+            private readonly float front;
+            private readonly float length;
+
+            public Flame(MeshRenderer renderer)
+            {
+                Renderer = renderer;
+                transform = renderer.transform;
+                position = transform.localPosition;
+                scale = transform.localScale;
+                front = position.z + renderer.localBounds.max.z * scale.z;
+                length = renderer.localBounds.size.z * transform.lossyScale.z;
+            }
+
+            public MeshRenderer Renderer { get; }
+
+            /// <summary>The placeholder ship also has flat exhausts in its Engine Glow.</summary>
+            public static bool IsFlame(MeshRenderer part)
+            {
+                var size = Vector3.Scale(part.localBounds.size, part.transform.localScale);
+                return size.z > size.x;
+            }
+
+            public void SetLength(float metres)
+            {
+                var stretch = metres / length;
+                transform.localScale = new Vector3(scale.x, scale.y, scale.z * stretch);
+                transform.localPosition = new Vector3(position.x, position.y, front + (position.z - front) * stretch);
+            }
+        }
     }
 }

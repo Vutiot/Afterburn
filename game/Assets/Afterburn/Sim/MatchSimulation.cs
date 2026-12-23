@@ -23,9 +23,7 @@ namespace Afterburn.Sim
                 throw new ArgumentException("The physics scene is not valid.", nameof(physics));
             if (physics == Physics.defaultPhysicsScene && Physics.simulationMode != SimulationMode.Script)
                 throw new InvalidOperationException("Physics must use SimulationMode.Script, or Unity would also step it.");
-            if (tuning.TicksPerSecond <= 0)
-                throw new ArgumentException("TicksPerSecond must be positive.", nameof(tuning));
-            var problem = tuning.Flight.FindProblem() ?? tuning.Dash.FindProblem();
+            var problem = tuning.FindProblem();
             if (problem != null)
                 throw new ArgumentException(problem, nameof(tuning));
 
@@ -33,10 +31,7 @@ namespace Afterburn.Sim
             this.tuning = tuning;
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
-            {
                 this.ships[player] = ships[player];
-                this.ships[player].ResistSpin(tuning.Flight.SpinResistance);
-            }
             match = new MatchState(ships.Count, tuning);
             TickSeconds = 1f / tuning.TicksPerSecond;
         }
@@ -44,6 +39,12 @@ namespace Afterburn.Sim
         public long Tick { get; private set; }
         public float TickSeconds { get; }
         public IReadOnlyList<ShipBody> Ships => ships;
+
+        /// <summary>How every Ship flies now. Players change it with their input.</summary>
+        public FlightModel Model => match.Model;
+
+        /// <summary>Whether a speed limit applies now. Players switch it with their input.</summary>
+        public bool SpeedLimitOn => match.SpeedLimitOn && tuning.SpeedLimit > 0f;
 
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
@@ -54,6 +55,7 @@ namespace Afterburn.Sim
             if (inputs.Count != ships.Length)
                 throw new ArgumentException($"Expected {ships.Length} inputs, got {inputs.Count}.", nameof(inputs));
 
+            Switch(inputs);
             for (var player = 0; player < ships.Length; player++)
                 ApplyFlight(player, inputs[player]);
 
@@ -62,36 +64,61 @@ namespace Afterburn.Sim
             Tick++;
         }
 
+        private static FlightMemory Start(IFlightModel flight, ShipBody ship, GameTuningData tuning) =>
+            flight.Start(ship.Velocity.ToNumerics(), tuning);
+
+        /// <summary>Applies what the players ask for all of them, before anything flies.</summary>
+        private void Switch(IReadOnlyList<ShipInput> inputs)
+        {
+            var before = match.Model;
+            foreach (var input in inputs)
+                match.Switch(input);
+            if (match.Model == before)
+                return;
+            foreach (var ship in ships)
+                ship.Memory = Start(FlightModels.Of(match.Model), ship, tuning);
+        }
+
         private void ApplyFlight(int player, in ShipInput input)
         {
             var ship = ships[player];
-            if (input.ToggleEngines)
-                ship.SwitchEngines(!ship.EnginesOn);
+            var flight = FlightModels.Of(match.Model);
+            var common = flight.Tuning(tuning);
+            ship.ResistSpin(common.SpinResistance);
 
-            var rotation = ship.Rotation.ToNumerics();
+            // A Dash always leaves the Engines on, so it wins over a toggle in the same tick.
+            var dashes = input.Dash && match.TryDash(player);
+            var enginesOn = dashes || ship.EnginesOn != input.ToggleEngines;
+            if (enginesOn && !ship.EnginesOn)
+                ship.Memory = Start(flight, ship, tuning);
+            ship.SwitchEngines(enginesOn);
+
             var velocity = ship.Velocity.ToNumerics();
-            if (input.Dash && match.TryDash(player))
+            var rotation = ship.Rotation.ToNumerics();
+            var push = System.Numerics.Vector3.Zero;
+            if (dashes)
+                push = Dash.Push(flight.DashSteering(input), rotation, tuning.Dash);
+            // Physics adds the push later in this tick, but thrust must already take it into account.
+            var motion = new ShipMotion(rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes);
+
+            var acceleration = new System.Numerics.Vector3(0f, -common.Gravity, 0f);
+            if (enginesOn)
             {
-                ship.SwitchEngines(true);
-                var push = Dash.Push(input, rotation, tuning.Dash);
-                ship.Push(push.ToUnity());
-                // Physics adds the push later in this tick, but thrust must already take it into account.
-                velocity += push;
+                var memory = ship.Memory;
+                acceleration = flight.LinearAcceleration(input, motion, ref memory, tuning, TickSeconds);
+                ship.Memory = memory;
             }
 
-            if (ship.EnginesOn)
+            if (dashes)
+                ship.Push(push.ToUnity());
+            ship.Accelerate(acceleration.ToUnity());
+            ship.AccelerateTurn(flight.AngularAcceleration(input, motion, tuning, TickSeconds).ToUnity());
+            if (SpeedLimitOn)
             {
-                var fallSpeed = ship.FallSpeed;
-                ship.Accelerate(HoverFlight.LinearAcceleration(
-                    input, rotation, velocity, ref fallSpeed, tuning.Flight, TickSeconds).ToUnity());
-                ship.FallSpeed = fallSpeed;
+                // A Ship already above the limit slows down as fast as a fall would speed it up.
+                ship.Push(SpeedLimit.Correction(
+                    velocity, push + acceleration * TickSeconds, tuning.SpeedLimit, common.Gravity * TickSeconds).ToUnity());
             }
-            else
-            {
-                ship.Accelerate(Vector3.down * tuning.Flight.Gravity);
-            }
-            ship.AccelerateTurn(HoverFlight.AngularAcceleration(
-                input, rotation, ship.AngularVelocity.ToNumerics(), tuning.Flight, TickSeconds).ToUnity());
         }
     }
 }

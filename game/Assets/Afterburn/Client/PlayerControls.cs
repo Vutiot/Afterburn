@@ -16,8 +16,19 @@ namespace Afterburn.Client
         private readonly InputAction mouseTurn;
         private readonly InputAction captureMouse;
         private readonly InputAction releaseMouse;
+        private readonly InputAction pointer;
         private readonly PressCounter toggleEngines;
         private readonly PressCounter dash;
+        private readonly PressCounter nextModel;
+        private readonly PressCounter previousModel;
+        private readonly PressCounter toggleSpeedLimit;
+
+        // The same devices as above, untouched, for flight models that use them in another way.
+        private readonly InputAction stick;
+        private readonly InputAction rightTrigger;
+        private readonly InputAction leftTrigger;
+        private readonly InputAction moveKeys;
+        private readonly InputAction climbKeys;
 
         // Mouse movement waits here until the Ship can turn that far. Only a flick beyond
         // MouseCarrySeconds of full turning is cut, so the Ship never keeps turning for long.
@@ -35,16 +46,40 @@ namespace Afterburn.Client
             mouseTurn = map.FindAction("MouseTurn", throwIfNotFound: true);
             captureMouse = map.FindAction("CaptureMouse", throwIfNotFound: true);
             releaseMouse = map.FindAction("ReleaseMouse", throwIfNotFound: true);
+            pointer = map.FindAction("Pointer", throwIfNotFound: true);
             toggleEngines = new PressCounter(map.FindAction("ToggleEngines", throwIfNotFound: true));
             dash = new PressCounter(map.FindAction("Dash", throwIfNotFound: true));
+            nextModel = new PressCounter(map.FindAction("NextModel", throwIfNotFound: true));
+            previousModel = new PressCounter(map.FindAction("PreviousModel", throwIfNotFound: true));
+            toggleSpeedLimit = new PressCounter(map.FindAction("ToggleSpeedLimit", throwIfNotFound: true));
+            stick = map.FindAction("Stick", throwIfNotFound: true);
+            rightTrigger = map.FindAction("RightTrigger", throwIfNotFound: true);
+            leftTrigger = map.FindAction("LeftTrigger", throwIfNotFound: true);
+            moveKeys = map.FindAction("MoveKeys", throwIfNotFound: true);
+            climbKeys = map.FindAction("ClimbKeys", throwIfNotFound: true);
             map.Enable();
         }
 
-        /// <summary>Call once per frame. The mouse steers only after a click in the game, until Escape.</summary>
-        public void UpdateMouse()
+        /// <summary>
+        /// Call once per frame. The mouse steers only after a click in the game, until Escape. A click on
+        /// one of the buttons counts as a press of its key instead.
+        /// </summary>
+        /// <param name="modelButton">In pixels from the bottom left of the screen, like the mouse.</param>
+        /// <param name="speedLimitButton">In the same way.</param>
+        public void UpdateMouse(Rect modelButton, Rect speedLimitButton)
         {
             if (captureMouse.WasPressedThisFrame())
-                Cursor.lockState = CursorLockMode.Locked;
+            {
+                // A captured mouse has no pointer, so it cannot be on a button.
+                var free = Cursor.lockState != CursorLockMode.Locked;
+                var position = pointer.ReadValue<Vector2>();
+                if (free && modelButton.Contains(position))
+                    nextModel.Add();
+                else if (free && speedLimitButton.Contains(position))
+                    toggleSpeedLimit.Add();
+                else
+                    Cursor.lockState = CursorLockMode.Locked;
+            }
             else if (releaseMouse.WasPressedThisFrame())
                 Cursor.lockState = CursorLockMode.None;
             else if (Cursor.lockState == CursorLockMode.Locked)
@@ -55,20 +90,32 @@ namespace Afterburn.Client
         /// Reads the input for the coming ticks, which together last <paramref name="seconds"/>.
         /// It hands out each press once, so only the first of these ticks may use it.
         /// </summary>
-        public ShipInput Read(GameTuningData tuning, float seconds)
+        /// <param name="speed">Of the Ship: some flight models turn less at some speeds.</param>
+        public ShipInput Read(
+            GameTuningData tuning, float seconds, FlightModel model = FlightModel.Hover, float speed = 0f)
         {
+            var turnSpeed = FlightModels.Of(model).TurnSpeed(speed, tuning);
             var stickMove = move.ReadValue<Vector2>();
             var wantedTurn = turn.ReadValue<Vector2>();
+            var keys = moveKeys.ReadValue<Vector2>();
+            var leftStick = stick.ReadValue<Vector2>();
 
-            wantedTurn.x += TakeMouseTurn(ref pendingMousePixels.x, tuning.Flight.YawSpeed, tuning.Controls, seconds);
-            wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, tuning.Flight.PitchSpeed, tuning.Controls, seconds);
+            wantedTurn.x += TakeMouseTurn(ref pendingMousePixels.x, turnSpeed.X, tuning.Controls, seconds);
+            wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, turnSpeed.Y, tuning.Controls, seconds);
 
             return new ShipInput(
                 new System.Numerics.Vector3(stickMove.x, climb.ReadValue<float>() - descend.ReadValue<float>(), stickMove.y),
                 wantedTurn.x,
                 tuning.Controls.InvertPitch ? -wantedTurn.y : wantedTurn.y,
                 toggleEngines.Take(),
-                dash.Take());
+                dash.Take(),
+                nextModel.Take(),
+                previousModel.Take(),
+                toggleSpeedLimit.Take(),
+                new System.Numerics.Vector3(keys.x, climbKeys.ReadValue<float>(), keys.y),
+                new System.Numerics.Vector2(leftStick.x, leftStick.y),
+                rightTrigger.ReadValue<float>(),
+                leftTrigger.ReadValue<float>());
         }
 
         /// <summary>Uses what the Ship can turn in the given time, and keeps the rest for later.</summary>
@@ -96,7 +143,9 @@ namespace Afterburn.Client
         {
             private int waiting;
 
-            public PressCounter(InputAction button) => button.performed += _ => waiting++;
+            public PressCounter(InputAction button) => button.performed += _ => Add();
+
+            public void Add() => waiting++;
 
             /// <summary>One press at a time: a second one in the same frame waits for the next read.</summary>
             public bool Take()

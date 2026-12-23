@@ -139,6 +139,30 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void DashWinsOverTheEngineToggleOfTheSameTick()
+        {
+            // A dive under thrust is not a fall, so it must stop as quickly as without the toggle.
+            using var both = new FlightWorld();
+            using var dashOnly = new FlightWorld();
+            foreach (var world in new[] { both, dashOnly })
+            {
+                world.Run(Steer(Vector3.down), 1.5f);
+                world.Step(new ShipInput(new Numerics.Vector3(1f, 0f, 0f), toggleEngines: world == both, dash: true));
+                world.Run(ShipInput.None, 1f);
+            }
+            AssertSame(both, dashOnly);
+        }
+
+        [Test]
+        public void EngineToggleWorksWhileTheDashIsOnCooldown()
+        {
+            using var world = new FlightWorld();
+            world.Step(Dash(Vector3.forward));
+            world.Step(new ShipInput(default, toggleEngines: true, dash: true));
+            Assert.That(world.Ship.EnginesOn, Is.False);
+        }
+
+        [Test]
         public void RelightingWithADashStopsAFallNoFasterThanTheTunedRecovery(
             [Values(0.1f, 1f, 3f)] float secondsOfFall, [ValueSource(nameof(Directions))] Vector3 direction,
             [Values] bool relitJustBefore)

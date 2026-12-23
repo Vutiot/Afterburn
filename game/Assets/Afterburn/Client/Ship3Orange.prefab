@@ -318,6 +318,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Afterburn.Client::Afterburn.Client.ShipView
   engineGlow: {fileID: 6120457789012345671}
+  nozzleMaterial: {fileID: 2100000, guid: 0b28d516e0ef6724491f87b963f85efe, type: 2}
 --- !u!1 &6896702785779127643
 GameObject:
   m_ObjectHideFlags: 0

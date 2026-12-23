@@ -4,7 +4,7 @@ namespace Afterburn.Rules
 {
     /// <summary>
     /// What the rules remember from one tick to the next. Physics keeps the rest: position, speed
-    /// and Engines.
+    /// and Engines. The flight model and the speed limit are the same for every player.
     /// </summary>
     public sealed class MatchState
     {
@@ -15,6 +15,21 @@ namespace Afterburn.Rules
         {
             this.tuning = tuning;
             dashTicksLeft = new int[players];
+        }
+
+        public FlightModel Model { get; private set; }
+
+        /// <summary>Whether the tuned speed limit applies. It stays as it is when the flight model changes.</summary>
+        public bool SpeedLimitOn { get; private set; } = true;
+
+        /// <summary>Does what one player asks for all of them.</summary>
+        public void Switch(in ShipInput input)
+        {
+            var models = FlightModels.All.Count;
+            var step = (input.NextModel ? 1 : 0) - (input.PreviousModel ? 1 : 0);
+            Model = (FlightModel)(((int)Model + step + models) % models);
+            if (input.ToggleSpeedLimit)
+                SpeedLimitOn = !SpeedLimitOn;
         }
 
         /// <summary>0 when the Dash is ready.</summary>

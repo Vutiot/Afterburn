@@ -37,8 +37,46 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void PushFollowsTheSteeringEvenWhereForwardAndUpAlmostCancelOut([Values(60f, 80f)] float noseDown)
+        {
+            var angle = noseDown * MathF.PI / 180f;
+            var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, angle);
+            var steered = new Vector3(0f, 1f - MathF.Sin(angle), MathF.Cos(angle));
+            var push = Dash.Push(new ShipInput(new Vector3(0f, 1f, 1f)), rotation, Sensible());
+            Assert.That(Vector3.Distance(push, Vector3.Normalize(steered) * Sensible().Speed), Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void PushGoesAlongTheNoseWhenForwardAndUpCancelOut()
+        {
+            var straightDown = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2f);
+            var push = Dash.Push(new ShipInput(new Vector3(0f, 1f, 1f)), straightDown, Sensible());
+            Assert.That(Vector3.Distance(push, -Vector3.UnitY * Sensible().Speed), Is.LessThan(Tolerance));
+        }
+
+        [Test]
         public void PushIsAlwaysAtFullStrength([Values(0.25f, 0.6f, 1f)] float stick) =>
             AssertPush(new Vector3(stick, 0f, 0f), -Vector3.UnitZ);
+
+        /// <summary>
+        /// Where the Dash goes with the left stick to the side, and with only a trigger pulled. Thrust goes
+        /// anywhere in the first two models, so a trigger means up there. In the others the triggers only
+        /// push along the nose.
+        /// </summary>
+        [TestCase(FlightModel.Hover, 1f)]
+        [TestCase(FlightModel.SixAxis, 1f)]
+        [TestCase(FlightModel.Rocket, 0f)]
+        [TestCase(FlightModel.GripDrift, 0f)]
+        public void EveryModelDashesTheWayItIsSteered(FlightModel model, float upWithTrigger)
+        {
+            var flight = FlightModels.Of(model);
+            var side = flight.DashSteering(new ShipInput(Vector3.UnitX, keys: default(Vector3), stick: Vector2.UnitX));
+            Assert.That(Vector3.Distance(Dash.Push(side, Tilted, Sensible()), -Vector3.UnitZ * 50f), Is.LessThan(Tolerance));
+
+            var trigger = flight.DashSteering(new ShipInput(Vector3.UnitY, keys: default(Vector3), rightTrigger: 1f));
+            var expected = upWithTrigger > 0f ? Vector3.UnitY : TiltedNose;
+            Assert.That(Vector3.Distance(Dash.Push(trigger, Tilted, Sensible()), expected * 50f), Is.LessThan(Tolerance));
+        }
 
         private static readonly Action<DashTuning>[] Mistakes =
         {

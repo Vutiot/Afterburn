@@ -33,6 +33,40 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void KeysStayAtFullStrengthOnEveryAxis()
+        {
+            Assert.That(new ShipInput(new Vector3(1f, -1f, 5f)).Keys, Is.EqualTo(new Vector3(1f, -1f, 1f)));
+            var input = new ShipInput(Vector3.UnitZ, keys: Vector3.One);
+            Assert.That(input.Move, Is.EqualTo(Vector3.UnitZ));
+            Assert.That(input.Keys, Is.EqualTo(Vector3.One));
+        }
+
+        [Test]
+        public void SticksAndTriggersAreLimitedAndInvalidNumbersBecomeNoInput()
+        {
+            var tooFar = new ShipInput(default, stick: new Vector2(-3f, 7f), rightTrigger: 2f, leftTrigger: -1f);
+            Assert.That(tooFar.Stick, Is.EqualTo(new Vector2(-1f, 1f)));
+            Assert.That(tooFar.RightTrigger, Is.EqualTo(1f));
+            Assert.That(tooFar.LeftTrigger, Is.EqualTo(0f));
+
+            var invalid = new ShipInput(
+                default, keys: new Vector3(float.NaN, float.PositiveInfinity, 0f),
+                stick: new Vector2(float.NaN, float.NegativeInfinity),
+                rightTrigger: float.NaN, leftTrigger: float.PositiveInfinity);
+            Assert.That(invalid, Is.EqualTo(ShipInput.None));
+        }
+
+        [Test]
+        public void RepeatingAnInputKeepsTheRawControlsButNoRequest()
+        {
+            var pressed = new ShipInput(
+                default, 0f, 0f, nextModel: true, previousModel: true, toggleSpeedLimit: true,
+                keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f);
+            Assert.That(pressed.WithoutPresses(), Is.EqualTo(new ShipInput(
+                default, keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f)));
+        }
+
+        [Test]
         public void RepeatingAnInputKeepsTheSteeringButNotThePress()
         {
             var pressed = new ShipInput(Vector3.UnitX, 0.5f, -0.5f, toggleEngines: true, dash: true);

@@ -48,6 +48,39 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void FlightModelsFollowEachOtherInBothDirections()
+        {
+            var next = new ShipInput(default, nextModel: true);
+            foreach (var expected in new[]
+                { FlightModel.SixAxis, FlightModel.Rocket, FlightModel.GripDrift, FlightModel.Hover })
+            {
+                match.Switch(next);
+                Assert.That(match.Model, Is.EqualTo(expected));
+                match.Switch(next.WithoutPresses());
+                Assert.That(match.Model, Is.EqualTo(expected));
+            }
+            match.Switch(new ShipInput(default, previousModel: true));
+            Assert.That(match.Model, Is.EqualTo(FlightModel.GripDrift));
+            match.Switch(new ShipInput(default, nextModel: true, previousModel: true));
+            Assert.That(match.Model, Is.EqualTo(FlightModel.GripDrift));
+        }
+
+        [Test]
+        public void SpeedLimitIsOnAtTheStartAndKeepsItsStateWhenTheModelChanges()
+        {
+            Assert.That(match.SpeedLimitOn, Is.True);
+            match.Switch(new ShipInput(default, toggleSpeedLimit: true));
+            Assert.That(match.SpeedLimitOn, Is.False);
+            for (var model = 0; model < 4; model++)
+            {
+                match.Switch(new ShipInput(default, nextModel: true));
+                Assert.That(match.SpeedLimitOn, Is.False);
+            }
+            match.Switch(new ShipInput(default, toggleSpeedLimit: true));
+            Assert.That(match.SpeedLimitOn, Is.True);
+        }
+
+        [Test]
         public void EachPlayerHasTheirOwnCooldown()
         {
             match.TryDash(0);

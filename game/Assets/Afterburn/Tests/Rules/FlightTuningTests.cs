@@ -23,10 +23,17 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.FallRecovery = -1f,
             tuning => tuning.FallRecovery = float.NaN,
             tuning => tuning.DashFade = 0f,
+            tuning => tuning.MaxSpeed = float.PositiveInfinity,
+            tuning => tuning.Gravity = float.PositiveInfinity,
+            tuning => tuning.YawSpeed = float.PositiveInfinity,
+            tuning => tuning.TurnResponse = float.PositiveInfinity,
+            tuning => tuning.SpinResistance = float.PositiveInfinity,
+            // Too weak to stop the nose at the pitch limit, so the Ship would flip over.
+            tuning => tuning.TurnAcceleration = 800f,
         };
 
         [Test]
-        public void ValuesThatBreakFlightAreExplained([Range(0, 9)] int mistake)
+        public void ValuesThatBreakFlightAreExplained([Range(0, 15)] int mistake)
         {
             var tuning = Sensible();
             Mistakes[mistake](tuning);

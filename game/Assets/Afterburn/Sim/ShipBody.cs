@@ -1,3 +1,4 @@
+using Afterburn.Rules;
 using UnityEngine;
 
 namespace Afterburn.Sim
@@ -10,6 +11,7 @@ namespace Afterburn.Sim
     public sealed class ShipBody : MonoBehaviour
     {
         private Rigidbody body;
+        private float spinResistance;
 
         private Rigidbody Body => body != null ? body : body = GetComponent<Rigidbody>();
 
@@ -21,25 +23,26 @@ namespace Afterburn.Sim
         /// <summary>With its Engines off, a Ship keeps its momentum and falls.</summary>
         public bool EnginesOn { get; private set; } = true;
 
-        /// <summary>The downward speed that relit Engines still have to stop, in metres per second.</summary>
-        internal float FallSpeed { get; set; }
+        /// <summary>How hard the Engines push, from 0 to 1, to show it.</summary>
+        public float Thrust => EnginesOn ? Memory.Thrust : 0f;
+
+        /// <summary>What the active flight model remembers about this Ship.</summary>
+        internal FlightMemory Memory { get; set; }
 
         /// <summary>
         /// Collisions spin the Ship less, while steering is unchanged because it is applied as an acceleration.
         /// </summary>
         internal void ResistSpin(float resistance)
         {
+            if (resistance == spinResistance)
+                return;
+            spinResistance = resistance;
             // Restores the shape's own value first, so calling this twice does not add up.
             Body.ResetInertiaTensor();
             Body.inertiaTensor *= resistance;
         }
 
-        internal void SwitchEngines(bool on)
-        {
-            if (on && !EnginesOn)
-                FallSpeed = Mathf.Max(0f, -Velocity.y);
-            EnginesOn = on;
-        }
+        internal void SwitchEngines(bool on) => EnginesOn = on;
 
         /// <summary>A sudden push, in world space, as the speed it adds in metres per second.</summary>
         internal void Push(Vector3 speed) => Body.AddForce(speed, ForceMode.VelocityChange);

@@ -16,40 +16,58 @@ namespace Afterburn.Client
         [SerializeField] private FollowCamera followCamera;
         [SerializeField] private FlightStatus flightStatus;
 
+        private GameTuningData values;
         private MatchSimulation simulation;
         private PlayerControls controls;
         private TickRunner runner;
         private ShipView shipView;
+        private FlightComparison comparison;
+        private TravelMarker travelMarker;
 
         public MatchSimulation Simulation => simulation;
 
         private void Start()
         {
+            // Update must not run with half a set-up, for instance when the simulation refuses the tuning.
+            enabled = false;
+            values = tuning.BeginPlay();
             var start = FindObjectsByType<TeamStart>().OrderBy(marker => marker.TeamId).First().transform;
             var ship = Instantiate(shipPrefab, start.position, start.rotation);
-            simulation = new MatchSimulation(gameObject.scene.GetPhysicsScene(), tuning.Values, new[] { ship });
+            simulation = new MatchSimulation(gameObject.scene.GetPhysicsScene(), values, new[] { ship });
             controls = new PlayerControls(controlsAsset);
-            runner = new TickRunner(simulation, controls, tuning.Values);
+            runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
-            followCamera.Snap(shipView.transform, tuning.Values.Camera);
+            followCamera.Snap(shipView.transform, values.Camera);
+            comparison = gameObject.AddComponent<FlightComparison>();
+            travelMarker = gameObject.AddComponent<TravelMarker>();
+            enabled = true;
         }
 
         private void Update()
         {
-            controls.UpdateMouse();
+            controls.UpdateMouse(comparison.ModelButton, comparison.SpeedLimitButton);
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.
-            runner.RunFrame(Time.deltaTime, () => shipView.Record(simulation.Ships[0]));
+            var ship = simulation.Ships[0];
+            runner.RunFrame(Time.deltaTime, () =>
+            {
+                shipView.Record(ship);
+                comparison.Record(simulation.Model, simulation.SpeedLimitOn, ship.Velocity.magnitude, values.Display);
+            });
 
             var dashSecondsLeft = simulation.DashSecondsLeft(0);
-            var dashing = HasJustDashed(dashSecondsLeft, tuning.Values);
-            shipView.UpdateLean(tuning.Values, Time.deltaTime);
+            var dashing = HasJustDashed(dashSecondsLeft, values);
+            shipView.UpdateLean(values, Time.deltaTime, simulation.Model);
             shipView.Show(runner.Blend);
-            shipView.ShowDash(dashing, tuning.Values.DashEffect);
-            followCamera.Follow(shipView.transform, tuning.Values, Time.deltaTime, dashing);
-            flightStatus.Show(simulation.Ships[0].EnginesOn, dashSecondsLeft, tuning.Values.Display);
+            shipView.ShowFlames(dashing, values.Flames, Time.deltaTime);
+            shipView.ShowDash(dashing, values.DashEffect);
+            followCamera.Follow(
+                shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model);
+            flightStatus.Show(ship.EnginesOn, dashSecondsLeft, values.Display);
+            comparison.Show(values, Time.deltaTime);
+            travelMarker.Show(followCamera.View, shipView.transform.position, ship.Velocity, values.Display);
         }
 
         /// <summary>The cooldown tells when the last Dash was, so the view needs no memory of its own.</summary>

@@ -12,10 +12,14 @@ namespace Afterburn.Sim.Tests
     {
         private const string Root = "Assets/Afterburn/";
         private readonly Scene scene;
-        private readonly ShipInput[] inputs = new ShipInput[1];
+        private readonly ShipInput[] inputs;
 
         /// <param name="tuning">The game's own by default.</param>
-        public FlightWorld(Quaternion? rotation = null, bool inTestRoom = false, GameTuningData tuning = null)
+        /// <param name="ships">Side by side, far enough apart never to touch by accident.</param>
+        /// <param name="model">How the Ships fly from the start.</param>
+        public FlightWorld(
+            Quaternion? rotation = null, bool inTestRoom = false, GameTuningData tuning = null, int ships = 1,
+            FlightModel model = FlightModel.Hover)
         {
             scene = EditorSceneManager.NewPreviewScene();
             var position = Vector3.zero;
@@ -26,10 +30,24 @@ namespace Afterburn.Sim.Tests
                 position = Room.GetComponentInChildren<TeamStart>().transform.position;
             }
 
-            Ship = UnityEngine.Object.Instantiate(
-                Load<GameObject>("Sim/Ship.prefab"), position, rotation ?? Quaternion.identity).GetComponent<ShipBody>();
-            SceneManager.MoveGameObjectToScene(Ship.gameObject, scene);
-            Simulation = new MatchSimulation(scene.GetPhysicsScene(), tuning ?? Tuning, new[] { Ship });
+            inputs = new ShipInput[ships];
+            var bodies = new ShipBody[ships];
+            for (var player = 0; player < ships; player++)
+            {
+                bodies[player] = UnityEngine.Object.Instantiate(
+                    Load<GameObject>("Sim/Ship.prefab"), position + Vector3.right * (1000f * player),
+                    rotation ?? Quaternion.identity).GetComponent<ShipBody>();
+                SceneManager.MoveGameObjectToScene(bodies[player].gameObject, scene);
+            }
+            Ship = bodies[0];
+            Simulation = new MatchSimulation(scene.GetPhysicsScene(), tuning ?? Tuning, bodies);
+            if (model != FlightModel.Hover)
+            {
+                SwitchTo(model);
+                // Whatever the switch itself does is over before the test starts.
+                Run(ShipInput.None, 0.5f);
+                Throw(position, rotation ?? Quaternion.identity, Vector3.zero);
+            }
         }
 
         public static GameTuningData Tuning => Load<GameTuning>("Tuning/GameTuning.asset").Values;
@@ -48,10 +66,18 @@ namespace Afterburn.Sim.Tests
 
         public static int Ticks(float seconds) => Mathf.RoundToInt(seconds * Tuning.TicksPerSecond);
 
+        /// <summary>Only the first player does anything.</summary>
         public void Step(ShipInput input)
         {
             inputs[0] = input;
             Simulation.Step(inputs);
+        }
+
+        /// <summary>Asks for the next flight model, like a player, until this one is active.</summary>
+        public void SwitchTo(FlightModel model)
+        {
+            while (Simulation.Model != model)
+                Step(new ShipInput(default, nextModel: true));
         }
 
         public void Run(ShipInput input, float seconds, Action afterEachTick = null)

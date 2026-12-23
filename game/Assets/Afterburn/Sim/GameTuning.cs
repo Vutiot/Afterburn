@@ -9,6 +9,34 @@ namespace Afterburn.Sim
     {
         [SerializeField] private GameTuningData values = new GameTuningData();
 
+        private GameTuningData inPlay;
+
         public GameTuningData Values => values;
+
+        /// <summary>
+        /// A copy for a running game. It follows every change made in the Inspector, except while a value
+        /// would break the game, for instance a 0 on the way to 0.5. Then the last good values stay.
+        /// </summary>
+        public GameTuningData BeginPlay()
+        {
+            inPlay = new GameTuningData();
+            Copy(values, inPlay);
+            return inPlay;
+        }
+
+        /// <summary>The Unity editor calls this after every change. A build never does.</summary>
+        private void OnValidate()
+        {
+            if (inPlay == null)
+                return;
+            var problem = values.FindProblem();
+            if (problem == null)
+                Copy(values, inPlay);
+            else
+                Debug.LogWarning($"The game keeps the last good tuning. {problem}", this);
+        }
+
+        private static void Copy(GameTuningData from, GameTuningData to) =>
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(from), to);
     }
 }

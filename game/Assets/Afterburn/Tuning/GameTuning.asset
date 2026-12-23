@@ -14,13 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.GameTuning
   values:
     TicksPerSecond: 120
+    SpeedLimit: 200
     Flight:
       MaxSpeed: 80
+      Gravity: 45
+      SpinResistance: 5
       Acceleration: 600
       Braking: 270
       MoveResponse: 18
       DashFade: 200
-      Gravity: 45
       FallRecovery: 90
       YawSpeed: 320
       PitchSpeed: 200
@@ -28,7 +30,59 @@ MonoBehaviour:
       TurnAcceleration: 7000
       TurnResponse: 40
       LevelingResponse: 8
+    SixAxis:
+      MaxSpeed: 105
+      Gravity: 45
       SpinResistance: 5
+      ForwardThrust: 229
+      SideThrust: 129
+      GlideSeconds: 0.35
+      YawSpeed: 320
+      PitchSpeed: 200
+      MaxPitch: 80
+      TurnSeconds: 0.14
+      LevelingResponse: 3.5
+    Rocket:
+      MaxSpeed: 80
+      Gravity: 45
+      SpinResistance: 5
+      ForwardThrust: 130
+      ReverseThrust: 50
+      GravityWithEngines: 22.6
+      OverspeedFade: 120
+      PitchAcceleration: 12.15
+      YawAcceleration: 8.92
+      RollAcceleration: 36.08
+      PitchDamping: 2.8
+      YawDamping: 1.89
+      RollDamping: 4.47
+      MaxTurnSpeed: 5.5
+    GripDrift:
+      MaxSpeed: 80
+      Gravity: 45
+      SpinResistance: 5
+      Thrust: 140
+      DriftThrust: 0.25
+      OverspeedFade: 100
+      GripSeconds: 0.15
+      DriftGripSeconds: 2.5
+      GripReturnSeconds: 0.15
+      FallRecovery: 270
+      CoastSeconds: 2
+      DriftTrigger: 0.2
+      BrakeTrigger: 0.5
+      LightBrakeSeconds: 1.5
+      FullBrakeSeconds: 0.36
+      YawSpeed: 240
+      PitchSpeed: 160
+      BestTurnSpeed: 45
+      TurnAtRest: 0.6
+      TurnAtMaxSpeed: 0.55
+      DriftTurn: 1.35
+      MaxPitch: 80
+      TurnSeconds: 0.1
+      LevelingResponse: 5
+      BankAngle: 60
     Dash:
       Speed: 120
       Cooldown: 2
@@ -43,13 +97,27 @@ MonoBehaviour:
       LookAhead: 8
       FieldOfView: 75
       FollowResponse: 14
+      LevelingResponse: 4
+      LoopTurnSpeed: 90
+      LookAtTravel: 0.5
+      LookAtTravelSpeed: 20
     DashEffect:
       Seconds: 0.35
       TrailWidth: 0.35
       FieldOfView: 16
       Response: 14
+    Flames:
+      IdleLength: 0.28
+      ThrustLength: 1.1
+      DashLength: 2.6
+      Response: 18
     Display:
       TextHeight: 0.03
+      ControlsTextHeight: 0.022
+      ControlsSeconds: 5
+      MarkerDistance: 60
+      MarkerHeight: 0.035
+      MarkerLeastSpeed: 4
     Controls:
       MouseDegreesPerPixel: 0.12
       MouseCarrySeconds: 0.1

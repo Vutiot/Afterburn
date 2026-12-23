@@ -180,6 +180,21 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void ShipClimbsAtOnceAfterTheFloorStoppedAFall()
+        {
+            using var world = new FlightWorld(inTestRoom: true);
+            world.Step(Toggle);
+            world.Run(ShipInput.None, 2.9f);
+            world.Step(Toggle);
+            // Relit too late: the floor stops the fall, and the Engines have nothing left to stop.
+            for (var ticks = FlightWorld.Ticks(2f); ticks > 0 && world.Ship.Velocity.y < -1f; ticks--)
+                world.Step(ShipInput.None);
+            Assert.That(world.Ship.Position.y, Is.LessThan(5f), "It did not reach the floor.");
+            world.Run(new ShipInput(new Numerics.Vector3(0f, 1f, 0f)), 0.2f);
+            Assert.That(world.Ship.Velocity.y, Is.GreaterThan(Tuning.MaxSpeed * 0.9f));
+        }
+
+        [Test]
         public void RoomIsTallEnoughToFallThreeSecondsFromTheStart()
         {
             using var world = new FlightWorld(inTestRoom: true);
@@ -245,7 +260,7 @@ namespace Afterburn.Sim.Tests
         }
 
         /// <summary>From the visible side of one wall to the visible side of the opposite one.</summary>
-        private static Bounds InnerSpace(GameObject room)
+        internal static Bounds InnerSpace(GameObject room)
         {
             var surfaces = room.GetComponentsInChildren<MeshFilter>().Where(mesh => mesh.name == "Surface")
                 .Select(mesh => mesh.GetComponent<Renderer>().bounds).ToArray();

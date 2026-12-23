@@ -16,6 +16,10 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: 1815186459768414718, guid: 408a91cfa1944174ea727baac9e1c552, type: 3}
+    - target: {fileID: 2762300054856297793, guid: bce2a723d18b5d743a12303ec68f875c, type: 3}
+      propertyPath: nozzleMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: f772b45f326dce04281bae0036e66313, type: 2}
     - target: {fileID: 2668962282607212295, guid: bce2a723d18b5d743a12303ec68f875c, type: 3}
       propertyPath: m_Name
       value: Ship3Blue
