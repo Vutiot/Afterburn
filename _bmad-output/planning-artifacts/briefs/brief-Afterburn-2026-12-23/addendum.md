@@ -2,9 +2,11 @@
 
 Detail for the PRD and architecture work that does not belong in the brief.
 
-## Gadgets
+## Dash and Powers
 
-| Gadget | Effect | Status |
+The dash belongs to every ship. The other rows form the pool from which one shared power is drawn each round.
+
+| Element | Effect | Status |
 | --- | --- | --- |
 | Dash | Short burst, inspired by Astro Duel 2 | First playable |
 | Force field | Pushes opponents away at short range | First playable |
@@ -35,4 +37,4 @@ This was a quick scan, not a market study.
 
 ## Technical Note: Online Physics in Unity
 
-Unity announced a first iteration of prediction for GameObjects on 5 November 2026, with physics improvements in Unity 6000.7 to help predict and roll back Rigidbodies ([announcement](https://discussions.unity.com/t/prediction-in-gameobject-netcode-ghostobjects-released/1741239/1)). Prediction error smoothing was still on its to-do list. The architecture work should compare it with alternatives before online play is started.
+Unity announced a first iteration of prediction for GameObjects on 5 November 2026, with physics improvements in Unity 6000.7 to help predict and roll back Rigidbodies ([announcement](https://discussions.unity.com/t/prediction-in-gameobject-netcode-ghostobjects-released/1741239/1)). Prediction error smoothing was still on its to-do list. The first version targets a local network, where low latency may allow a simpler host-run simulation. The architecture work should decide this while keeping remote play possible later.

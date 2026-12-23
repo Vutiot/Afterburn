@@ -1,13 +1,13 @@
 ---
 title: "Product Brief: Afterburn"
-status: draft
+status: complete
 created: 2026-12-23
 updated: 2026-12-23
 ---
 
 # Product Brief: Afterburn
 
-Statements marked `[ASSUMPTION]` were inferred and still need Al's confirmation.
+Statements marked `[ASSUMPTION]` were inferred and remain open to change.
 
 ## Summary
 
@@ -27,19 +27,21 @@ Rocket League is loved here for three things: everyone starts equal, nothing is 
 4. A destroyed ship returns after 3 seconds. A destroyed carrier drops the cargo.
 5. Delivering to point B wins the round.
 
+Each round starts by drawing one power, and everyone gets the same one: force field, EMP, cushion, grappling hook or portal. Rounds feel different, fights stay readable, and nobody has an edge. `[ASSUMPTION]` Dashing and ramming are always available, so every round has a way to attack.
+
 The signature move is cutting your engines. Engines on, the ship hovers and moves freely in every direction. Engines off, it falls. A beginner has fun simply flying and avoiding walls; an expert cuts the engines on purpose and treats walls as "suggestions".
 
 ## Design Pillars
 
-- **Equality.** Same physics for everyone, and carrying the cargo changes nothing. `[ASSUMPTION]` One identical ship for all, with the same gadgets.
-- **No randomness.** Skill decides, with strategy second.
+- **Equality.** One identical ship for all, the same power for all, and the same physics even when carrying the cargo.
+- **Skill decides.** The power draw is the only chance element, and it affects everyone equally. Nothing is random during a round.
 - **Feel before realism.** Flight must be a pleasure on its own.
 - **The scenery is the weapon.** Impact speed decides the damage; crashing into the bottom destroys the ship.
 - **Mistakes are cheap.** No permanent punishment and no long wait to play again.
 
 ## What Makes It Different
 
-The individual ideas are not new. Fatal Velocity already offers combat with no guns and no health bar, and ClusterForce is an upcoming 3D flying game about delivering balls to a goal. Afterburn's bet is the combination: Rocket League-like equality and control, falling as a core flying skill, and one cargo that turns every round into a manhunt. The rest will come down to how good flight feels.
+The individual ideas are not new. Fatal Velocity already offers combat with no guns and no health bar, and ClusterForce is an upcoming 3D flying game about delivering balls to a goal. Afterburn's bet is the combination: Rocket League-like equality and control, falling as a core flying skill, one cargo that turns every round into a manhunt, and a shared power that changes from round to round. The rest will come down to how good flight feels.
 
 ## Who It Is For
 
@@ -53,14 +55,14 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 
 - Hover, engine cut, fall and dash
 - Damage from walls and floor based on impact speed
-- Short-range force field
+- One power, the short-range force field
 - One large, roughly round arena with open space and a few tight passages for losing a pursuer
 - One cargo from A to B, visible through walls, with a camera that can lock onto it
-- `[ASSUMPTION]` 1v1 on one PC in split screen, before any online play
+- 1v1 over a local network, each player on their own PC
 
-**Next:** EMP, cushion, grappling hook, clouds for ambushes, 2v2 and 3v3, then `[ASSUMPTION]` online play.
+**Next:** EMP, cushion and grappling hook, with the power draw at the start of each round; clouds for ambushes; 2v2 and 3v3.
 
-**Later:** portal, training tunnel, boost recharged by grazing walls, smuggler theming.
+**Later:** remote play through a server, portal, training tunnel, boost recharged by grazing walls, smuggler theming.
 
 **Out:** guns, cargo that slows its carrier, narrow lanes that act as shortcuts, permanent punishment.
 
@@ -77,13 +79,13 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 
 - **Flight feel.** Nothing else matters if flight is not fun, so it is tested first.
 - **Readability.** Falling, turning and tracking a carrier in 3D can disorient. The camera needs early testing with a controller.
-- **Online physics.** Fast ships that push each other are hard to synchronize, especially solo. This is why online play comes after the fun is proven.
+- **Networked physics.** Fast ships that push each other are hard to synchronize, especially solo. A local network keeps delays low, but remote play will be harder, so the first networking choices should not block it.
 - **Arena size.** A huge arena suits speed but may feel empty in 1v1.
 
 ## Open Questions
 
-- Local or online: how will friends actually play together?
-- One ship for all, or several, including one with a portal?
+- Can the same power be drawn twice in a row?
+- Is the cushion fun as the only power of a round, since it does not attack?
 - Does the early "ejection zone" idea survive now that delivery wins the round?
 - How many rounds make a match?
 - What happens when the carrier hides or stops?
