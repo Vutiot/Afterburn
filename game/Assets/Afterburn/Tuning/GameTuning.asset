@@ -17,7 +17,7 @@ MonoBehaviour:
     Flight:
       MaxSpeed: 40
       Acceleration: 45
-      Braking: 35
+      Braking: 60
       MoveResponse: 5
       YawSpeed: 170
       PitchSpeed: 130
@@ -25,6 +25,7 @@ MonoBehaviour:
       TurnAcceleration: 1500
       TurnResponse: 14
       LevelingResponse: 5
+      SpinResistance: 5
     Camera:
       Distance: 11
       Height: 3
@@ -33,4 +34,5 @@ MonoBehaviour:
       FollowResponse: 9
     Controls:
       MouseDegreesPerPixel: 0.12
+      MouseCarrySeconds: 0.1
       InvertPitch: 0

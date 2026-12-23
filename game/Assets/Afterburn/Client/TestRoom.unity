@@ -407,7 +407,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed8b73952a21bfb4683e3a17d1b18207, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Afterburn.Client::Afterburn.Client.SoloFlight
-  tuning: {fileID: 0}
+  tuning: {fileID: 11400000, guid: e46184b3954ade442a8124c40500e70f, type: 2}
   controlsAsset: {fileID: -944628639613478452, guid: dceebcd364e368746acdb81fd8cf614d, type: 3}
   shipPrefab: {fileID: 8781353713482204467, guid: ce3372468621e4c4e8b09a75be9ff03b, type: 3}
   shipViewPrefab: {fileID: 4721912800059664389, guid: 026ed176b9d69e743835c7cfb4d88e7e, type: 3}

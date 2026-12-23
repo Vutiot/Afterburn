@@ -73,12 +73,51 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void UpFollowsTheWorldEvenWhenTheNoseIsTilted([Values(-1f, 1f)] float vertical)
+        {
+            using var world = new FlightWorld(Quaternion.Euler(-45f, 30f, 0f));
+            world.Run(new ShipInput(new Numerics.Vector3(0f, vertical, 0f)), 1f);
+            Assert.That(Vector3.Angle(world.Ship.Position, Vector3.up * vertical), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void CrashingWithATiltedNoseDoesNotTurnTheShipAround([Values(-45f, 0f, 45f)] float noseUp)
+        {
+            using var world = new FlightWorld(Quaternion.Euler(-noseUp, 0f, 0f), inTestRoom: true);
+            // Forward follows the nose, so climb or descend just enough to fly level into the wall.
+            var level = -Mathf.Sin(noseUp * Mathf.Deg2Rad);
+            var forward = new ShipInput(new Numerics.Vector3(0f, level, 1f));
+            var hit = false;
+            for (var tick = FlightWorld.Ticks(8f); tick > 0 && !hit; tick--)
+            {
+                var speed = world.Ship.Velocity.magnitude;
+                world.Step(forward);
+                hit = world.Ship.Velocity.magnitude < speed - 5f;
+            }
+            Assert.That(hit, "The Ship never hit anything.");
+
+            world.Run(ShipInput.None, 4f);
+            Assert.That((world.Ship.Rotation * Vector3.forward).z, Is.GreaterThan(0f), "It turned around.");
+            Assert.That((world.Ship.Rotation * Vector3.up).y, Is.GreaterThan(0f), "It ended upside down.");
+            Assert.That(world.Ship.AngularVelocity.magnitude, Is.LessThan(SpeedTolerance));
+        }
+
+        [Test]
         public void YawTurnsRightAndLeftAtTheTunedSpeed([Values(-1f, 1f)] float yaw)
         {
             using var world = new FlightWorld();
             world.Run(new ShipInput(default, yaw), 1f);
             var expected = yaw * FlightWorld.Tuning.Flight.YawSpeed * Mathf.Deg2Rad;
             Assert.That(world.Ship.AngularVelocity.y, Is.EqualTo(expected).Within(0.05f));
+        }
+
+        [Test]
+        public void PitchTurnsAtTheTunedSpeed([Values(-1f, 1f)] float pitch)
+        {
+            using var world = new FlightWorld();
+            world.Run(new ShipInput(default, 0f, pitch), 0.35f);
+            var expected = -pitch * FlightWorld.Tuning.Flight.PitchSpeed * Mathf.Deg2Rad;
+            Assert.That(world.Ship.AngularVelocity.x, Is.EqualTo(expected).Within(0.1f));
         }
 
         [Test]

@@ -24,12 +24,18 @@ namespace Afterburn.Sim
                 throw new InvalidOperationException("Physics must use SimulationMode.Script, or Unity would also step it.");
             if (tuning.TicksPerSecond <= 0)
                 throw new ArgumentException("TicksPerSecond must be positive.", nameof(tuning));
+            var problem = tuning.Flight.FindProblem();
+            if (problem != null)
+                throw new ArgumentException(problem, nameof(tuning));
 
             this.physics = physics;
             this.tuning = tuning;
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
+            {
                 this.ships[player] = ships[player];
+                this.ships[player].ResistSpin(tuning.Flight.SpinResistance);
+            }
             TickSeconds = 1f / tuning.TicksPerSecond;
         }
 

@@ -10,13 +10,15 @@ namespace Afterburn.Client
     {
         private readonly InputActionAsset actions;
         private readonly InputAction move;
-        private readonly InputAction vertical;
+        private readonly InputAction climb;
+        private readonly InputAction descend;
         private readonly InputAction turn;
         private readonly InputAction mouseTurn;
         private readonly InputAction captureMouse;
         private readonly InputAction releaseMouse;
 
-        // Mouse movement waits here until a tick uses it, so none is lost between ticks.
+        // Mouse movement waits here until the Ship can turn that far. Only a flick beyond
+        // MouseCarrySeconds of full turning is cut, so the Ship never keeps turning for long.
         private Vector2 pendingMousePixels;
 
         public PlayerControls(InputActionAsset source)
@@ -25,7 +27,8 @@ namespace Afterburn.Client
             actions = UnityEngine.Object.Instantiate(source);
             var map = actions.FindActionMap("Flight", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
-            vertical = map.FindAction("Vertical", throwIfNotFound: true);
+            climb = map.FindAction("Climb", throwIfNotFound: true);
+            descend = map.FindAction("Descend", throwIfNotFound: true);
             turn = map.FindAction("Turn", throwIfNotFound: true);
             mouseTurn = map.FindAction("MouseTurn", throwIfNotFound: true);
             captureMouse = map.FindAction("CaptureMouse", throwIfNotFound: true);
@@ -50,15 +53,23 @@ namespace Afterburn.Client
             var stickMove = move.ReadValue<Vector2>();
             var wantedTurn = turn.ReadValue<Vector2>();
 
-            var mouseDegreesPerSecond = pendingMousePixels * (tuning.Controls.MouseDegreesPerPixel / seconds);
-            pendingMousePixels = Vector2.zero;
-            wantedTurn.x += mouseDegreesPerSecond.x / tuning.Flight.YawSpeed;
-            wantedTurn.y += mouseDegreesPerSecond.y / tuning.Flight.PitchSpeed;
+            wantedTurn.x += TakeMouseTurn(ref pendingMousePixels.x, tuning.Flight.YawSpeed, tuning.Controls, seconds);
+            wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, tuning.Flight.PitchSpeed, tuning.Controls, seconds);
 
             return new ShipInput(
-                new System.Numerics.Vector3(stickMove.x, vertical.ReadValue<float>(), stickMove.y),
+                new System.Numerics.Vector3(stickMove.x, climb.ReadValue<float>() - descend.ReadValue<float>(), stickMove.y),
                 wantedTurn.x,
                 tuning.Controls.InvertPitch ? -wantedTurn.y : wantedTurn.y);
+        }
+
+        /// <summary>Uses what the Ship can turn in the given time, and keeps the rest for later.</summary>
+        private static float TakeMouseTurn(ref float pendingPixels, float turnSpeed, ControlsTuning tuning, float seconds)
+        {
+            var pixelsPerSecond = turnSpeed / tuning.MouseDegreesPerPixel;
+            var used = Mathf.Clamp(pendingPixels, -pixelsPerSecond * seconds, pixelsPerSecond * seconds);
+            var carryLimit = pixelsPerSecond * tuning.MouseCarrySeconds;
+            pendingPixels = Mathf.Clamp(pendingPixels - used, -carryLimit, carryLimit);
+            return used / (pixelsPerSecond * seconds);
         }
 
         public void Dispose()
