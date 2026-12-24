@@ -19,7 +19,7 @@ Both arenas have been flown in Unity, in the versions that are here. `WreckTests
 | Name | Use |
 | --- | --- |
 | `Static_*`, `Storm`, `Cloud` | What you see, with the light texture. Clouds have no collider: ships hide in them |
-| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall and bars above its lid |
+| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall, and plates all over its lid that only show from below |
 | `Collider_Walls` | Walls, rocks, wrecks |
 | `Collider_Floor` | The deadly floor: lava or storm. In the wrecks it stops a little behind the invisible edge |
 | `Collider_Limit` | Wrecks only: the invisible edge of the arena, 725 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m |
