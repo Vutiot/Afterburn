@@ -103,7 +103,7 @@ namespace Afterburn.Rules.Tests
 
         private bool After(float speed)
         {
-            match.UpdateSupersonic(0, speed);
+            match.UpdateSpeed(0, speed);
             match.EndTick();
             return match.IsSupersonic(0);
         }

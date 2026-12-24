@@ -4,10 +4,9 @@ using System.Numerics;
 namespace Afterburn.Rules
 {
     /// <summary>
-    /// What becomes of speed above a flight model's MaxSpeed, which only a Dash or a fall can give. As with
-    /// supersonic in Rocket League, thrust adds nothing to it, but pushing on keeps it. It is the same rule in
-    /// every flight model that has a DashKept, and nothing has to be remembered: a Ship that lost its speed,
-    /// for instance in a wall, has none to keep.
+    /// What becomes of the speed of a Dash above a flight model's MaxSpeed. As with supersonic in Rocket
+    /// League, thrust adds nothing to it, but pushing on keeps it. It is the same rule in every flight model
+    /// that has a DashKept. The speed of a fall is never kept, or each dive would leave the Ship faster.
     /// </summary>
     public static class KeptSpeed
     {
@@ -22,22 +21,23 @@ namespace Afterburn.Rules
         /// against it. Against it, less and less is given back, so that the brakes work as at any speed.
         /// </param>
         /// <param name="kept">The DashKept of the flight model.</param>
+        /// <param name="dashSpeedLeft">From the ShipMotion: the most that may be kept.</param>
         public static Vector3 Correction(
-            Vector3 velocity, Vector3 next, float push, float kept, float maxSpeed, KeptSpeedTuning tuning,
-            float tickSeconds)
+            Vector3 velocity, Vector3 next, float push, float kept, float dashSpeedLeft, float maxSpeed,
+            KeptSpeedTuning tuning, float tickSeconds)
         {
             // Rounding alone can take a Ship under thrust this far above its maximum speed.
             const float rounding = 0.01f;
             var speed = velocity.Length();
             var nextSpeed = next.Length();
-            if (speed <= maxSpeed + rounding || nextSpeed == 0f)
+            if (MathF.Min(speed, dashSpeedLeft) <= maxSpeed + rounding || nextSpeed == 0f)
                 return Vector3.Zero;
 
             var direction = next / nextSpeed;
             // In radians per second. For the small angle of one tick, this distance is the angle.
             var turning = Vector3.Distance(velocity / speed, direction) / tickSeconds;
             var loss = tuning.LettingGo * (1f - MathF.Max(0f, push)) + tuning.Turning * turning * turning * speed;
-            var keptSpeed = MathF.Max(maxSpeed, speed - loss * tickSeconds);
+            var keptSpeed = MathF.Max(maxSpeed, MathF.Min(dashSpeedLeft, speed - loss * tickSeconds));
             var share = kept * (1f + MathF.Min(0f, push));
             return direction * (share * MathF.Max(0f, keptSpeed - nextSpeed));
         }

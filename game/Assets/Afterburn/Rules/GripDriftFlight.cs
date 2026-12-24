@@ -60,7 +60,8 @@ namespace Afterburn.Rules
             // Ship slides on without its grip, which is the same as letting go, and the brake works against it.
             var push = drifting ? -BrakePull(trigger, tuning) : FlightMath.Along(nose * thrust, ship.Velocity);
             next += KeptSpeed.Correction(
-                ship.Velocity, next, push, tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+                ship.Velocity, next, push,
+                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
             return (next - ship.Velocity) / tickSeconds;
         }
 

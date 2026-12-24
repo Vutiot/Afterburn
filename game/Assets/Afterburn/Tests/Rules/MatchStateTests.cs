@@ -48,6 +48,32 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void SpeedOfADashIsLostForGood()
+        {
+            tuning.Dash.Speed = 135f;
+            Assert.That(match.DashSpeedLeft(0), Is.EqualTo(0f));
+            match.AddDashSpeed(0, 215f, 80f);
+            foreach (var (speed, left) in new[] { (215f, 215f), (190f, 190f), (260f, 190f), (60f, 60f), (170f, 60f) })
+            {
+                match.UpdateSpeed(0, speed);
+                Assert.That(match.DashSpeedLeft(0), Is.EqualTo(left));
+            }
+            Assert.That(match.DashSpeedLeft(1), Is.EqualTo(0f), "The other player did not dash.");
+        }
+
+        [Test]
+        public void DashesAddUpButNotWithAFall()
+        {
+            tuning.Dash.Speed = 135f;
+            match.AddDashSpeed(0, 300f, 80f);
+            Assert.That(match.DashSpeedLeft(0), Is.EqualTo(215f), "85 of the 300 are from a fall.");
+            match.AddDashSpeed(0, 350f, 80f);
+            Assert.That(match.DashSpeedLeft(0), Is.EqualTo(350f));
+            match.AddDashSpeed(0, 100f, 80f);
+            Assert.That(match.DashSpeedLeft(0), Is.EqualTo(100f), "It was against the movement.");
+        }
+
+        [Test]
         public void FlightStartsWithTheModelItIsGiven([Values] FlightModel model) =>
             Assert.That(new MatchState(1, tuning, model).Model, Is.EqualTo(model));
 

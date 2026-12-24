@@ -45,12 +45,17 @@ namespace Afterburn.Rules
         /// <summary>True only in the tick of a Dash.</summary>
         public readonly bool Dashed;
 
-        public ShipMotion(Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, bool dashed)
+        /// <summary>What MatchState says is left of the speed of its Dashes, for KeptSpeed.</summary>
+        public readonly float DashSpeedLeft;
+
+        public ShipMotion(
+            Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, bool dashed, float dashSpeedLeft)
         {
             Rotation = rotation;
             Velocity = velocity;
             AngularVelocity = angularVelocity;
             Dashed = dashed;
+            DashSpeedLeft = dashSpeedLeft;
         }
     }
 
