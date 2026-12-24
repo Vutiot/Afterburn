@@ -1,10 +1,12 @@
 # The two arenas in Unity
 
-Copy these files into `Assets/Afterburn/Arenas/`, and `ArenaPrefabs.cs` into `Assets/Afterburn/Arenas/Editor/`.
-Then run **Afterburn > Arenas > Build prefabs**. It makes `Arena Mine.prefab` and `Arena Wrecks.prefab`.
-The same menu sets a scene's fog and sky.
+After a new export, replace the models and light textures here. Then, in Unity's **Afterburn > Arenas** menu:
 
-The mine and an earlier version of the wrecks have been flown in Unity. The wrecks were changed after those tests; that new version was only checked in Blender and in the web visit.
+- **Build prefabs** makes `Arena Mine.prefab` and `Arena Wrecks.prefab` again. It asks first, because changes made by hand in the prefabs are lost. Materials and scenes stay.
+- **Add missing scenes** makes the scene of an arena that has none, and puts it in the build settings. The player can then choose it.
+- The other two entries only set the fog and the sky of the open scene.
+
+Both arenas have been flown in Unity, in the versions that are here. `WreckTests.cs` and `ArenaTests.cs` repeat the most important flights.
 
 | File | Content |
 | --- | --- |
@@ -44,7 +46,7 @@ One of the two delivery points is always close to the cargo. Use the far one:
 
 ## Flying through the wrecks
 
-- The fast loop is a plain circle low over the storm: 616 m from the centre, 105 m below the middle height, 3.9 km long. The closest wall or floor is about 45 m away, so a dash can be held all the way round.
+- The fast loop is a plain circle low over the storm: 624 m from the centre, 108 m below the middle height, 3.9 km long. The closest wall or floor is about 44 m away, so a dash can be held all the way round.
 - The middle is dense: a giant wreck with ten rooms on two floors (teal doors upstairs, violet doors downstairs), two hollow rings, stacks of containers, open frames and two wide galleries.
 - The seven numbered ducts are for small, slow moves: 17 m wide, and open from end to end for a ball of 10 m across.
 
