@@ -11,18 +11,12 @@ namespace Afterburn.Sim
     /// </summary>
     public sealed class MatchSimulation
     {
-        // Rounding alone can leave a Ship this far above its cruise speed.
-        private const float SpeedTolerance = 0.01f;
-
         private readonly PhysicsScene physics;
         private readonly GameTuningData originals;
         private readonly GameTuningData tuning = new GameTuningData();
         private readonly ShipBody[] ships;
         private readonly MatchState match;
         private int changesSeen;
-
-        // For each player, from the moment when the cruise speed drops below the speed of their Ship.
-        private readonly bool[] slowsToCruise;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
         /// <param name="model">How every Ship flies at first.</param>
@@ -42,7 +36,6 @@ namespace Afterburn.Sim
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
-            slowsToCruise = new bool[ships.Count];
             match = new MatchState(ships.Count, this.tuning, model);
             Tune();
             TickSeconds = 1f / tuning.TicksPerSecond;
@@ -106,9 +99,8 @@ namespace Afterburn.Sim
             if (match.Model != model || match.Settings != settings || originals.Changes != changesSeen)
             {
                 Tune();
-                // Not the speed of a Dash, so pushing must not keep it.
                 if (CruiseSpeed < cruise)
-                    Array.Fill(slowsToCruise, true);
+                    match.LowerDashSpeed(cruise - CruiseSpeed);
             }
             if (match.Model != model)
                 StartToFly();
@@ -175,15 +167,7 @@ namespace Afterburn.Sim
                 ship.Push(push.ToUnity());
             ship.Accelerate(acceleration.ToUnity());
             ship.AccelerateTurn(flight.AngularAcceleration(input, motion, tuning, TickSeconds).ToUnity());
-            slowsToCruise[player] &= !dashes && velocity.Length() > CruiseSpeed + SpeedTolerance;
-            if (slowsToCruise[player] && enginesOn)
-            {
-                // As if the player let go.
-                ship.Push(SpeedLimit.Correction(
-                    velocity, acceleration * TickSeconds, CruiseSpeed,
-                    tuning.KeptSpeed.LettingGo * TickSeconds).ToUnity());
-            }
-            else if (SpeedLimitOn)
+            if (SpeedLimitOn)
             {
                 // A Ship already above the limit slows down as fast as a fall would speed it up.
                 ship.Push(SpeedLimit.Correction(

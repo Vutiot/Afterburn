@@ -322,7 +322,8 @@ namespace Afterburn.Sim.Tests
             var speed = world.Ship.Velocity.magnitude;
             world.Run(Push, 1f, () =>
             {
-                Assert.That(speed - world.Ship.Velocity.magnitude, Is.InRange(-SpeedTolerance, 1f), "It jumped.");
+                // The brakes of the flight model do it, and Hover has the strongest.
+                Assert.That(speed - world.Ship.Velocity.magnitude, Is.InRange(-SpeedTolerance, 2f), "It jumped.");
                 speed = world.Ship.Velocity.magnitude;
             });
             Assert.That(speed, Is.EqualTo(50f).Within(0.5f));
@@ -333,6 +334,51 @@ namespace Afterburn.Sim.Tests
             Assert.That(peak, Is.EqualTo(50f + FlightWorld.Tuning.Dash.Speed).Within(1f));
             world.Run(Push, 2f);
             Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(peak * 0.95f));
+        }
+
+        /// <summary>What is left of a Dash then is as fast as cruising was, and must not count as its speed.</summary>
+        [Test]
+        public void LowerCruiseSpeedAlsoCountsAfterADashThatIsOver([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model);
+            world.Run(Push, 2f);
+            world.Step(new ShipInput(Push.Move, dash: true));
+            // Letting go, and pushing again as soon as it is only cruising.
+            for (var tick = 0; world.Ship.Velocity.magnitude > 80f; tick++)
+            {
+                Assert.That(tick, Is.LessThan(FlightWorld.Ticks(10f)), "The Dash never ends.");
+                world.Step(ShipInput.None);
+            }
+            world.Run(Push, 0.5f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThanOrEqualTo(79f));
+            world.Step(new ShipInput(Push.Move, settings: FlightSettings.None.With(model, FlightSetting.CruiseSpeed, 50f)));
+            world.Run(Push, 1.5f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(50f).Within(0.5f));
+        }
+
+        [Test]
+        public void LowerCruiseSpeedTakesNoMoreThanItsPartFromADash([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model);
+            world.Run(Push, 2f);
+            world.Step(new ShipInput(Push.Move, dash: true));
+            var peak = world.Ship.Velocity.magnitude;
+            world.Step(new ShipInput(Push.Move, settings: FlightSettings.None.With(model, FlightSetting.CruiseSpeed, 60f)));
+            world.Run(Push, 1f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(peak - 20f).Within(3f));
+        }
+
+        [Test]
+        public void SpeedOfAStrongerDashIsKeptWithAHigherCruiseSpeed([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model);
+            var settings = FlightSettings.None.With(model, FlightSetting.CruiseSpeed, 150f).With(model, FlightSetting.DashSpeed, 220f);
+            world.Step(new ShipInput(Push.Move, settings: settings));
+            world.Run(Push, 5f);
+            world.Step(new ShipInput(Push.Move, dash: true));
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(370f).Within(4f));
+            world.Run(Push, 2f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(350f));
         }
 
         [Test]

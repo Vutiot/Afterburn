@@ -70,6 +70,16 @@ namespace Afterburn.Rules
             dashSpeedLeft[player] = MathF.Min(speed, MathF.Max(dashSpeedLeft[player], maxSpeed) + tuning.Dash.Speed);
 
         /// <summary>
+        /// Call when the MaxSpeed of the flight model drops, or the speed of flying before that would count as the
+        /// speed of a Dash.
+        /// </summary>
+        public void LowerDashSpeed(float drop)
+        {
+            for (var player = 0; player < dashSpeedLeft.Length; player++)
+                dashSpeedLeft[player] = MathF.Max(0f, dashSpeedLeft[player] - drop);
+        }
+
+        /// <summary>
         /// Whether the Ship of this player is, or was a moment ago, as fast as only a Dash or a long fall makes it.
         /// </summary>
         public bool IsSupersonic(int player) => supersonicTicksLeft[player] > 0;
