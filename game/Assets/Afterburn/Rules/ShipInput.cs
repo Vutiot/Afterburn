@@ -110,6 +110,9 @@ namespace Afterburn.Rules
             Flip = flip;
         }
 
+        /// <summary>For Rocket: the left stick or its keys to the side, whichever is pushed further.</summary>
+        public float Roll => MathF.Abs(Stick.X) > MathF.Abs(Keys.X) ? Stick.X : Keys.X;
+
         /// <summary>
         /// Only the direction of the left stick or of its keys, whichever is pushed further, as a Move:
         /// X is right and Z is forward.

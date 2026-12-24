@@ -17,6 +17,11 @@ namespace Afterburn.Rules
         /// </summary>
         private const float FlipCatchUp = 2f;
 
+        /// <summary>
+        /// A slower Ship stands still. Rounding hides where it goes, and it can get this slow by coasting for a minute.
+        /// </summary>
+        private const float LeastSpeed = 1e-6f;
+
         public FlightModelTuning Tuning(GameTuningData tuning) => tuning.Rocket;
 
         public FlightMemory Start(Vector3 velocity, GameTuningData tuning) =>
@@ -45,11 +50,17 @@ namespace Afterburn.Rules
             memory.Thrust = flips ? 0f : MathF.Max(input.RightTrigger, MathF.Max(input.Keys.Z, input.Keys.Y));
             var next = flips ? velocity : Fly(input, ship, velocity, memory.Thrust, gameTuning, tickSeconds);
 
-            // Thrust may add to the fall, but never helps to stop it.
+            var falling = -Vector3.UnitY * memory.FallSpeed;
             if (fall > 0f)
+            {
+                // Thrust may add to the fall, but not beyond MaxSpeed, or cutting the Engines in a dive would pay
+                // off. It never helps to stop the fall.
+                if (next.Y < 0f)
+                    next = FlightMath.LimitLength(
+                        next + falling, MathF.Max(gameTuning.Rocket.MaxSpeed, (velocity + falling).Length())) - falling;
                 next.Y = MathF.Min(0f, next.Y);
-            next.Y -= memory.FallSpeed;
-            return (next - ship.Velocity) / tickSeconds;
+            }
+            return (next + falling - ship.Velocity) / tickSeconds;
         }
 
         /// <summary>The velocity after a tick of thrust, brake and grip.</summary>
@@ -80,8 +91,8 @@ namespace Afterburn.Rules
             Vector3 velocity, Vector3 nose, float thrust, float turnGrip, RocketTuning tuning, float tickSeconds)
         {
             var speed = velocity.Length();
-            if (speed == 0f)
-                return velocity;
+            if (speed < LeastSpeed)
+                return Vector3.Zero;
             var along = FlightMath.Along(nose, velocity);
             var share = FlightMath.ShareClosed(tickSeconds, tuning.GripSeconds / turnGrip);
             // The further the Ship slides the stronger, or in a long turn the nose would overtake the movement and
@@ -109,22 +120,25 @@ namespace Afterburn.Rules
             if (ship.FlipRotation is Quaternion planned)
                 return (TurnTo(planned, ship.Rotation, tuning, tickSeconds) - ship.AngularVelocity) / tickSeconds;
 
-            var roll = MathF.Abs(input.Stick.X) > MathF.Abs(input.Keys.X) ? input.Stick.X : input.Keys.X;
+            // The mouse is fine enough already, so the part that no stick holds stays as it is.
+            var held = input.HeldTurn;
+            var turn = new Vector2(input.Yaw, input.Pitch) - held + held * Softening(held.Length(), tuning);
+            var roll = input.Roll * Softening(input.Roll, tuning);
             // X is the Ship's right, Y its own up and Z its nose. Nose up and roll to the right are negative.
             var wanted = new Vector3(
-                -Softened(input.Pitch, input.HeldTurn.Y, tuning) * tuning.PitchSpeed,
-                Softened(input.Yaw, input.HeldTurn.X, tuning) * tuning.YawSpeed,
-                -Softened(roll, roll, tuning) * tuning.RollSpeed - Leveling(ship, tuning)) * FlightMath.DegreesToRadians;
+                -Math.Clamp(turn.Y, -1f, 1f) * tuning.PitchSpeed,
+                Math.Clamp(turn.X, -1f, 1f) * tuning.YawSpeed,
+                -roll * tuning.RollSpeed - Leveling(ship, tuning)) * FlightMath.DegreesToRadians;
             return (Vector3.Transform(wanted, ship.Rotation) - ship.AngularVelocity)
                 * (FlightMath.ShareClosed(tickSeconds, tuning.TurnSeconds) / tickSeconds);
         }
 
         /// <summary>
-        /// Less than asked around the middle of a stick, to aim finely, and everything at its edge. The mouse is
-        /// fine enough already, so the part that no stick holds stays as it is.
+        /// The share of what a stick asks: less around its middle, to aim finely, and everything at its edge.
         /// </summary>
-        private static float Softened(float asked, float held, RocketTuning tuning) => Math.Clamp(
-            asked - held + held * (1f - tuning.StickSoftness * (1f - held * held)), -1f, 1f);
+        /// <param name="pushed">How far, in any direction.</param>
+        private static float Softening(float pushed, RocketTuning tuning) =>
+            1f - tuning.StickSoftness * MathF.Max(0f, 1f - pushed * pushed);
 
         /// <summary>
         /// How fast to roll back to level wings, in degrees per second. It follows the height of the right wing,
