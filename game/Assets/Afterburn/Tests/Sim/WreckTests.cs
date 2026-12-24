@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Afterburn.Sim.Tests
 {
@@ -29,6 +31,17 @@ namespace Afterburn.Sim.Tests
             new Vector3(-372f, 83f, -372f), new Vector3(-263f, 97f, -456f), new Vector3(-136f, 88f, -506f),
             new Vector3(0f, 79f, -522f), new Vector3(135f, 73f, -502f), new Vector3(255f, 54f, -441f),
             new Vector3(364f, 35f, -364f), new Vector3(450f, 44f, -260f), new Vector3(507f, 52f, -136f),
+        };
+
+        /// <summary>Places in the middle of ducts and of a gallery, each with one a little further along.</summary>
+        private static readonly (Vector3 from, Vector3 to)[] InTheDucts =
+        {
+            (new Vector3(-190.1f, -40.5f, -1.5f), new Vector3(-192.6f, -39.6f, 4.5f)),
+            (new Vector3(471.9f, 24.2f, 150f), new Vector3(470.1f, 28.5f, 156f)),
+            (new Vector3(436.5f, 63.2f, 198.3f), new Vector3(430.5f, 64.4f, 198.1f)),
+            (new Vector3(-186f, 48f, 389.1f), new Vector3(-192f, 47.9f, 392.2f)),
+            (new Vector3(-246f, 18.9f, 358.5f), new Vector3(-249f, 17.4f, 355.5f)),
+            (new Vector3(73.4f, -139.5f, 115.5f), new Vector3(76.2f, -136.1f, 121.5f)),
         };
 
         /// <summary>The room that the arena has for speed: a pilot who follows the loop never has to slow down.</summary>
@@ -73,6 +86,54 @@ namespace Afterburn.Sim.Tests
             return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
 
             static Vector3 At(int index) => OpenLoop[(index % OpenLoop.Length + OpenLoop.Length) % OpenLoop.Length];
+        }
+
+        /// <summary>
+        /// A flip in a tube of 17 m: the walls bring the camera closer, but the player keeps seeing where the Ship
+        /// goes, even when it touches a wall on the way.
+        /// </summary>
+        [Test]
+        public void ViewStaysStillDuringAFlipInADuct([Values(-1f, 0f, 1f)] float side, [Values(-1f, 1f)] float front)
+        {
+            const float FrameSeconds = 1f / 60f;
+            using var world = ArenaWorld.Create(Prefab, FlightModel.Rocket);
+            var follow = new GameObject("Camera", typeof(Camera), typeof(FollowCamera)).GetComponent<FollowCamera>();
+            SceneManager.MoveGameObjectToScene(follow.gameObject, world.Ship.gameObject.scene);
+            var target = new GameObject("Target").transform;
+            try
+            {
+                foreach (var (from, to) in InTheDucts)
+                {
+                    var along = Quaternion.LookRotation(to - from);
+                    world.Throw(from, along, Vector3.zero);
+                    world.Run(ShipInput.None, FlightWorld.Tuning.Rocket.FlipCooldown);
+                    world.Throw(from, along, along * Vector3.forward * FlightWorld.Tuning.Rocket.MaxSpeed);
+                    target.SetPositionAndRotation(from, along);
+                    follow.Snap(target, FlightWorld.Tuning.Camera);
+                    var view = follow.transform.rotation;
+                    world.Step(new ShipInput(
+                        default, stick: new System.Numerics.Vector2(side, side == 0f ? front : 0f), flip: true));
+                    Assert.That(world.Simulation.IsFlipping(0));
+                    var turned = 0f;
+                    while (world.Simulation.IsFlipping(0))
+                    {
+                        world.Run(ShipInput.None, FrameSeconds);
+                        target.SetPositionAndRotation(world.Ship.Position, world.Ship.Rotation);
+                        turned = Mathf.Max(turned, Quaternion.Angle(along, target.rotation));
+                        follow.Follow(target, FlightWorld.Tuning, FrameSeconds, false, world.Ship.Velocity,
+                            FlightModel.Rocket, flipping: true);
+                        var camera = follow.transform.position;
+                        Assert.That(Quaternion.Angle(view, follow.transform.rotation), Is.LessThan(8f), $"At {camera}.");
+                        Assert.That(world.Physics().Linecast(target.position, camera, ArenaWorld.Walls), Is.False, $"{camera} is behind a wall.");
+                    }
+                    Assert.That(turned, Is.GreaterThan(170f), $"It did not flip at {from}.");
+                    Assert.That(Quaternion.Angle(along, world.Ship.Rotation), Is.LessThan(10f), $"It did not come back at {from}.");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(target.gameObject);
+            }
         }
 
         /// <summary>

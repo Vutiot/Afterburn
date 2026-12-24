@@ -102,7 +102,8 @@ namespace Afterburn.Sim.Tests
 
             public ShipInput Input(bool dash) => new ShipInput(
                 new System.Numerics.Vector3(Side(), Side(), 1f), Side(), Side(), dash: dash && Next(2) == 0,
-                rightTrigger: 1f, leftTrigger: Next(3) == 0 ? 0.4f : 0f, stick: new System.Numerics.Vector2(Side(), 1f));
+                rightTrigger: 1f, leftTrigger: Next(3) == 0 ? 0.4f : 0f, stick: new System.Numerics.Vector2(Side(), 1f),
+                flip: dash && Next(2) == 0);
 
             private float Side() => Next(3) - 1;
 

@@ -243,8 +243,9 @@ namespace Afterburn.Sim.Tests
                             pilot.Steer(dash: true);
                         world.Run(pilot.Steering, FrameSeconds);
                         target.SetPositionAndRotation(world.Ship.Position, world.Ship.Rotation);
-                        follow.Follow(target, FlightWorld.Tuning, FrameSeconds, false, world.Ship.Velocity, model);
-                        usual.Follow(target, FlightWorld.Tuning, FrameSeconds, false, world.Ship.Velocity, model);
+                        foreach (var view in new[] { follow, usual })
+                            view.Follow(target, FlightWorld.Tuning, FrameSeconds, false, world.Ship.Velocity, model,
+                                flipping: world.Simulation.IsFlipping(0));
 
                         var camera = follow.transform.position;
                         Assert.That(physics.Linecast(target.position, camera, ArenaWorld.Walls), Is.False, $"{camera} is behind a wall.");
