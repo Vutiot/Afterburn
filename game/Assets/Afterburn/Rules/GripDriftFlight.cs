@@ -50,7 +50,8 @@ namespace Afterburn.Rules
             memory.SlideSeconds = MathF.Max(0f, memory.SlideSeconds - tickSeconds);
 
             var nose = Vector3.Transform(Vector3.UnitZ, ship.Rotation);
-            var perSecond = Between(1f / tuning.DriftGripSeconds, 1f / tuning.GripSeconds, grip);
+            var turnGrip = TurnGrip(ship, gameTuning);
+            var perSecond = Between(1f / tuning.DriftGripSeconds, turnGrip / tuning.GripSeconds, grip);
             var next = Vector3.Lerp(
                 ship.Velocity, nose * ship.Velocity.Length(), MathF.Min(1f, perSecond * tickSeconds));
             next *= MathF.Exp(-tickSeconds / CoastSeconds(trigger, tuning));
@@ -61,7 +62,7 @@ namespace Afterburn.Rules
             var push = drifting ? -BrakePull(trigger, tuning) : FlightMath.Along(nose * thrust, ship.Velocity);
             next += KeptSpeed.Correction(
                 ship.Velocity, next, push,
-                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds, turnGrip);
             return (next - ship.Velocity) / tickSeconds;
         }
 
@@ -89,6 +90,18 @@ namespace Afterburn.Rules
         {
             var lightPull = (tuning.DriftTrigger + tuning.BrakeTrigger) / 2f;
             return MathF.Max(input.LeftTrigger, MathF.Max(-input.Keys.Z, -input.Keys.Y * lightPull));
+        }
+
+        /// <summary>
+        /// How many times stronger the grip is for how fast the nose turns now. What a turn costs grows with the
+        /// square of that, and so does this. It is at least 1, so a slow turn or none, as in a Dash to the side,
+        /// is the same with any TurnGrip.
+        /// </summary>
+        private float TurnGrip(in ShipMotion ship, GameTuningData tuning)
+        {
+            var fullTurn = TurnSpeed(ship.Velocity.Length(), tuning).X * FlightMath.DegreesToRadians;
+            var share = MathF.Min(1f, ship.AngularVelocity.Length() / fullTurn);
+            return MathF.Max(1f, tuning.GripDrift.TurnGrip * share * share);
         }
 
         private static float CoastSeconds(float trigger, GripDriftTuning tuning) => trigger < tuning.BrakeTrigger
@@ -138,6 +151,12 @@ namespace Afterburn.Rules
         /// <summary>About two thirds of the way back to the nose are done after this time.</summary>
         public float GripSeconds;
         public float DriftGripSeconds;
+
+        /// <summary>
+        /// How many times stronger the grip is in a full turn, which then costs as many times less of a Dash.
+        /// With 4 times as much, a Ship can turn twice as fast and loses no more speed.
+        /// </summary>
+        public float TurnGrip;
 
         /// <summary>From the end of a drift or a Dash to the full grip.</summary>
         public float GripReturnSeconds;
@@ -195,6 +214,8 @@ namespace Afterburn.Rules
                 return "DriftThrust must be from 0 to 1.";
             if (!AllAboveZero(GripSeconds, DriftGripSeconds, GripReturnSeconds))
                 return "GripSeconds, DriftGripSeconds and GripReturnSeconds must be above 0.";
+            if (!(TurnGrip >= 1f && float.IsFinite(TurnGrip)))
+                return "TurnGrip must be at least 1.";
             if (!AllAboveZero(CoastSeconds, LightBrakeSeconds, FullBrakeSeconds))
                 return "CoastSeconds, LightBrakeSeconds and FullBrakeSeconds must be above 0.";
             if (!(DriftTrigger > 0f && BrakeTrigger > DriftTrigger && BrakeTrigger < 1f))
