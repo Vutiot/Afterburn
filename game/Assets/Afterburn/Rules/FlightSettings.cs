@@ -53,7 +53,8 @@ namespace Afterburn.Rules
             }
         }
 
-        public bool Equals(FlightSettings other) => other != null && values.SequenceEqual(other.values);
+        public bool Equals(FlightSettings other) =>
+            ReferenceEquals(this, other) || other != null && values.SequenceEqual(other.values);
 
         public override bool Equals(object obj) => Equals(obj as FlightSettings);
 
