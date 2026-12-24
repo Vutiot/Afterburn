@@ -25,9 +25,10 @@ namespace Afterburn.Rules
         /// </param>
         /// <param name="kept">The DashKept of the flight model.</param>
         /// <param name="dashSpeedLeft">From the ShipMotion: the most that may be kept.</param>
+        /// <param name="turnGrip">How many times less a turn costs than Turning says.</param>
         public static Vector3 Correction(
             Vector3 velocity, Vector3 next, float push, float kept, float dashSpeedLeft, float maxSpeed,
-            KeptSpeedTuning tuning, float tickSeconds)
+            KeptSpeedTuning tuning, float tickSeconds, float turnGrip = 1f)
         {
             var speed = velocity.Length();
             var nextSpeed = next.Length();
@@ -37,7 +38,8 @@ namespace Afterburn.Rules
             var direction = next / nextSpeed;
             // In radians per second. For the small angle of one tick, this distance is the angle.
             var turning = Vector3.Distance(velocity / speed, direction) / tickSeconds;
-            var loss = tuning.LettingGo * (1f - MathF.Max(0f, push)) + tuning.Turning * turning * turning * speed;
+            var loss = tuning.LettingGo * (1f - MathF.Max(0f, push))
+                + tuning.Turning * turning * turning * speed / turnGrip;
             var keptSpeed = MathF.Max(maxSpeed, MathF.Min(dashSpeedLeft, speed - loss * tickSeconds));
             var share = kept * (1f + MathF.Min(0f, push));
             return direction * (share * MathF.Max(0f, keptSpeed - nextSpeed));

@@ -69,6 +69,7 @@ MonoBehaviour:
       DashKept: 1
       GripSeconds: 0.15
       DriftGripSeconds: 2.5
+      TurnGrip: 1
       GripReturnSeconds: 0.15
       FallRecovery: 270
       CoastSeconds: 2

@@ -46,6 +46,8 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.DashKept = 1.1f,
             tuning => tuning.TurnFalloff = -1f,
             tuning => tuning.TurnFalloff = 2.1f,
+            tuning => tuning.TurnGrip = 0.9f,
+            tuning => tuning.TurnGrip = float.PositiveInfinity,
         };
 
         [Test]
@@ -55,7 +57,7 @@ namespace Afterburn.Rules.Tests
         public void RocketMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
-        public void GripDriftMistakesAreExplained([Range(0, 14)] int mistake) =>
+        public void GripDriftMistakesAreExplained([Range(0, 16)] int mistake) =>
             AssertExplained(GripDrift(), GripDriftMistakes[mistake]);
 
         [Test]
@@ -92,7 +94,7 @@ namespace Afterburn.Rules.Tests
         private static GripDriftTuning GripDrift() => new GripDriftTuning
         {
             MaxSpeed = 10f, Thrust = 20f, DriftThrust = 0.5f, OverspeedFade = 10f,
-            GripSeconds = 0.2f, DriftGripSeconds = 2f, GripReturnSeconds = 0.2f, FallRecovery = 50f, CoastSeconds = 2f,
+            GripSeconds = 0.2f, DriftGripSeconds = 2f, TurnGrip = 1f, GripReturnSeconds = 0.2f, FallRecovery = 50f, CoastSeconds = 2f,
             DriftTrigger = 0.2f, BrakeTrigger = 0.5f, LightBrakeSeconds = 1f, FullBrakeSeconds = 0.5f,
             YawSpeed = 90f, PitchSpeed = 90f, BestTurnSpeed = 5f, TurnAtRest = 0.5f, TurnAtMaxSpeed = 0.5f, DriftTurn = 1.5f,
             MaxPitch = 80f, TurnSeconds = 0.1f, LevelingResponse = 4f, BankAngle = 60f,
