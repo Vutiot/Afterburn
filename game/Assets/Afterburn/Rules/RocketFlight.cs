@@ -54,8 +54,8 @@ namespace Afterburn.Rules
             if (fall > 0f)
             {
                 // Thrust may add to the fall, but not beyond MaxSpeed, or cutting the Engines in a dive would pay
-                // off. It never helps to stop the fall.
-                if (next.Y < 0f)
+                // off. A Ship that a Dash made faster gets no thrust anyway. It never helps to stop the fall.
+                if (next.Y < 0f && velocity.Length() <= gameTuning.Rocket.MaxSpeed + KeptSpeed.Rounding)
                     next = FlightMath.LimitLength(
                         next + falling, MathF.Max(gameTuning.Rocket.MaxSpeed, (velocity + falling).Length())) - falling;
                 next.Y = MathF.Min(0f, next.Y);

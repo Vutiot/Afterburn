@@ -330,6 +330,26 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>
+        /// In a dive, thrust and a fall that is not over yet give no more than the top speed. A Dash is not thrust.
+        /// </summary>
+        [Test]
+        public void DashOutOfAFallStaysWhenTheNoseOfRocketGoesDown([Values(30f, 60f)] float noseDown)
+        {
+            using var world = new FlightWorld(model: FlightModel.Rocket);
+            world.Step(Toggle);
+            world.Throw(Vector3.zero, Quaternion.identity, new Vector3(0f, -120f, MaxSpeed(FlightModel.Rocket)));
+            world.Step(new ShipInput(Push.Move, dash: true));
+            var seconds = noseDown / FlightWorld.Tuning.Rocket.PitchSpeed;
+            world.Run(new ShipInput(Push.Move, pitch: -1f), seconds, AssertSupersonic);
+            world.Run(Push, 3f - seconds, AssertSupersonic);
+            TestContext.WriteLine($"{world.Ship.Velocity.magnitude:0.0} m/s");
+            Assert.That(Vector3.Angle(world.Ship.Rotation * Vector3.forward, Vector3.down), Is.EqualTo(90f - noseDown).Within(5f));
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(160f));
+
+            void AssertSupersonic() => Assert.That(world.Simulation.IsSupersonic(0), $"{world.Ship.Velocity.magnitude} m/s.");
+        }
+
         /// <summary>Pushing on at full speed, right after a Dash forward.</summary>
         private static FlightWorld AfterADash(FlightModel model, GameTuningData tuning = null)
         {
