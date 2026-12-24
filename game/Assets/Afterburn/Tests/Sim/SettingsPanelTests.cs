@@ -384,11 +384,6 @@ namespace Afterburn.Sim.Tests
             });
         }
 
-        private sealed class SimulatedMouseLock : MouseLock
-        {
-            public override bool On { get; set; }
-        }
-
         private static FlightSettings Only(FlightSetting setting, float value) =>
             FlightSettings.None.With(FlightModel.GripDrift, setting, value);
 

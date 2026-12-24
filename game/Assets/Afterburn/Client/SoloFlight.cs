@@ -27,9 +27,6 @@ namespace Afterburn.Client
         private SettingsPanel settingsPanel;
         private ArenaChoice arenaChoice;
 
-        // From one arena to the next: only the place changes, not how the player chose to fly.
-        private static (FlightModel model, bool speedLimitOn, bool mouseSteers)? chosen;
-
         public MatchSimulation Simulation => simulation;
 
         private void Start()
@@ -43,7 +40,7 @@ namespace Afterburn.Client
             // The same values as the game, so with what the player adjusted.
             values = simulation.Tuning;
             controls = new PlayerControls(controlsAsset);
-            ChooseAgain();
+            FlightChoices.GiveBack(simulation, controls);
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
@@ -57,26 +54,12 @@ namespace Afterburn.Client
             enabled = true;
         }
 
-        /// <summary>Flies like before the change of arena, if there was one. SavedSettings keeps the sliders.</summary>
-        private void ChooseAgain()
-        {
-            if (chosen is var (model, speedLimitOn, mouseSteers))
-            {
-                simulation.Step(new[]
-                {
-                    new ShipInput(default, toggleSpeedLimit: simulation.SpeedLimitOn != speedLimitOn, chosenModel: model),
-                });
-                controls.MouseCaptured = mouseSteers;
-            }
-            chosen = null;
-        }
-
         private void Update()
         {
             var busy = settingsPanel.Read();
             if (arenaChoice.Read(busy || controls.MouseCaptured, out var clicked) is string arena)
             {
-                chosen = (simulation.Model, simulation.SpeedLimitOn, controls.MouseCaptured);
+                FlightChoices.Keep(simulation, controls, settingsPanel);
                 SceneManager.LoadScene(arena);
                 return;
             }
