@@ -13,6 +13,10 @@ namespace Afterburn.Rules
         private readonly int[] dashTicksLeft;
         private readonly int[] supersonicTicksLeft;
         private readonly float[] dashSpeedLeft;
+
+        // The lowest MaxSpeed since the Dashes that dashSpeedLeft comes from.
+        private readonly float[] dashedFrom;
+
         private readonly Flip[] flips;
         private readonly int[] flipTicksLeft;
         private readonly int[] flipCooldownTicksLeft;
@@ -26,6 +30,7 @@ namespace Afterburn.Rules
             dashTicksLeft = new int[players];
             supersonicTicksLeft = new int[players];
             dashSpeedLeft = new float[players];
+            dashedFrom = new float[players];
             flips = new Flip[players];
             flipTicksLeft = new int[players];
             flipCooldownTicksLeft = new int[players];
@@ -114,18 +119,30 @@ namespace Afterburn.Rules
         /// <summary>Call in the tick of a Dash. What a fall gave the Ship before does not count.</summary>
         /// <param name="speed">With the push of the Dash.</param>
         /// <param name="maxSpeed">Of the flight model.</param>
-        public void AddDashSpeed(int player, float speed, float maxSpeed) =>
+        public void AddDashSpeed(int player, float speed, float maxSpeed)
+        {
+            if (IsDashOver(player, maxSpeed))
+                dashedFrom[player] = maxSpeed;
             dashSpeedLeft[player] = MathF.Min(speed, MathF.Max(dashSpeedLeft[player], maxSpeed) + tuning.Dash.Speed);
+        }
 
         /// <summary>
-        /// Call when the MaxSpeed of the flight model drops, or the speed of flying before that would count as the
-        /// speed of a Dash.
+        /// Call when the MaxSpeed of the flight model drops. A Dash on top of it drops as well, but only by what is
+        /// below the speed where it began, because a rise before gave it nothing.
         /// </summary>
-        public void LowerDashSpeed(float drop)
+        public void LowerMaxSpeed(float before, float now)
         {
             for (var player = 0; player < dashSpeedLeft.Length; player++)
-                dashSpeedLeft[player] = MathF.Max(0f, dashSpeedLeft[player] - drop);
+            {
+                // What is left of an old Dash is only flying at the speed of before.
+                dashSpeedLeft[player] = IsDashOver(player, before)
+                    ? 0f
+                    : dashSpeedLeft[player] - MathF.Max(0f, dashedFrom[player] - now);
+                dashedFrom[player] = MathF.Min(dashedFrom[player], now);
+            }
         }
+
+        private bool IsDashOver(int player, float maxSpeed) => dashSpeedLeft[player] <= maxSpeed + KeptSpeed.Rounding;
 
         /// <summary>
         /// Whether the Ship of this player is, or was a moment ago, as fast as only a Dash or a long fall makes it.

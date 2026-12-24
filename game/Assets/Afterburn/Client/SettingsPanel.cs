@@ -20,7 +20,8 @@ namespace Afterburn.Client
         private MatchSimulation simulation;
         private FlightComparison comparison;
 
-        // What the player asked for. The game follows with its next tick.
+        // What the player asked for. The game follows with its next tick. With two players, the last one to ask
+        // would also decide what the other one had adjusted.
         private FlightSettings settings;
         private (FlightModel model, FlightSetting setting)? dragged;
         private bool mouseSteered;
@@ -29,7 +30,7 @@ namespace Afterburn.Client
 
         // Everything the layout was made for.
         private (FlightComparisonLayout above, bool open, FlightModel model, FlightSettings settings, int originals,
-            bool copied) laidOut;
+            FlightSettings leftOut, bool copied) laidOut;
 
         public bool IsOpen { get; private set; }
 
@@ -46,7 +47,11 @@ namespace Afterburn.Client
             toggle = Copy("ToggleSettings");
             click = Copy("CaptureMouse");
             pointer = Copy("Pointer");
-            settings = SavedSettings.Load();
+            var saved = SavedSettings.Load();
+            settings = saved.WithoutOriginals(simulation.Originals);
+            // Or it would come back as a change when the originals change once more.
+            if (!settings.Equals(saved))
+                SavedSettings.Save(settings);
             controls.AskFor(settings);
 
             InputAction Copy(string name)
@@ -105,12 +110,13 @@ namespace Afterburn.Client
             var above = comparison.LayoutFor(screen);
             if (above == null)
                 return null;
-            var wanted = (above, IsOpen, simulation.Model, settings, simulation.Originals.Changes, copied);
+            var wanted = (above, IsOpen, simulation.Model, settings, simulation.Originals.Changes, simulation.LeftOut, copied);
             if (layout == null || !wanted.Equals(laidOut))
             {
                 laidOut = wanted;
                 layout = new SettingsPanelLayout(
-                    above, simulation.Originals.Display, IsOpen, simulation.Model, settings, simulation.Originals, copied);
+                    above, simulation.Originals.Display, IsOpen, simulation.Model, settings, simulation.Originals,
+                    simulation.LeftOut, copied);
             }
             return layout;
         }
@@ -148,24 +154,29 @@ namespace Afterburn.Client
                     dragged = (simulation.Model, setting);
             }
             if (dragged != null)
+            {
+                // A quick click can be over within this frame.
+                FollowMouse();
                 Drag();
+            }
             return shown.Panel.Contains(position);
         }
 
         /// <summary>The slider follows the mouse, wherever it goes, until the player lets go or changes the model.</summary>
         private void Drag()
         {
-            var (model, setting) = dragged.Value;
-            var shown = LayoutFor(new Vector2(Screen.width, Screen.height));
-            if (!click.IsPressed() || model != simulation.Model)
-            {
+            if (click.IsPressed() && dragged.Value.model == simulation.Model)
+                FollowMouse();
+            else
                 EndDrag();
-                return;
-            }
-            var value = shown.ValueAt(setting, Pointer.x);
+        }
+
+        private void FollowMouse()
+        {
+            var (model, setting) = dragged.Value;
+            var value = LayoutFor(new Vector2(Screen.width, Screen.height)).ValueAt(setting, Pointer.x);
             // Back at the original, it follows the tuning of the game again.
-            var original = FlightSliders.Of(model, setting).Original(simulation.Originals);
-            Ask(settings.With(model, setting, value == original ? (float?)null : value));
+            Ask(settings.With(model, setting, value).WithoutOriginals(simulation.Originals));
         }
 
         private void EndDrag()

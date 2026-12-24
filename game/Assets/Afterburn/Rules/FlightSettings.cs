@@ -33,20 +33,36 @@ namespace Afterburn.Rules
         public FlightSettings Without(FlightModel model) =>
             FlightSliders.All.Aggregate(this, (settings, setting) => settings.With(model, setting, null));
 
+        /// <summary>The same, without what is the original anyway. That follows the game's tuning again.</summary>
+        public FlightSettings WithoutOriginals(GameTuningData originals)
+        {
+            var changed = this;
+            foreach (var model in FlightModels.Offered)
+            {
+                foreach (var setting in FlightSliders.All)
+                {
+                    if (Of(model, setting) is float value
+                        && FlightSliders.Of(model, setting).IsOriginal(value, originals))
+                    {
+                        changed = changed.With(model, setting, null);
+                    }
+                }
+            }
+            return changed;
+        }
+
         /// <summary>Changes the tuning for a flight in this model.</summary>
         /// <param name="tuning">Has the original values.</param>
         public void ApplyTo(GameTuningData tuning, FlightModel model)
         {
-            var any = false;
             foreach (var setting in FlightSliders.All)
             {
-                if (Of(model, setting) is not float value)
-                    continue;
-                FlightSliders.Of(model, setting).Write(tuning, value);
-                any = true;
+                if (Of(model, setting) is float value)
+                    FlightSliders.Of(model, setting).Write(tuning, value);
             }
             // Otherwise the limit would cut a Dash at the cruise speed.
-            if (any && tuning.SpeedLimit > 0f)
+            var faster = (Of(model, FlightSetting.DashSpeed) ?? Of(model, FlightSetting.CruiseSpeed)) != null;
+            if (faster && tuning.SpeedLimit > 0f)
             {
                 tuning.SpeedLimit = MathF.Max(
                     tuning.SpeedLimit, FlightModels.Of(model).Tuning(tuning).MaxSpeed + tuning.Dash.Speed);

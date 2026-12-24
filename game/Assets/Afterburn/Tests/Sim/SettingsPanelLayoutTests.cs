@@ -168,6 +168,18 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void SettingThatTheGameLeavesOutSaysSo(
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
+        {
+            var drawing = Layout(model, screen, leftOut: Settings).Drawing;
+            var original = FlightWorld.Tuning.Dash.Speed;
+            Assert.That(drawing.Texts.Select(text => text.Words), Has.Exactly(1).EqualTo($"Impossible, reste à {original} m/s"));
+            Assert.That(drawing.Texts.Select(text => text.Words), Has.Exactly(1).EqualTo("220 m/s"));
+            foreach (var text in drawing.Texts)
+                Assert.That(ScreenDrawing.Measure(text.Words, text.FontSize).x, Is.LessThanOrEqualTo(text.Place.width + 0.01f), text.Words);
+        }
+
+        [Test]
         public void PanelStaysInPlaceWhenTheModelChanges([ValueSource(nameof(Sizes))] Vector2 screen)
         {
             var panels = Models.Select(model => Layout(model, screen)).ToArray();
@@ -179,9 +191,11 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        private static SettingsPanelLayout Layout(FlightModel model, Vector2 screen, bool open = true, bool copied = false) =>
+        private static SettingsPanelLayout Layout(
+            FlightModel model, Vector2 screen, bool open = true, bool copied = false, FlightSettings leftOut = null) =>
             new SettingsPanelLayout(
-                Above(model, screen, !open), FlightWorld.Tuning.Display, open, model, Settings, FlightWorld.Tuning, copied);
+                Above(model, screen, !open), FlightWorld.Tuning.Display, open, model, Settings, FlightWorld.Tuning,
+                leftOut ?? FlightSettings.None, copied);
 
         /// <summary>An open panel hides the list of controls and frees the mouse.</summary>
         private static FlightComparisonLayout Above(FlightModel model, Vector2 screen, bool showsControls)

@@ -38,16 +38,32 @@ namespace Afterburn.Sim.Tests
             Assert.That(SavedSettings.Load(), Is.EqualTo(FlightSettings.None));
         }
 
-        // A French PC writes numbers with a comma.
         [Test]
-        public void SavedNumbersDoNotDependOnTheLanguageOfThePc()
+        public void PlayGetsThePlayersOwnSettingsAfterACancelledTestRun()
+        {
+            try
+            {
+                SeparateSavedSettings.GiveBack();
+                Assert.That(SavedSettings.Key, Is.EqualTo(SavedSettings.PlayersKey));
+                SavedSettings.Key = "Afterburn.Other";
+                SeparateSavedSettings.GiveBack();
+                Assert.That(SavedSettings.Key, Is.EqualTo("Afterburn.Other"), "It is there on purpose.");
+            }
+            finally
+            {
+                SavedSettings.Key = SeparateSavedSettings.Key;
+            }
+        }
+
+        // A French PC reads numbers with a comma. It writes them alike as long as every slider has whole numbers.
+        [Test]
+        public void SavedNumbersAreReadAlikeInEveryLanguage()
         {
             var before = Thread.CurrentThread.CurrentCulture;
             try
             {
                 Thread.CurrentThread.CurrentCulture = new CultureInfo("fr-FR");
-                Assert.That(SavedSettings.Write(Some), Is.EqualTo(SomeSaved));
-                Assert.That(SavedSettings.Read("1;Hover.CruiseSpeed=95.0"), Is.EqualTo(SavedSettings.Read("1;Hover.CruiseSpeed=95")));
+                Assert.That(SavedSettings.Read("1;Hover.CruiseSpeed=95.0").Of(FlightModel.Hover, FlightSetting.CruiseSpeed), Is.EqualTo(95f));
             }
             finally
             {

@@ -70,8 +70,17 @@ namespace Afterburn.Rules
             (FlightModel.Rocket, FlightSetting.TurnSensitivity) => Turning(
                 tuning => ref tuning.Rocket.YawSpeed, tuning => ref tuning.Rocket.PitchSpeed,
                 tuning => ref tuning.Rocket.RollSpeed),
-            (FlightModel.GripDrift, FlightSetting.TurnSensitivity) => Turning(
-                tuning => ref tuning.GripDrift.YawSpeed, tuning => ref tuning.GripDrift.PitchSpeed),
+            // A turn costs speed: the square of how fast the nose turns, times GripSeconds. With as much more grip a
+            // faster turn costs what the original costs. A slower one costs less anyway, and less grip would only
+            // make the Ship slide.
+            (FlightModel.GripDrift, FlightSetting.TurnSensitivity) =>
+                FlightSlider.Sensitivity(50f, 200f, 5f, (tuning, factor) =>
+                {
+                    tuning.GripDrift.YawSpeed *= factor;
+                    tuning.GripDrift.PitchSpeed *= factor;
+                    tuning.Controls.MouseDegreesPerPixel *= factor;
+                    tuning.GripDrift.GripSeconds /= MathF.Max(1f, factor * factor);
+                }),
 
             (_, FlightSetting.Gravity) => FlightSlider.Value(10f, 100f, 5f, tuning => ref tuning.Flight.Gravity),
 

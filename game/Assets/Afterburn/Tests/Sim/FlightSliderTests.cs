@@ -368,6 +368,104 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void CruiseSpeedUpAndBackTakesNothingFromADash([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model);
+            var peak = PeakOfADash(world);
+            foreach (var cruise in new[] { 150f, 80f, 120f, 80f })
+            {
+                world.Step(new ShipInput(
+                    Push.Move, settings: FlightSettings.None.With(model, FlightSetting.CruiseSpeed, cruise)));
+                world.Run(Push, 0.1f);
+            }
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(peak * 0.97f));
+
+            // Below the speed where the Dash began it costs its part, but only once.
+            foreach (var cruise in new[] { 60f, 80f, 60f })
+            {
+                world.Step(new ShipInput(
+                    Push.Move, settings: FlightSettings.None.With(model, FlightSetting.CruiseSpeed, cruise)));
+                world.Run(Push, 0.3f);
+            }
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(peak - 20f).Within(5f));
+        }
+
+        [Test]
+        public void ModelsWithOtherCruiseSpeedsTakeNothingFromADash()
+        {
+            using var world = new FlightWorld(model: FlightModel.GripDrift);
+            world.Step(new ShipInput(
+                default, settings: FlightSettings.None.With(FlightModel.Hover, FlightSetting.CruiseSpeed, 150f)));
+            var peak = PeakOfADash(world);
+            for (var change = 0; change < 2 * FlightModels.Offered.Count; change++)
+            {
+                world.Step(new ShipInput(Push.Move, nextModel: true));
+                world.Run(Push, 0.05f);
+            }
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.GripDrift));
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(peak * 0.95f));
+        }
+
+        [Test]
+        public void CruisingFasterAfterADashIsNotItsSpeed([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model);
+            PeakOfADash(world);
+            world.Step(new ShipInput(
+                default, settings: FlightSettings.None.With(model, FlightSetting.CruiseSpeed, 150f)));
+            for (var tick = 0; world.Ship.Velocity.magnitude > 150f; tick++)
+            {
+                Assert.That(tick, Is.LessThan(FlightWorld.Ticks(10f)), "The Dash never ends.");
+                world.Step(ShipInput.None);
+            }
+            world.Run(Push, 0.5f);
+            world.Step(new ShipInput(Push.Move, settings: FlightSettings.None));
+            world.Run(Push, 2f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(80f).Within(0.5f));
+        }
+
+        /// <summary>A stronger turn must not become a brake.</summary>
+        [Test]
+        public void FullTurnKeepsTheSpeedOfGripDriftAtAnySensitivity(
+            [Values(80f, 110f, 150f)] float cruise, [Values(50f, 100f, 125f, 150f, 175f, 200f)] float percent)
+        {
+            using var world = new FlightWorld(model: FlightModel.GripDrift);
+            world.Step(new ShipInput(default, settings: FlightSettings.None
+                .With(FlightModel.GripDrift, FlightSetting.CruiseSpeed, cruise)
+                .With(FlightModel.GripDrift, FlightSetting.TurnSensitivity, percent)));
+            world.Run(Push, 4f);
+            world.Run(new ShipInput(Push.Move, 1f), 4f);
+            TestContext.WriteLine($"{world.Ship.Velocity.magnitude:0.0} m/s");
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(cruise * 0.95f));
+        }
+
+        [Test]
+        public void WeakGravityLeavesTheSpeedLimitItsBrake([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = Flying(model, FlightSetting.Gravity, 10f);
+            world.Step(Toggle);
+            world.Throw(Vector3.zero, Quaternion.identity, Vector3.forward * 400f);
+            world.Run(ShipInput.None, 2f);
+            Assert.That(world.Ship.Velocity.magnitude,
+                Is.EqualTo(400f - 2f * FlightWorld.Tuning.Flight.Gravity).Within(1f));
+        }
+
+        [Test]
+        public void OnlyTheSlidersOfSpeedRaiseTheSpeedLimit(
+            [ValueSource(nameof(Sliders))] (FlightModel model, FlightSetting setting) moved)
+        {
+            var (model, setting) = moved;
+            var tuning = FlightWorld.TuningWith(changed => changed.SpeedLimit = 100f);
+            FlightSettings.None.With(model, setting, float.MaxValue).ApplyTo(tuning, model);
+            Assert.That(tuning.SpeedLimit, Is.EqualTo(setting switch
+            {
+                FlightSetting.DashSpeed => 80f + 220f,
+                FlightSetting.CruiseSpeed => 150f + 135f,
+                _ => 100f,
+            }));
+        }
+
+        [Test]
         public void SpeedOfAStrongerDashIsKeptWithAHigherCruiseSpeed([ValueSource(nameof(Models))] FlightModel model)
         {
             using var world = new FlightWorld(model: model);
@@ -402,14 +500,23 @@ namespace Afterburn.Sim.Tests
         [Test]
         public void SettingsThatNewOriginalsDoNotAllowAreLeftOut()
         {
+            const FlightModel model = FlightModel.GripDrift;
             var tuning = FlightWorld.TuningWith(changed => changed.GripDrift.BestTurnSpeed = 60f);
-            using var world = new FlightWorld(tuning: tuning, model: FlightModel.GripDrift);
-            LogAssert.Expect(LogType.Warning, new Regex("leaves out the settings for GripDrift.*BestTurnSpeed"));
-            world.Step(new ShipInput(
-                Push.Move, settings: FlightSettings.None.With(FlightModel.GripDrift, FlightSetting.CruiseSpeed, 50f)));
+            using var world = new FlightWorld(tuning: tuning, model: model);
+            var fitting = FlightSettings.None
+                .With(model, FlightSetting.DashSpeed, 200f).With(model, FlightSetting.Gravity, 20f);
+            var tooSlow = FlightSettings.None.With(model, FlightSetting.CruiseSpeed, 50f);
+            LogAssert.Expect(LogType.Warning, new Regex("leaves out the CruiseSpeed for GripDrift.*BestTurnSpeed"));
+            world.Step(new ShipInput(Push.Move, settings: fitting.With(model, FlightSetting.CruiseSpeed, 50f)));
+            Assert.That(world.Simulation.LeftOut, Is.EqualTo(tooSlow));
+            fitting.ApplyTo(tuning, model);
             Assert.That(JsonUtility.ToJson(world.Simulation.Tuning), Is.EqualTo(JsonUtility.ToJson(tuning)));
             world.Run(Push, 3f);
             Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(80f).Within(0.5f));
+
+            // Only the flight model in use counts.
+            world.SwitchTo(FlightModel.Hover);
+            Assert.That(world.Simulation.LeftOut, Is.EqualTo(FlightSettings.None));
         }
 
         private static string FlyAndAdjust(int ticksBetween)
@@ -434,6 +541,14 @@ namespace Afterburn.Sim.Tests
             // "R" keeps every bit, so this compares exact values and not rounded ones.
             return string.Join(" ", world.Ship.Position.ToString("R"), world.Ship.Rotation.ToString("R"),
                 world.Ship.Velocity.ToString("R"), world.Ship.AngularVelocity.ToString("R"));
+        }
+
+        /// <summary>Flies forward and uses a Dash.</summary>
+        private static float PeakOfADash(FlightWorld world)
+        {
+            world.Run(Push, 2f);
+            world.Step(new ShipInput(Push.Move, dash: true));
+            return world.Ship.Velocity.magnitude;
         }
 
         /// <summary>At rest, with one slider moved.</summary>

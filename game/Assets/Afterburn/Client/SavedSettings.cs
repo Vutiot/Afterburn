@@ -16,10 +16,12 @@ namespace Afterburn.Client
         private const string Version = "1";
         private const char Separator = ';';
 
+        public const string PlayersKey = "Afterburn.FlightSettings";
+
         /// <summary>
         /// The place in PlayerPrefs. Tests use another one, because all the copies of the game on a PC share them.
         /// </summary>
-        public static string Key { get; set; } = "Afterburn.FlightSettings";
+        public static string Key { get; set; } = PlayersKey;
 
         public static FlightSettings Load() => Read(PlayerPrefs.GetString(Key, ""));
 
