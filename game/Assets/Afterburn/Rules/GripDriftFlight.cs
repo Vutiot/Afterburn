@@ -56,6 +56,11 @@ namespace Afterburn.Rules
             next *= MathF.Exp(-tickSeconds / CoastSeconds(trigger, tuning));
             next = FlightMath.Push(next, nose * (thrust * tuning.Thrust * tickSeconds), tuning.MaxSpeed);
             next = FlightMath.SlowTo(next, tuning.MaxSpeed, tuning.OverspeedFade * tickSeconds);
+            // Pushing keeps the speed of a Dash, as far as the nose points along the movement. In a drift the
+            // Ship slides on without its grip, which is the same as letting go, and the brake works against it.
+            var push = drifting ? -BrakePull(trigger, tuning) : FlightMath.Along(nose * thrust, ship.Velocity);
+            next += KeptSpeed.Correction(
+                ship.Velocity, next, push, tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
             return (next - ship.Velocity) / tickSeconds;
         }
 
@@ -87,14 +92,25 @@ namespace Afterburn.Rules
 
         private static float CoastSeconds(float trigger, GripDriftTuning tuning) => trigger < tuning.BrakeTrigger
             ? tuning.CoastSeconds
-            : Between(tuning.LightBrakeSeconds, tuning.FullBrakeSeconds,
-                (trigger - tuning.BrakeTrigger) / (1f - tuning.BrakeTrigger));
+            : Between(tuning.LightBrakeSeconds, tuning.FullBrakeSeconds, BrakePull(trigger, tuning));
 
-        /// <summary>Turning is best at a middle speed, so slowing down for a corner pays off.</summary>
-        private static float TurnShare(float speed, GripDriftTuning tuning) => speed < tuning.BestTurnSpeed
-            ? Between(tuning.TurnAtRest, 1f, speed / tuning.BestTurnSpeed)
-            : Between(1f, tuning.TurnAtMaxSpeed,
-                MathF.Min(1f, (speed - tuning.BestTurnSpeed) / (tuning.MaxSpeed - tuning.BestTurnSpeed)));
+        /// <summary>How far the trigger is pulled beyond the point where it brakes, from 0 to 1.</summary>
+        private static float BrakePull(float trigger, GripDriftTuning tuning) =>
+            MathF.Max(0f, trigger - tuning.BrakeTrigger) / (1f - tuning.BrakeTrigger);
+
+        /// <summary>
+        /// Turning is best at a middle speed, so slowing down for a corner pays off. Beyond MaxSpeed, with the
+        /// speed of a Dash, it gets worse and worse: a tight place then takes the brake or a drift.
+        /// </summary>
+        private static float TurnShare(float speed, GripDriftTuning tuning)
+        {
+            if (speed < tuning.BestTurnSpeed)
+                return Between(tuning.TurnAtRest, 1f, speed / tuning.BestTurnSpeed);
+            if (speed > tuning.MaxSpeed)
+                return tuning.TurnAtMaxSpeed * MathF.Pow(tuning.MaxSpeed / speed, tuning.TurnFalloff);
+            return Between(1f, tuning.TurnAtMaxSpeed,
+                (speed - tuning.BestTurnSpeed) / (tuning.MaxSpeed - tuning.BestTurnSpeed));
+        }
 
         private static float Between(float from, float to, float share) => from + (to - from) * share;
     }
@@ -107,8 +123,16 @@ namespace Afterburn.Rules
         /// <summary>The share of the thrust that is left in a drift.</summary>
         public float DriftThrust;
 
-        /// <summary>How fast speed above MaxSpeed fades, on top of coasting, per second squared.</summary>
+        /// <summary>
+        /// How fast speed above MaxSpeed fades when none is kept, on top of coasting, per second squared.
+        /// </summary>
         public float OverspeedFade;
+
+        /// <summary>
+        /// How much of the speed of a Dash the player keeps by pushing. At 1 it stays, at 0 it fades by itself,
+        /// and at 0.5 it fades half as fast.
+        /// </summary>
+        public float DashKept;
 
         /// <summary>About two thirds of the way back to the nose are done after this time.</summary>
         public float GripSeconds;
@@ -145,6 +169,12 @@ namespace Afterburn.Rules
         public float TurnAtRest;
         public float TurnAtMaxSpeed;
 
+        /// <summary>
+        /// How quickly turning gets worse beyond MaxSpeed. At 0 it does not. At 1 a Ship twice as fast turns
+        /// half as fast, so its turns are four times as wide.
+        /// </summary>
+        public float TurnFalloff;
+
         /// <summary>Multiplies the yaw in a drift.</summary>
         public float DriftTurn;
         public float MaxPitch;
@@ -172,9 +202,12 @@ namespace Afterburn.Rules
                 return "BestTurnSpeed must be between 0 and MaxSpeed.";
             if (!AllAboveZero(TurnAtRest, TurnAtMaxSpeed, DriftTurn))
                 return "TurnAtRest, TurnAtMaxSpeed and DriftTurn must be above 0.";
+            if (!(TurnFalloff >= 0f && float.IsFinite(TurnFalloff)))
+                return "TurnFalloff must be at least 0.";
             if (!float.IsFinite(BankAngle))
                 return "BankAngle must be a normal number.";
-            return FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
+            return FindDashKeptProblem(DashKept)
+                ?? FindTurnProblem(YawSpeed, PitchSpeed, MaxPitch, TurnSeconds, LevelingResponse, ticksPerSecond);
         }
     }
 }

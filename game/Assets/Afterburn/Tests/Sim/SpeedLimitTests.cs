@@ -68,10 +68,10 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void DashOfTheGamesOwnFlightIsNotLimited()
+        public void SingleDashIsNotLimited([Values] FlightModel model)
         {
-            using var limited = new FlightWorld();
-            using var unlimited = new FlightWorld(tuning: FlightModelTests.Unlimited());
+            using var limited = new FlightWorld(model: model);
+            using var unlimited = new FlightWorld(model: model, tuning: FlightModelTests.Unlimited());
             foreach (var world in new[] { limited, unlimited })
                 world.Run(new ShipInput(new Numerics.Vector3(0f, 0f, 1f)), 1.5f);
             for (var tick = 0; tick < FlightWorld.Ticks(1f); tick++)

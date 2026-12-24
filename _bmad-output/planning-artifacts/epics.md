@@ -69,7 +69,7 @@ As a player, I want a short burst in the direction I steer, so that I can dodge.
 - **Given** a ready Dash, **when** it is used, **then** the Ship receives the tuned impulse in the steered direction, or forward with no direction given.
 - **Given** a Dash on cooldown, **when** it is used, **then** nothing happens and the cooldown is unchanged.
 - **Given** Engines off, **when** the Dash is used, **then** the Engines relight.
-- **Given** a Dash at maximum speed, **when** it ends, **then** the Ship returns smoothly to its maximum speed.
+- **Given** a Dash at maximum speed, **when** the player keeps pushing along the movement, **then** its speed is kept; letting go, braking, drifting, hard turns and walls lose it, back to the maximum speed.
 
 **Verified by:** Rules tests for the cooldown; Sim tests for the impulse.
 **Out of scope:** invulnerability, several charges.

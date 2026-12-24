@@ -65,11 +65,11 @@ namespace Afterburn.Sim.Tests
 
         private static GripDriftTuning Recorded() => new GripDriftTuning
         {
-            MaxSpeed = 80f, Thrust = 140f, DriftThrust = 0.25f, OverspeedFade = 100f,
+            MaxSpeed = 80f, Thrust = 140f, DriftThrust = 0.25f, OverspeedFade = 100f, DashKept = 1f,
             GripSeconds = 0.15f, DriftGripSeconds = 2.5f, GripReturnSeconds = 0.15f, FallRecovery = 270f,
             CoastSeconds = 2f, DriftTrigger = 0.2f, BrakeTrigger = 0.5f, LightBrakeSeconds = 1.5f, FullBrakeSeconds = 0.36f,
             YawSpeed = 240f, PitchSpeed = 160f, BestTurnSpeed = 45f, TurnAtRest = 0.6f, TurnAtMaxSpeed = 0.55f,
-            DriftTurn = 1.35f, MaxPitch = 80f, TurnSeconds = 0.1f, LevelingResponse = 5f, BankAngle = 60f,
+            TurnFalloff = 0.5f, DriftTurn = 1.35f, MaxPitch = 80f, TurnSeconds = 0.1f, LevelingResponse = 5f, BankAngle = 60f,
         };
 
         private static ShipInput Input(int tick)

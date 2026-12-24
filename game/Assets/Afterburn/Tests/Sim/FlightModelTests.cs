@@ -253,7 +253,7 @@ namespace Afterburn.Sim.Tests
                 world.Step(Toggle);
 
             var velocity = world.Ship.Velocity;
-            world.Run(ShipInput.None, 9f, () =>
+            world.Run(ShipInput.None, 10f, () =>
             {
                 // A stop from full speed takes at least a few ticks in every model.
                 Assert.That(Vector3.Distance(world.Ship.Velocity, velocity), Is.LessThan(12f));
@@ -342,7 +342,7 @@ namespace Afterburn.Sim.Tests
         /// Physics may let a very fast Ship sink into a wall for a tick, and then pushes it back. It would come
         /// out on the other side only from beyond the middle of the wall, which is 2.5 m deep.
         /// </summary>
-        private static Bounds InnerSpace(GameObject room)
+        internal static Bounds InnerSpace(GameObject room)
         {
             var space = EngineTests.InnerSpace(room);
             space.Expand(2f * 2f);

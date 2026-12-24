@@ -9,7 +9,7 @@ namespace Afterburn.Sim.Tests
 {
     /// <summary>
     /// Keeps the flight called "Actuel" exactly as Al left it, while other flight models are compared with
-    /// it. The numbers were recorded before those were added.
+    /// it. The numbers were recorded before those were added, and before the speed of a Dash was kept.
     /// </summary>
     public sealed class HoverFlightRecordTests
     {
@@ -48,6 +48,8 @@ namespace Afterburn.Sim.Tests
             var expected = new Dictionary<string, float>();
             foreach (var field in typeof(FlightTuning).GetFields())
                 expected.Add(field.Name, (float)field.GetValue(Recorded()));
+            // Al asked for this one later. It changes nothing without a Dash, as KeptSpeedTests shows.
+            expected[nameof(FlightTuning.DashKept)] = 1f;
             var actual = new Dictionary<string, float>();
             foreach (var field in typeof(FlightTuning).GetFields())
                 actual.Add(field.Name, (float)field.GetValue(FlightWorld.Tuning.Flight));
@@ -87,7 +89,7 @@ namespace Afterburn.Sim.Tests
 
         private static FlightTuning Recorded() => new FlightTuning
         {
-            MaxSpeed = 80f, Acceleration = 600f, Braking = 270f, MoveResponse = 18f, DashFade = 200f,
+            MaxSpeed = 80f, Acceleration = 600f, Braking = 270f, MoveResponse = 18f, DashFade = 200f, DashKept = 0f,
             Gravity = 45f, FallRecovery = 90f,
             YawSpeed = 320f, PitchSpeed = 200f, MaxPitch = 80f,
             TurnAcceleration = 7000f, TurnResponse = 40f, LevelingResponse = 8f, SpinResistance = 5f,

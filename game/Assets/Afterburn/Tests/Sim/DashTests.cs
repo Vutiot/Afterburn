@@ -44,13 +44,15 @@ namespace Afterburn.Sim.Tests
             Assert.That(Vector3.Distance(world.Ship.Velocity, rotation * Vector3.forward * Tuning.Speed), Is.LessThan(OneTick));
         }
 
+        // With nothing kept, a Dash is what it was before Al asked for its speed to stay. KeptSpeedTests has
+        // the rest.
         [Test]
-        public void DashIsFeltThenFadesSmoothlyToMaxSpeed(
+        public void DashIsFeltThenFadesSmoothlyToMaxSpeedWhenNothingIsKept(
             [ValueSource(nameof(Directions))] Vector3 direction, [Values] bool alongTheMovement, [Values] bool released)
         {
             // Any direction works to find one at a right angle, as long as it is not one of those tested.
             var flying = alongTheMovement ? direction : Vector3.Cross(direction, new Vector3(1f, 2f, 3f)).normalized;
-            using var world = new FlightWorld();
+            using var world = new FlightWorld(tuning: KeptSpeedTests.Keeping(0f));
             world.Run(Steer(flying), 1.5f);
             world.Step(Dash(direction));
             AssertFades(world, released ? ShipInput.None : Steer(direction));
@@ -62,9 +64,9 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void DashIsFeltFromAHover([ValueSource(nameof(Directions))] Vector3 direction)
+        public void DashIsFeltFromAHoverWhenNothingIsKept([ValueSource(nameof(Directions))] Vector3 direction)
         {
-            using var world = new FlightWorld();
+            using var world = new FlightWorld(tuning: KeptSpeedTests.Keeping(0f));
             world.Step(Dash(direction));
             // Exactly the push after one tick of fading: thrust must not add to it in the same tick.
             Assert.That(world.Ship.Velocity.magnitude,
@@ -74,9 +76,10 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void SteeringDoesNotShortenOrLengthenADash([ValueSource(nameof(Directions))] Vector3 steering)
+        public void SteeringDoesNotShortenOrLengthenADashWhenNothingIsKept(
+            [ValueSource(nameof(Directions))] Vector3 steering)
         {
-            using var world = new FlightWorld();
+            using var world = new FlightWorld(tuning: KeptSpeedTests.Keeping(0f));
             world.Run(Steer(Vector3.forward), 1.5f);
             world.Step(Dash(Vector3.forward));
             AssertFades(world, Steer(steering));

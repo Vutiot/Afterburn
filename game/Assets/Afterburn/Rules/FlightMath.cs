@@ -26,6 +26,16 @@ namespace Afterburn.Rules
             LimitLength(velocity, MathF.Max(maxSpeed, velocity.Length() - most));
 
         /// <summary>
+        /// How much of a push goes along a movement, and below 0 how much of it goes against. 0 for a Ship
+        /// that stands still.
+        /// </summary>
+        public static float Along(Vector3 push, Vector3 velocity)
+        {
+            var speed = velocity.Length();
+            return speed > 0f ? Vector3.Dot(push, velocity) / speed : 0f;
+        }
+
+        /// <summary>
         /// The share of a difference that one tick takes away when it shrinks smoothly: about two thirds
         /// of it are gone after the given seconds, whatever the tick rate.
         /// </summary>

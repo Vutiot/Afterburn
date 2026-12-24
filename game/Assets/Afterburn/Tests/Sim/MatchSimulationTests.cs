@@ -13,12 +13,13 @@ namespace Afterburn.Sim.Tests
             tuning => tuning.TicksPerSecond = 0,
             tuning => tuning.Flight.MaxSpeed = 0f,
             tuning => tuning.Dash.Speed = float.NaN,
+            tuning => tuning.KeptSpeed.LettingGo = 0f,
             // Alone these pass, but a tick corrects at most the whole error, however high the response.
             tuning => { tuning.TicksPerSecond = 15; tuning.Flight.TurnResponse = 1000f; },
         };
 
         [Test]
-        public void TuningThatBreaksTheGameIsRefused([NUnit.Framework.Range(0, 3)] int mistake)
+        public void TuningThatBreaksTheGameIsRefused([NUnit.Framework.Range(0, 4)] int mistake)
         {
             var tuning = FlightWorld.TuningWith(Mistakes[mistake]);
             var refusal = Assert.Throws<ArgumentException>(() => new FlightWorld(tuning: tuning));

@@ -6,7 +6,7 @@ namespace Afterburn.Rules
     {
         /// <summary>
         /// The speed to add at once, in world space. It is the same in any situation: how long it lasts
-        /// is up to the way the Ship flies.
+        /// is up to the way the Ship flies, and to KeptSpeed.
         /// </summary>
         /// <param name="input">Its Move is the steered direction, as the flight model understands it.</param>
         public static Vector3 Push(in ShipInput input, Quaternion rotation, DashTuning tuning)
