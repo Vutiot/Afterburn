@@ -46,7 +46,6 @@ The first playable answers one question: **is it fun to fly and shove someone in
 **FR-3: Dash.** A player can Dash in the direction they are steering, to dodge or attack.
 - The Dash has a cooldown of 2 seconds *(tunable)*.
 - It gives no invulnerability, and using it with Engines off relights them.
-- Its speed is kept while the player pushes on, and lost by letting go, braking, drifting, turning hard or hitting a wall *(tunable)*.
 
 ### 3.2 Impacts and Destruction
 
