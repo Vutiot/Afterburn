@@ -14,6 +14,7 @@ namespace Afterburn.Sim
         private readonly PhysicsScene physics;
         private readonly GameTuningData tuning;
         private readonly ShipBody[] ships;
+        private readonly Vector3[] before;
         private readonly MatchState match;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
@@ -32,6 +33,7 @@ namespace Afterburn.Sim
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
+            before = new Vector3[ships.Count];
             match = new MatchState(ships.Count, tuning);
             TickSeconds = 1f / tuning.TicksPerSecond;
         }
@@ -59,7 +61,11 @@ namespace Afterburn.Sim
             for (var player = 0; player < ships.Length; player++)
                 ApplyFlight(player, inputs[player]);
 
+            for (var player = 0; player < ships.Length; player++)
+                before[player] = ships[player].Position;
             physics.Simulate(TickSeconds);
+            for (var player = 0; player < ships.Length; player++)
+                ships[player].UndoStepThroughWall(physics, before[player]);
             match.EndTick();
             Tick++;
         }
