@@ -95,6 +95,34 @@ namespace Afterburn.Sim.Tests
             Assert.That(Quaternion.Angle(world.Ship.Rotation, before), Is.LessThan(1f));
         }
 
+        /// <summary>No thumb pushes a stick exactly forward, and the little roll of that must not count.</summary>
+        [Test]
+        public void StickThatWasNotExactlyForwardDoesNotTiltTheShip([Values(-0.1f, 0.03f, 0.1f)] float aside)
+        {
+            using var world = Flying();
+            world.Run(new ShipInput(default, stick: new Numerics.Vector2(aside, 0.95f)), 0.5f);
+            var before = world.Ship.Rotation;
+            PressWithAThumb(world, 1f, 0.1f, 100f, 0f);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, before), Is.LessThan(1f));
+        }
+
+        /// <summary>Nobody presses to the tick, so none may decide between the whole roll and nothing.</summary>
+        [Test]
+        public void NoSingleTickDecidesHowMuchRollAFlipTakesBack()
+        {
+            var tilt = 0f;
+            for (var held = FlightWorld.Ticks(0.15f); held <= FlightWorld.Ticks(0.4f); held++)
+            {
+                using var world = Flying();
+                PressWithAThumb(world, 1f, held * TickSeconds, 100f, 0f);
+                Assert.That(world.Ship.AngularVelocity.magnitude, Is.LessThan(0.05f), "It turned on.");
+                var now = Quaternion.Angle(world.Ship.Rotation, Quaternion.identity);
+                Assert.That(now, Is.EqualTo(tilt).Within(8f), $"Held for {held} ticks.");
+                tilt = now;
+            }
+            Assert.That(tilt, Is.GreaterThan(80f), "It was on purpose in the end.");
+        }
+
         [Test]
         public void KeyThatChoosesTheSideDoesNotTiltTheShip([Values(-1f, 1f)] float side)
         {
