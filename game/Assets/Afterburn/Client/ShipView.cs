@@ -18,6 +18,10 @@ namespace Afterburn.Client
         /// <summary>The bright part of the hull inside the nozzles. None when Engine Glow already holds it.</summary>
         [SerializeField] private Material nozzleMaterial;
 
+        /// <summary>Where a supersonic Ship leaves its trails. The placeholder ship has none.</summary>
+        [SerializeField] private Transform[] wingTips = { };
+        [SerializeField] private Material supersonicMaterial;
+
         private Vector3 previousPosition;
         private Vector3 currentPosition;
         private Quaternion previousRotation;
@@ -31,6 +35,7 @@ namespace Afterburn.Client
         private bool enginesShownOn = true;
         private Flame[] flames;
         private TrailRenderer[] dashTrails;
+        private TrailRenderer[] supersonicTrails;
 
         public void Place(ShipBody ship)
         {
@@ -94,24 +99,45 @@ namespace Afterburn.Client
         /// <summary>Leaves a trail behind every flame for as long as this is called with true.</summary>
         public void ShowDash(bool dashing, DashEffectTuning tuning)
         {
-            dashTrails ??= Flames.Select(flame => CreateTrail(flame.Renderer, tuning)).ToArray();
-            foreach (var trail in dashTrails)
-                trail.emitting = dashing;
+            dashTrails ??= Flames.Select(flame =>
+                CreateTrail("Dash Trail", flame.Renderer.transform, flame.Renderer.sharedMaterial, Color.white)).ToArray();
+            Leave(dashTrails, dashing, tuning.Seconds, tuning.TrailWidth);
         }
 
-        private TrailRenderer CreateTrail(Renderer flame, DashEffectTuning tuning)
+        /// <summary>
+        /// Leaves a long trail behind every wing tip for as long as this is called with true. Its colour is not
+        /// the one of a team.
+        /// </summary>
+        public void ShowSupersonic(bool supersonic, SupersonicEffectTuning tuning)
         {
-            var trail = new GameObject("Dash Trail").AddComponent<TrailRenderer>();
-            // Not under the flame, which is hidden while the Engines are off.
+            supersonicTrails ??= wingTips.Select(tip =>
+                CreateTrail("Supersonic Trail", tip, supersonicMaterial, ScreenDrawing.Supersonic)).ToArray();
+            Leave(supersonicTrails, supersonic, tuning.TrailSeconds, tuning.TrailWidth);
+        }
+
+        private TrailRenderer CreateTrail(string trailName, Transform place, Material material, Color color)
+        {
+            var trail = new GameObject(trailName).AddComponent<TrailRenderer>();
+            // Not under a flame, which is hidden while the Engines are off.
             trail.transform.SetParent(transform, false);
-            trail.transform.position = flame.transform.position;
-            trail.sharedMaterial = flame.sharedMaterial;
-            trail.time = tuning.Seconds;
-            trail.startWidth = tuning.TrailWidth;
+            trail.transform.position = place.position;
+            trail.sharedMaterial = material;
+            trail.startColor = color;
+            trail.endColor = new Color(color.r, color.g, color.b, 0f);
             trail.endWidth = 0f;
             trail.shadowCastingMode = ShadowCastingMode.Off;
             trail.emitting = false;
             return trail;
+        }
+
+        private static void Leave(TrailRenderer[] trails, bool emitting, float seconds, float width)
+        {
+            foreach (var trail in trails)
+            {
+                trail.emitting = emitting;
+                trail.time = seconds;
+                trail.startWidth = width;
+            }
         }
 
         /// <summary>Call once per frame, before Show.</summary>

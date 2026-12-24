@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Afterburn.Client;
 using Afterburn.Rules;
@@ -22,6 +23,8 @@ namespace Afterburn.Sim.Tests
         private ArenaChoice choice;
 
         private static DisplayTuning Tuning => FlightWorld.Tuning.Display;
+
+        private static IEnumerable<FlightModel> Models => FlightModels.Offered;
 
         public override void TearDown()
         {
@@ -101,7 +104,7 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void RowIsReadableAndCoversNothing(
-            [ValueSource(nameof(Sizes))] Vector2 screen, [Values] FlightModel model)
+            [ValueSource(nameof(Sizes))] Vector2 screen, [ValueSource(nameof(Models))] FlightModel model)
         {
             var (drawing, _) = ArenaChoice.Draw(screen, Mine, Tuning);
             Assert.That(drawing.Texts.Select(text => text.Words),
@@ -114,7 +117,7 @@ namespace Afterburn.Sim.Tests
             }
 
             var others = new FlightComparisonLayout(screen, Tuning, model, true, 200f, true, true).Drawing.Boxes
-                .Concat(FlightStatus.Draw(screen, false, 1.98f, true, Tuning).Boxes).Select(box => box.place)
+                .Concat(FlightStatus.Draw(screen, false, 1.98f, true, true, Tuning).Boxes).Select(box => box.place)
                 .Append(ScreenLayoutTests.Ship(screen)).ToArray();
             foreach (var (place, _) in drawing.Boxes)
             {

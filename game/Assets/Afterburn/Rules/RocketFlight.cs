@@ -44,6 +44,10 @@ namespace Afterburn.Rules
                 - Vector3.UnitY * (tuning.GravityWithEngines * tickSeconds);
             // No drag: only what a Dash or a fall adds beyond the maximum speed fades.
             next = FlightMath.SlowTo(next, tuning.MaxSpeed, tuning.OverspeedFade * tickSeconds);
+            // Pushing forward keeps it, as far as the nose points along the movement.
+            next += KeptSpeed.Correction(
+                ship.Velocity, next, FlightMath.Along(nose * (forward - reverse), ship.Velocity),
+                tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
             return (next - ship.Velocity) / tickSeconds;
         }
 
@@ -85,8 +89,14 @@ namespace Afterburn.Rules
         /// <summary>What still pulls the Ship down with its Engines on, per second squared.</summary>
         public float GravityWithEngines;
 
-        /// <summary>How fast speed above MaxSpeed fades, per second squared.</summary>
+        /// <summary>How fast speed above MaxSpeed fades when none is kept, per second squared.</summary>
         public float OverspeedFade;
+
+        /// <summary>
+        /// How much of the speed of a Dash the player keeps by pushing forward. At 1 it stays, at 0 it fades by
+        /// itself, and at 0.5 it fades half as fast.
+        /// </summary>
+        public float DashKept;
 
         public float PitchAcceleration;
         public float YawAcceleration;
@@ -115,7 +125,7 @@ namespace Afterburn.Rules
                 return "PitchDamping, YawDamping and RollDamping must be above 0, or the Ship would spin for ever.";
             if (!(MathF.Max(PitchDamping, MathF.Max(YawDamping, RollDamping)) <= ticksPerSecond))
                 return "PitchDamping, YawDamping and RollDamping must be at most TicksPerSecond.";
-            return null;
+            return FindDashKeptProblem(DashKept);
         }
     }
 }

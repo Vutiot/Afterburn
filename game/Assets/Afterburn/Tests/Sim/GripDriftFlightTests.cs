@@ -75,10 +75,36 @@ namespace Afterburn.Sim.Tests
         [TestCase(0f, 0.60f)]
         [TestCase(45f, 1f)]
         [TestCase(80f, 0.55f)]
-        [TestCase(150f, 0.55f)]
+        // Beyond the maximum speed, the speed of a Dash makes turns wider and wider, but never impossible.
+        [TestCase(125f, 0.44f)]
+        [TestCase(320f, 0.275f)]
         public void TurningDependsOnTheSpeed(float speed, float share) =>
             Assert.That(FlightModels.Of(FlightModel.GripDrift).TurnSpeed(speed, FlightWorld.Tuning).X,
                 Is.EqualTo(Tuning.YawSpeed * share).Within(0.01f));
+
+        [Test]
+        public void SupersonicTurnIsWideUnlessTheShipBrakesOrDrifts()
+        {
+            var pushing = new ShipInput(default, 1f, rightTrigger: 1f);
+            var braking = new ShipInput(default, 1f, leftTrigger: 1f);
+            var drifting = new ShipInput(default, 1f, rightTrigger: 1f, leftTrigger: DriftOnly);
+            Assert.That(ToTheSide(pushing, 80f, 0f), Is.LessThan(60f));
+            Assert.That(ToTheSide(pushing, 215f, 0f), Is.GreaterThan(150f));
+            Assert.That(ToTheSide(braking, 215f, 0.4f), Is.LessThan(75f));
+            Assert.That(ToTheSide(drifting, 215f, 0.5f), Is.LessThan(ToTheSide(pushing, 215f, 0f) * 0.85f));
+
+            // How far forward the Ship still goes until it flies to the side. After the first seconds it
+            // only pushes.
+            static float ToTheSide(ShipInput input, float speed, float seconds)
+            {
+                using var world = Coasting(speed);
+                world.Run(input, seconds);
+                for (var ticks = FlightWorld.Ticks(5f); ticks > 0 && world.Ship.Velocity.z > 0f; ticks--)
+                    world.Step(new ShipInput(default, 1f, rightTrigger: 1f));
+                Assert.That(world.Ship.Velocity.z, Is.LessThanOrEqualTo(0f), "It never turned.");
+                return world.Ship.Position.z;
+            }
+        }
 
         [Test]
         public void TriggerBrakesHarderTheFurtherItIsPulled()

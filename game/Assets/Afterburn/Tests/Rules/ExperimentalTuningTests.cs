@@ -26,6 +26,7 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.PitchDamping = 0f,
             tuning => tuning.MaxTurnSpeed = -1f,
             tuning => tuning.RollAcceleration = float.NaN,
+            tuning => tuning.DashKept = -0.1f,
         };
 
         private static readonly Action<GripDriftTuning>[] GripDriftMistakes =
@@ -42,16 +43,19 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.FallRecovery = 0f,
             tuning => tuning.LevelingResponse = 8f,
             tuning => tuning.BankAngle = float.NaN,
+            tuning => tuning.DashKept = 1.1f,
+            tuning => tuning.TurnFalloff = -1f,
+            tuning => tuning.TurnFalloff = float.PositiveInfinity,
         };
 
         [Test]
         public void SixAxisMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
 
         [Test]
-        public void RocketMistakesAreExplained([Range(0, 5)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+        public void RocketMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
-        public void GripDriftMistakesAreExplained([Range(0, 11)] int mistake) =>
+        public void GripDriftMistakesAreExplained([Range(0, 14)] int mistake) =>
             AssertExplained(GripDrift(), GripDriftMistakes[mistake]);
 
         [Test]

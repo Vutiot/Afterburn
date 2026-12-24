@@ -30,10 +30,12 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.SpinResistance = float.PositiveInfinity,
             // Too weak to stop the nose at the pitch limit, so the Ship would flip over.
             tuning => tuning.TurnAcceleration = 800f,
+            tuning => tuning.DashKept = 1.1f,
+            tuning => tuning.DashKept = float.NaN,
         };
 
         [Test]
-        public void ValuesThatBreakFlightAreExplained([Range(0, 15)] int mistake)
+        public void ValuesThatBreakFlightAreExplained([Range(0, 17)] int mistake)
         {
             var tuning = Sensible();
             Mistakes[mistake](tuning);

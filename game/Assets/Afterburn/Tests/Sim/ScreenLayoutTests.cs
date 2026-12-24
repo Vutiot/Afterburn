@@ -22,9 +22,12 @@ namespace Afterburn.Sim.Tests
 
         private static DisplayTuning Tuning => FlightWorld.Tuning.Display;
 
+        private static IEnumerable<FlightModel> Models => FlightModels.Offered;
+
         [Test]
         public void EveryTextFitsItsPlaceInsideTheScreen(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen, [Values] bool showsControls)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen,
+            [Values] bool showsControls)
         {
             foreach (var drawing in Drawings(model, screen, showsControls))
             {
@@ -43,7 +46,8 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void NoTextTouchesAnother(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen, [Values] bool showsControls)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen,
+            [Values] bool showsControls)
         {
             var texts = Drawings(model, screen, showsControls).SelectMany(drawing => drawing.Texts)
                 .Where(text => text.Words != "").ToArray();
@@ -56,7 +60,8 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void NothingCoversAnythingElseOrTheShip(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen, [Values] bool showsControls)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen,
+            [Values] bool showsControls)
         {
             var layout = Layout(model, screen, showsControls);
             var pieces = layout.ModelTabs.Select((tab, i) => ($"tab {i + 1}", tab))
@@ -72,7 +77,8 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void PanelIsInTheMiddleJustBelowTheSpeed(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen, [Values] bool showsControls)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen,
+            [Values] bool showsControls)
         {
             var layout = Layout(model, screen, showsControls);
             Assert.That(layout.Panel.center.x, Is.EqualTo(screen.x / 2f).Within(1f));
@@ -87,7 +93,7 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void TextIsOnlySmallerWhereTheScreenIsNarrow(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
         {
             var usual = screen.x > screen.y ? Mathf.RoundToInt(Tuning.ControlsTextHeight * screen.y) : 10;
             foreach (var drawing in Drawings(model, screen, showsControls: true))
@@ -96,7 +102,8 @@ namespace Afterburn.Sim.Tests
 
         // The Game view of the editor can be zoomed. It then cuts off its edges, and the game cannot know.
         [Test]
-        public void EveryColumnStaysVisibleWhenTheGameViewIsZoomed([Values] FlightModel model, [Values] bool showsControls)
+        public void EveryColumnStaysVisibleWhenTheGameViewIsZoomed(
+            [ValueSource(nameof(Models))] FlightModel model, [Values] bool showsControls)
         {
             var screen = new Vector2(977f, 492f);
             foreach (var (place, _) in Drawings(model, screen, showsControls).SelectMany(drawing => drawing.Boxes))
@@ -108,28 +115,30 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void ClickableAreasAreWhatIsDrawn(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen, [Values] bool showsControls)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen,
+            [Values] bool showsControls)
         {
             var layout = Layout(model, screen, showsControls);
-            Assert.That(layout.ModelTabs.Count, Is.EqualTo(FlightModels.All.Count));
+            Assert.That(layout.ModelTabs.Count, Is.EqualTo(FlightModels.Offered.Count));
             for (var i = 0; i < layout.ModelTabs.Count; i++)
             {
-                var name = FlightModelLook.TabName((FlightModel)i);
-                AssertDrawn(layout.Drawing, layout.ModelTabs[i], name, i == (int)model);
+                var shown = FlightModels.Offered[i];
+                AssertDrawn(layout.Drawing, layout.ModelTabs[i], FlightModelLook.TabName(shown), shown == model);
             }
             AssertDrawn(layout.Drawing, layout.SpeedLimitButton, "Plafond 200 m/s : ON", false);
         }
 
         [Test]
         public void ActiveTabIsTallerAndNoTabMovesSideways(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
         {
             var tabs = Layout(model, screen, true).ModelTabs;
+            var active = FlightModels.PlaceOf(model);
             var others = Layout(model == FlightModel.Hover ? FlightModel.Rocket : FlightModel.Hover, screen, false).ModelTabs;
             for (var i = 0; i < tabs.Count; i++)
             {
-                if (i != (int)model)
-                    Assert.That(tabs[(int)model].height, Is.GreaterThan(tabs[i].height * 1.1f));
+                if (i != active)
+                    Assert.That(tabs[active].height, Is.GreaterThan(tabs[i].height * 1.1f));
                 Assert.That(tabs[i].xMin, Is.EqualTo(others[i].xMin));
                 Assert.That(tabs[i].xMax, Is.EqualTo(others[i].xMax));
             }
@@ -145,7 +154,7 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void PanelTellsTheModelHowItFliesAndItsControlsOnce([Values] FlightModel model)
+        public void PanelTellsTheModelHowItFliesAndItsControlsOnce([ValueSource(nameof(Models))] FlightModel model)
         {
             var words = Words(model, showsControls: true);
             Assert.That(words, Has.Exactly(1).EqualTo(FlightModelLook.Title(model)));
@@ -156,19 +165,23 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void WithoutThePanelTheMiddleIsFreeAndTheKeysAreStillTold(
-            [Values] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Sizes))] Vector2 screen)
         {
             var words = Words(model, showsControls: false);
             Assert.That(words, Has.Exactly(1).EqualTo(FlightModelLook.Subtitle(model)));
             Assert.That(words, Has.Exactly(1).EqualTo("Tab / croix ← → : mode     H / croix ↓ : commandes"));
             Assert.That(words, Has.Exactly(1).EqualTo("Échap : libérer la souris"));
             Assert.That(Layout(model, screen, false).Drawing.Boxes.Max(box => box.place.yMax), Is.LessThan(0.22f * screen.y));
-            Assert.That(Status(model, screen).Boxes.Min(box => box.place.yMin), Is.GreaterThan(0.9f * screen.y));
+            Assert.That(Top(supersonic: false), Is.GreaterThan(0.9f * screen.y));
+            // Its line comes above the others.
+            Assert.That(Top(supersonic: true), Is.GreaterThan(0.87f * screen.y));
+
+            float Top(bool supersonic) => Status(model, screen, supersonic).Boxes.Min(box => box.place.yMin);
         }
 
         // A captured mouse has no pointer to click with.
         [Test]
-        public void EveryControlWithAClickTellsHowToFreeTheMouse([Values] FlightModel model)
+        public void EveryControlWithAClickTellsHowToFreeTheMouse([ValueSource(nameof(Models))] FlightModel model)
         {
             var clicks = Words(model, showsControls: true).Where(text => text.Contains("clic")).ToArray();
             Assert.That(clicks, Has.Length.EqualTo(2));
@@ -176,7 +189,6 @@ namespace Afterburn.Sim.Tests
         }
 
         [TestCase(FlightModel.Hover)]
-        [TestCase(FlightModel.SixAxis)]
         [TestCase(FlightModel.Rocket, "Pousser / freiner", "Rouler", "Dash (stick gauche)")]
         [TestCase(FlightModel.GripDrift, "Pousser", "Drift", "Drift + frein", "Virer aussi", "Dash (stick gauche)")]
         public void ControlsThatDifferFromActuelStandOut(FlightModel model, params string[] different)
@@ -198,7 +210,7 @@ namespace Afterburn.Sim.Tests
             Assert.That(StandingOut(true, true), Is.EqualTo(new[] { "Drift ON" }));
 
             static IEnumerable<string> StandingOut(bool enginesOn, bool? drifting) =>
-                FlightStatus.Draw(new Vector2(1920f, 1080f), enginesOn, 0f, drifting, Tuning).Texts
+                FlightStatus.Draw(new Vector2(1920f, 1080f), enginesOn, 0f, drifting, false, Tuning).Texts
                     .Where(text => text.Color == ScreenDrawing.OnAccent).Select(text => text.Words);
         }
 
@@ -213,8 +225,9 @@ namespace Afterburn.Sim.Tests
             return layout;
         }
 
-        private static ScreenDrawing Status(FlightModel model, Vector2 screen) =>
-            FlightStatus.Draw(screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, Tuning);
+        private static ScreenDrawing Status(FlightModel model, Vector2 screen, bool supersonic = true) =>
+            FlightStatus.Draw(
+                screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, supersonic, Tuning);
 
         private static IEnumerable<ScreenDrawing> Drawings(FlightModel model, Vector2 screen, bool showsControls) =>
             new[] { Layout(model, screen, showsControls).Drawing, Status(model, screen) };

@@ -35,6 +35,7 @@ namespace Afterburn.Client
         private readonly int speedText;
         private (float now, float highest) shownSpeed;
 
+        /// <param name="model">One of FlightModels.Offered, because its tab stands out.</param>
         /// <param name="speedLimit">0 for a tuning without one.</param>
         /// <param name="mouseCaptured">Whether to tell how to free the mouse.</param>
         public FlightComparisonLayout(
@@ -46,16 +47,17 @@ namespace Afterburn.Client
             var unit = display.TextHeight * screen.y;
             var edge = 2f * Gap * unit;
 
-            var names = FlightModels.All.Select((_, i) => FlightModelLook.TabName((FlightModel)i)).ToArray();
+            var names = FlightModels.Offered.Select(FlightModelLook.TabName).ToArray();
+            var active = FlightModels.PlaceOf(model);
             int fontSize;
             (modelTabs, fontSize) = ScreenDrawing.Row(screen.x, edge, edge, unit, names);
             // The active tab is also taller, so it does not take its colour to see which one it is.
-            modelTabs[(int)model].height += Mathf.Round(ActiveTabExtraHeight * fontSize);
+            modelTabs[active].height += Mathf.Round(ActiveTabExtraHeight * fontSize);
             for (var i = 0; i < modelTabs.Length; i++)
-                Drawing.AddLabel(modelTabs[i], names[i], fontSize, i == (int)model, ScreenDrawing.ButtonColor);
+                Drawing.AddLabel(modelTabs[i], names[i], fontSize, i == active, ScreenDrawing.ButtonColor);
 
             var (places, smallFontSize) = ScreenDrawing.Row(
-                screen.x, edge, modelTabs[(int)model].yMax + Gap * unit, display.ControlsTextHeight * screen.y,
+                screen.x, edge, modelTabs[active].yMax + Gap * unit, display.ControlsTextHeight * screen.y,
                 FlightComparison.DescribeSpeed(888f, 888f), FlightComparison.DescribeSpeedLimit(false, speedLimit));
             Speed = places[0];
             SpeedLimitButton = places[1];
@@ -72,7 +74,7 @@ namespace Afterburn.Client
 
         public ScreenDrawing Drawing { get; } = new ScreenDrawing();
 
-        /// <summary>In the order of FlightModel.</summary>
+        /// <summary>One for each of FlightModels.Offered.</summary>
         public IReadOnlyList<Rect> ModelTabs => modelTabs;
 
         public Rect Speed { get; }

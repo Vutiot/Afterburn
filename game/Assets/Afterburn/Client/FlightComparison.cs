@@ -28,7 +28,9 @@ namespace Afterburn.Client
         private (float textHeight, float controlsTextHeight, FlightModel model, bool speedLimitOn, float speedLimit,
             bool showsControls, bool mouseCaptured) laidOut;
 
-        /// <summary>In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.</summary>
+        /// <summary>
+        /// One for each of FlightModels.Offered, in pixels from the bottom left of the screen, like the mouse.
+        /// </summary>
         public IReadOnlyList<Rect> ModelTabs =>
             Layout?.ModelTabs.Select(FromBottom).ToArray() ?? Array.Empty<Rect>();
 

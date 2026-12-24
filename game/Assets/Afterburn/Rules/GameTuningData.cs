@@ -14,8 +14,8 @@ namespace Afterburn.Rules
 
         /// <summary>
         /// The highest speed any force may give a Ship, in every flight model and even in a fall. Without
-        /// it, a Dash followed by an Engine cut keeps its speed and the next one adds to it. 0 means no
-        /// limit. Provisional: Al has yet to decide whether to keep it.
+        /// it, a Ship that keeps the speed of a Dash gets faster with each one. It leaves room for a single
+        /// Dash at the maximum speed. 0 means no limit. Provisional: Al has yet to decide whether to keep it.
         /// </summary>
         public float SpeedLimit;
         public FlightTuning Flight = new FlightTuning();
@@ -25,9 +25,12 @@ namespace Afterburn.Rules
         public RocketTuning Rocket = new RocketTuning();
         public GripDriftTuning GripDrift = new GripDriftTuning();
         public DashTuning Dash = new DashTuning();
+        public KeptSpeedTuning KeptSpeed = new KeptSpeedTuning();
+        public SupersonicTuning Supersonic = new SupersonicTuning();
         public LeanTuning Lean = new LeanTuning();
         public CameraTuning Camera = new CameraTuning();
         public DashEffectTuning DashEffect = new DashEffectTuning();
+        public SupersonicEffectTuning SupersonicEffect = new SupersonicEffectTuning();
         public FlameTuning Flames = new FlameTuning();
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
@@ -46,7 +49,8 @@ namespace Afterburn.Rules
             var topSpeed = FlightModels.All.Max(model => model.Tuning(this).MaxSpeed);
             if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
-            return Dash.FindProblem() ?? Camera.FindProblem();
+            return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
+                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem();
         }
     }
 
@@ -82,6 +86,9 @@ namespace Afterburn.Rules
             return null;
         }
 
+        protected static string FindDashKeptProblem(float dashKept) =>
+            dashKept >= 0f && dashKept <= 1f ? null : "DashKept must be from 0 to 1.";
+
         protected static bool AllAboveZero(params float[] values) =>
             values.All(value => value > 0f && float.IsFinite(value));
     }
@@ -97,10 +104,16 @@ namespace Afterburn.Rules
         public float MoveResponse;
 
         /// <summary>
-        /// How fast speed above MaxSpeed fades, per second squared. A Dash is only felt when this is much
-        /// weaker than normal thrust.
+        /// How fast speed above MaxSpeed fades when none is kept, per second squared. A Dash is only felt when
+        /// this is much weaker than normal thrust.
         /// </summary>
         public float DashFade;
+
+        /// <summary>
+        /// How much of the speed of a Dash the player keeps by steering along the movement. At 1 it stays, at 0
+        /// it fades by itself, and at 0.5 it fades half as fast.
+        /// </summary>
+        public float DashKept;
 
         /// <summary>
         /// How fast a Ship gathers speed downward with its Engines off, per second squared, in every flight model.
@@ -146,7 +159,7 @@ namespace Afterburn.Rules
                 return $"TurnAcceleration must be at least {LowestSafeResponseRatio} x PitchSpeed x LevelingResponse.";
             if (!(SpinResistance >= 1f && float.IsFinite(SpinResistance)))
                 return "SpinResistance must be at least 1.";
-            return null;
+            return FindDashKeptProblem(DashKept);
         }
     }
 
@@ -236,6 +249,27 @@ namespace Afterburn.Rules
         /// <summary>In degrees, added to the camera's own.</summary>
         public float FieldOfView;
         public float Response;
+    }
+
+    /// <summary>Presentation only: the signs of a supersonic Ship, which stay for as long as it is.</summary>
+    [Serializable]
+    public sealed class SupersonicEffectTuning
+    {
+        public float TrailSeconds;
+        public float TrailWidth;
+
+        /// <summary>In degrees, added to the camera's own. The one of a Dash comes first.</summary>
+        public float FieldOfView;
+
+        /// <summary>Explains the first value that would break the effect, or returns null.</summary>
+        public string FindProblem()
+        {
+            if (!(TrailSeconds >= 0f && TrailWidth >= 0f && float.IsFinite(TrailSeconds) && float.IsFinite(TrailWidth)))
+                return "SupersonicEffect's TrailSeconds and TrailWidth must be at least 0.";
+            if (!(FieldOfView >= 0f && float.IsFinite(FieldOfView)))
+                return "SupersonicEffect's FieldOfView must be at least 0.";
+            return null;
+        }
     }
 
     /// <summary>Presentation only: how long the flames of the Engines are, in metres.</summary>

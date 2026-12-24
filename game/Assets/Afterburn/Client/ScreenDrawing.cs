@@ -17,6 +17,8 @@ namespace Afterburn.Client
 
         // Not orange, blue or yellow: these are the colours of the teams and the Cargo.
         public static readonly Color Accent = new Color(0.4f, 1f, 0.7f);
+        /// <summary>For the signs of a supersonic Ship, and nothing else.</summary>
+        public static readonly Color Supersonic = new Color(1f, 0.35f, 0.85f);
         public static readonly Color OnAccent = new Color(0.03f, 0.08f, 0.06f);
         public static readonly Color Background = new Color(0f, 0f, 0f, 0.75f);
         public static readonly Color ButtonColor = new Color(0.24f, 0.24f, 0.24f, 0.92f);
@@ -121,10 +123,13 @@ namespace Afterburn.Client
         }
 
         /// <param name="standsOut">For what is active, or not as usual.</param>
-        public void AddLabel(Rect place, string words, int fontSize, bool standsOut, Color usual)
+        public void AddLabel(Rect place, string words, int fontSize, bool standsOut, Color usual) =>
+            AddLabel(place, words, fontSize, standsOut ? Accent : usual, standsOut ? OnAccent : Color.white);
+
+        public void AddLabel(Rect place, string words, int fontSize, Color box, Color text)
         {
-            AddBox(place, standsOut ? Accent : usual);
-            AddText(place, words, fontSize, standsOut ? OnAccent : Color.white);
+            AddBox(place, box);
+            AddText(place, words, fontSize, text);
         }
 
         /// <summary>Call from OnGUI, for a repaint.</summary>

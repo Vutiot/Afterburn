@@ -42,10 +42,10 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        [TestCase(FlightModel.Hover, "1 Actuel", "MODE 1/4 : ACTUEL")]
-        [TestCase(FlightModel.SixAxis, "2 Six-Axis", "MODE 2/4 : SIX-AXIS")]
-        [TestCase(FlightModel.Rocket, "3 Rocket", "MODE 3/4 : ROCKET")]
-        [TestCase(FlightModel.GripDrift, "4 Grip + Drift", "MODE 4/4 : GRIP + DRIFT")]
+        [TestCase(FlightModel.Hover, "1 Actuel", "MODE 1 : ACTUEL")]
+        [TestCase(FlightModel.SixAxis, "2 Six-Axis", "MODE 2 : SIX-AXIS")]
+        [TestCase(FlightModel.Rocket, "3 Rocket", "MODE 3 : ROCKET")]
+        [TestCase(FlightModel.GripDrift, "4 Grip + Drift", "MODE 4 : GRIP + DRIFT")]
         public void ModelsAreNumberedInTheTabsAndInTheTitle(FlightModel model, string tab, string title)
         {
             Assert.That(FlightModelLook.TabName(model), Is.EqualTo(tab));
@@ -158,6 +158,7 @@ namespace Afterburn.Sim.Tests
                 Check(false, 1.84f, null);
                 Check(false, 1.84f, false);
                 Check(false, 1.84f, true);
+                Check(false, 1.84f, true, supersonic: true);
                 screen = new Vector2(600f, 800f);
                 Check(false, 1.84f, true);
                 tuning.TextHeight *= 0.8f;
@@ -168,11 +169,12 @@ namespace Afterburn.Sim.Tests
                 Object.DestroyImmediate(status.gameObject);
             }
 
-            void Check(bool enginesOn, float dashSecondsLeft, bool? drifting)
+            void Check(bool enginesOn, float dashSecondsLeft, bool? drifting, bool supersonic = false)
             {
-                status.Show(enginesOn, dashSecondsLeft, drifting, tuning);
+                status.Show(enginesOn, dashSecondsLeft, drifting, supersonic, tuning);
                 AssertSame(status.DrawingFor(screen),
-                    FlightStatus.Draw(screen, enginesOn, dashSecondsLeft, drifting, tuning), $"{enginesOn} {dashSecondsLeft}");
+                    FlightStatus.Draw(screen, enginesOn, dashSecondsLeft, drifting, supersonic, tuning),
+                    $"{enginesOn} {dashSecondsLeft} {supersonic}");
             }
         }
 
@@ -196,7 +198,7 @@ namespace Afterburn.Sim.Tests
                         comparison.Record(FlightModel.GripDrift, true, 80f, tuning.Display);
                         comparison.Show(tuning, 0.001f);
                         comparison.LayoutFor(screen);
-                        status.Show(true, 0f, false, tuning.Display);
+                        status.Show(true, 0f, false, true, tuning.Display);
                         status.DrawingFor(screen);
                     }
                 });

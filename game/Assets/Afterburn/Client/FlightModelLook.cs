@@ -90,7 +90,7 @@ namespace Afterburn.Client
         public static string TabName(FlightModel model) => $"{Number(model)} {Name(model)}";
 
         public static string Title(FlightModel model) =>
-            $"MODE {Number(model)}/{FlightModels.All.Count} : {Name(model).ToUpperInvariant()}";
+            $"MODE {Number(model)} : {Name(model).ToUpperInvariant()}";
 
         /// <summary>How the Ship flies, in a few words. What to know before anything else.</summary>
         public static string Subtitle(FlightModel model) => model switch
@@ -142,7 +142,9 @@ namespace Afterburn.Client
             }
         }
 
-        /// <summary>As the player counts them, from 1.</summary>
+        /// <summary>
+        /// The one Al knows it by. It stays the same when a model is no longer offered, so there may be gaps.
+        /// </summary>
         private static int Number(FlightModel model) => (int)model + 1;
 
         private static float LimitLean(float turn, float strafe, LeanTuning tuning)

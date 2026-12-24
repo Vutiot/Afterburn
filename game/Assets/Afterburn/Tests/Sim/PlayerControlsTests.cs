@@ -191,9 +191,9 @@ namespace Afterburn.Sim.Tests
             var speedLimit = new Rect(320f, 900f, 200f, 50f);
             var mouse = InputSystem.AddDevice<Mouse>();
 
-            foreach (var model in new[] { FlightModel.Hover, FlightModel.SixAxis })
+            foreach (var model in new[] { FlightModel.Hover, FlightModel.Rocket })
             {
-                Assert.That(Click(mouse, tabs[(int)model].center, tabs, speedLimit), Is.False);
+                Assert.That(Click(mouse, tabs[FlightModels.PlaceOf(model)].center, tabs, speedLimit), Is.False);
                 Assert.That(Read(), Is.EqualTo(new ShipInput(default, chosenModel: model)));
                 Assert.That(Read(), Is.EqualTo(ShipInput.None));
             }

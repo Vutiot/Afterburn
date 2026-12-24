@@ -18,7 +18,9 @@ namespace Afterburn.Sim
         private readonly MatchState match;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
-        public MatchSimulation(PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships)
+        /// <param name="model">How every Ship flies at first.</param>
+        public MatchSimulation(
+            PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships, FlightModel model)
         {
             if (!physics.IsValid())
                 throw new ArgumentException("The physics scene is not valid.", nameof(physics));
@@ -34,8 +36,9 @@ namespace Afterburn.Sim
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
             before = new Vector3[ships.Count];
-            match = new MatchState(ships.Count, tuning);
+            match = new MatchState(ships.Count, tuning, model);
             TickSeconds = 1f / tuning.TicksPerSecond;
+            StartToFly();
         }
 
         public long Tick { get; private set; }
@@ -51,6 +54,9 @@ namespace Afterburn.Sim
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
 
+        /// <summary>For the player to see. Nothing in the game depends on it.</summary>
+        public bool IsSupersonic(int player) => match.IsSupersonic(player);
+
         /// <summary>Advances the game by one tick, with one input per player.</summary>
         public void Step(IReadOnlyList<ShipInput> inputs)
         {
@@ -65,7 +71,10 @@ namespace Afterburn.Sim
                 before[player] = ships[player].Position;
             physics.Simulate(TickSeconds);
             for (var player = 0; player < ships.Length; player++)
+            {
                 ships[player].UndoStepThroughWall(physics, before[player]);
+                match.UpdateSupersonic(player, ships[player].Velocity.magnitude);
+            }
             match.EndTick();
             Tick++;
         }
@@ -79,8 +88,12 @@ namespace Afterburn.Sim
             var before = match.Model;
             foreach (var input in inputs)
                 match.Switch(input);
-            if (match.Model == before)
-                return;
+            if (match.Model != before)
+                StartToFly();
+        }
+
+        private void StartToFly()
+        {
             foreach (var ship in ships)
                 ship.Memory = Start(FlightModels.Of(match.Model), ship, tuning);
         }

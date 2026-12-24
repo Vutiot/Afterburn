@@ -22,8 +22,8 @@ namespace Afterburn.Rules
 
         /// <summary>
         /// Moves the velocity towards the one asked for. Both lie within the maximum speed and each
-        /// tick goes at most all the way, so thrust alone can never exceed that speed. Only a Dash can,
-        /// for a moment.
+        /// tick goes at most all the way, so thrust alone can never exceed that speed. Only a Dash can, and
+        /// steering along the movement keeps its speed.
         /// </summary>
         public Vector3 LinearAcceleration(
             in ShipInput input, in ShipMotion ship, ref FlightMemory memory, GameTuningData gameTuning, float tickSeconds)
@@ -32,7 +32,8 @@ namespace Afterburn.Rules
             var velocity = ship.Velocity;
             memory.Thrust = input.Move.Length();
 
-            var wanted = SteeredDirection(input, ship.Rotation) * tuning.MaxSpeed;
+            var steered = SteeredDirection(input, ship.Rotation);
+            var wanted = steered * tuning.MaxSpeed;
             // Between the two for a partly pushed stick, so there is no jump when it is released.
             var limit = tuning.Braking + (tuning.Acceleration - tuning.Braking) * input.Move.Length();
 
@@ -46,15 +47,20 @@ namespace Afterburn.Rules
                 velocity.Y += fall;
                 wanted.Y = MathF.Min(0f, wanted.Y + fallSpeed);
             }
-            return KeepDash(velocity, Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds), tuning, tickSeconds)
-                + Vector3.UnitY * ((fall - fallSpeed) / tickSeconds);
+            var acceleration = FadeDash(
+                velocity, Approach(velocity, wanted, tuning.MoveResponse, limit, tickSeconds), tuning, tickSeconds);
+            // Steering along the movement keeps the speed whatever its direction, so a Dash to the side or up too.
+            var kept = KeptSpeed.Correction(
+                velocity, velocity + acceleration * tickSeconds, FlightMath.Along(steered, velocity),
+                tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+            return acceleration + kept / tickSeconds + Vector3.UnitY * ((fall - fallSpeed) / tickSeconds);
         }
 
         /// <summary>
         /// Normal thrust would erase a Dash almost at once. So above the maximum speed it may turn the
         /// Ship as usual, but the speed itself only fades at its own pace.
         /// </summary>
-        private static Vector3 KeepDash(Vector3 velocity, Vector3 acceleration, FlightTuning tuning, float tickSeconds)
+        private static Vector3 FadeDash(Vector3 velocity, Vector3 acceleration, FlightTuning tuning, float tickSeconds)
         {
             var leastSpeed = velocity.Length() - tuning.DashFade * tickSeconds;
             var next = velocity + acceleration * tickSeconds;

@@ -72,9 +72,12 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        /// <summary>Many hard hits, half of them at edges of the rock, where tunnels start and columns stand.</summary>
+        /// <summary>
+        /// Many hard hits, half of them at edges of the rock, where tunnels start and columns stand. Without
+        /// the speed limit, one Dash after another gives the highest of these speeds.
+        /// </summary>
         [Test]
-        public void ShipNeverPassesThroughTheRock([Values] FlightModel model, [Values(220f, 370f)] float speed)
+        public void ShipNeverPassesThroughTheRock([Values] FlightModel model, [Values(220f, 370f, 500f)] float speed)
         {
             using var world = InTheMine(model);
             var pilot = new Pilot(11);

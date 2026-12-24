@@ -96,8 +96,9 @@ namespace Afterburn.Client
             var labels = ArenaScenes.All.Select(arena => arena.Label).ToArray();
             var unit = tuning.TextHeight * screen.y;
             var wanted = tuning.ControlsTextHeight * screen.y;
-            var status = FlightStatus.Draw(screen, true, 0f, null, tuning).Boxes[0].place;
-            var top = status.yMin - Gap * unit - ScreenDrawing.HeightOfRow(Mathf.RoundToInt(wanted));
+            // With the line that is only there at supersonic speed, so that this row never moves.
+            var status = FlightStatus.Draw(screen, true, 0f, null, true, tuning).Boxes.Min(box => box.place.yMin);
+            var top = status - Gap * unit - ScreenDrawing.HeightOfRow(Mathf.RoundToInt(wanted));
             var (row, fontSize) = ScreenDrawing.Row(
                 screen.x, unit / 2f, top, wanted, labels.Prepend(Reminder).ToArray());
 

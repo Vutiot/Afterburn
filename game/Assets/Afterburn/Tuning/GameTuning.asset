@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.GameTuning
   values:
     TicksPerSecond: 120
-    SpeedLimit: 200
+    SpeedLimit: 220
     Flight:
       MaxSpeed: 80
       Gravity: 45
@@ -23,6 +23,7 @@ MonoBehaviour:
       Braking: 270
       MoveResponse: 18
       DashFade: 200
+      DashKept: 1
       FallRecovery: 90
       YawSpeed: 320
       PitchSpeed: 200
@@ -50,6 +51,7 @@ MonoBehaviour:
       ReverseThrust: 50
       GravityWithEngines: 22.6
       OverspeedFade: 120
+      DashKept: 1
       PitchAcceleration: 12.15
       YawAcceleration: 8.92
       RollAcceleration: 36.08
@@ -64,6 +66,7 @@ MonoBehaviour:
       Thrust: 140
       DriftThrust: 0.25
       OverspeedFade: 100
+      DashKept: 1
       GripSeconds: 0.15
       DriftGripSeconds: 2.5
       GripReturnSeconds: 0.15
@@ -78,15 +81,23 @@ MonoBehaviour:
       BestTurnSpeed: 45
       TurnAtRest: 0.6
       TurnAtMaxSpeed: 0.55
+      TurnFalloff: 0.5
       DriftTurn: 1.35
       MaxPitch: 80
       TurnSeconds: 0.1
       LevelingResponse: 5
       BankAngle: 60
     Dash:
-      Speed: 120
+      Speed: 135
       Cooldown: 2
       LeastSteering: 0.2
+    KeptSpeed:
+      LettingGo: 90
+      Turning: 0.12
+    Supersonic:
+      From: 165
+      Until: 155
+      HoldSeconds: 1
     Lean:
       TurnAngle: 45
       StrafeAngle: 35
@@ -106,6 +117,10 @@ MonoBehaviour:
       TrailWidth: 0.35
       FieldOfView: 16
       Response: 14
+    SupersonicEffect:
+      TrailSeconds: 0.7
+      TrailWidth: 0.14
+      FieldOfView: 6
     Flames:
       IdleLength: 0.28
       ThrustLength: 1.1

@@ -41,11 +41,10 @@ namespace Afterburn.Sim.Tests
                 SceneManager.MoveGameObjectToScene(bodies[player].gameObject, scene);
             }
             Ship = bodies[0];
-            Simulation = new MatchSimulation(scene.GetPhysicsScene(), tuning ?? Tuning, bodies);
+            Simulation = new MatchSimulation(scene.GetPhysicsScene(), tuning ?? Tuning, bodies, model);
             if (model != FlightModel.Hover)
             {
-                SwitchTo(model);
-                // Whatever the switch itself does is over before the test starts.
+                // Whatever the start itself does is over before the test starts.
                 Run(ShipInput.None, 0.5f);
                 Throw(position, rotation ?? Quaternion.identity, Vector3.zero);
             }
@@ -74,12 +73,8 @@ namespace Afterburn.Sim.Tests
             Simulation.Step(inputs);
         }
 
-        /// <summary>Asks for the next flight model, like a player, until this one is active.</summary>
-        public void SwitchTo(FlightModel model)
-        {
-            while (Simulation.Model != model)
-                Step(new ShipInput(default, nextModel: true));
-        }
+        /// <summary>In a single tick, and even to a flight model that is not offered to players.</summary>
+        public void SwitchTo(FlightModel model) => Step(new ShipInput(default, chosenModel: model));
 
         public void Run(ShipInput input, float seconds, Action afterEachTick = null)
         {
