@@ -42,10 +42,10 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        [TestCase(FlightModel.Hover, "1 Actuel", "MODE 1/4 : ACTUEL")]
-        [TestCase(FlightModel.SixAxis, "2 Six-Axis", "MODE 2/4 : SIX-AXIS")]
-        [TestCase(FlightModel.Rocket, "3 Rocket", "MODE 3/4 : ROCKET")]
-        [TestCase(FlightModel.GripDrift, "4 Grip + Drift", "MODE 4/4 : GRIP + DRIFT")]
+        [TestCase(FlightModel.Hover, "1 Actuel", "MODE 1 : ACTUEL")]
+        [TestCase(FlightModel.SixAxis, "2 Six-Axis", "MODE 2 : SIX-AXIS")]
+        [TestCase(FlightModel.Rocket, "3 Rocket", "MODE 3 : ROCKET")]
+        [TestCase(FlightModel.GripDrift, "4 Grip + Drift", "MODE 4 : GRIP + DRIFT")]
         public void ModelsAreNumberedInTheTabsAndInTheTitle(FlightModel model, string tab, string title)
         {
             Assert.That(FlightModelLook.TabName(model), Is.EqualTo(tab));

@@ -13,7 +13,7 @@ namespace Afterburn.Rules.Tests
         {
             tuning = new GameTuningData { TicksPerSecond = 120 };
             tuning.Dash.Cooldown = 2f;
-            match = new MatchState(2, tuning);
+            match = new MatchState(2, tuning, FlightModel.Hover);
         }
 
         [Test]
@@ -48,11 +48,36 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
-        public void FlightModelsFollowEachOtherInBothDirections()
+        public void FlightStartsWithTheModelItIsGiven([Values] FlightModel model) =>
+            Assert.That(new MatchState(1, tuning, model).Model, Is.EqualTo(model));
+
+        [Test]
+        public void SixAxisIsNotOfferedAndTheReferenceIs()
+        {
+            Assert.That(FlightModels.Offered,
+                Is.EqualTo(new[] { FlightModel.Hover, FlightModel.Rocket, FlightModel.GripDrift }));
+            Assert.That(FlightModels.Offered, Has.Member(FlightModels.Reference));
+            Assert.That(FlightModels.PlaceOf(FlightModel.SixAxis), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void NextAndPreviousLeaveAModelThatIsNotOffered()
+        {
+            foreach (var press in new[] { new ShipInput(default, nextModel: true), new ShipInput(default, previousModel: true) })
+            {
+                match = new MatchState(1, tuning, FlightModel.SixAxis);
+                match.Switch(ShipInput.None);
+                Assert.That(match.Model, Is.EqualTo(FlightModel.SixAxis));
+                match.Switch(press);
+                Assert.That(FlightModels.Offered, Has.Member(match.Model));
+            }
+        }
+
+        [Test]
+        public void OfferedFlightModelsFollowEachOtherInBothDirections()
         {
             var next = new ShipInput(default, nextModel: true);
-            foreach (var expected in new[]
-                { FlightModel.SixAxis, FlightModel.Rocket, FlightModel.GripDrift, FlightModel.Hover })
+            foreach (var expected in new[] { FlightModel.Rocket, FlightModel.GripDrift, FlightModel.Hover })
             {
                 match.Switch(next);
                 Assert.That(match.Model, Is.EqualTo(expected));

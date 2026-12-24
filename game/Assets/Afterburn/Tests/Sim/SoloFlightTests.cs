@@ -29,7 +29,7 @@ namespace Afterburn.Sim.Tests
                     Assert.That(comparison.ShowsControls, Is.EqualTo(shown));
                 }
 
-                Click(comparison.ModelTabs[(int)FlightModel.Rocket].center);
+                Click(comparison.ModelTabs[FlightModels.PlaceOf(FlightModel.Rocket)].center);
                 Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.Rocket));
                 Assert.That(comparison.ShowsControls, Is.True);
                 Click(comparison.SpeedLimitButton.center);
@@ -48,17 +48,28 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void FlightStartsInGripAndDrift()
+        {
+            WithFlight((solo, comparison, _) =>
+            {
+                Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.GripDrift));
+                Assert.That(comparison.LayoutFor(new Vector2(1920f, 1080f)).Drawing.Texts.Select(text => text.Words),
+                    Has.Exactly(1).EqualTo("MODE 4 : GRIP + DRIFT"));
+            });
+        }
+
+        [Test]
         public void DisplayShowsTheDriftOfTheGameAndNotTheTrigger()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();
             WithFlight((solo, _, status) =>
             {
                 Set(gamepad.leftTrigger, 0.4f);
-                Assert.That(Words(), Has.None.Contains("Drift"), "Hover has no drift.");
-                PressAndRelease(gamepad.dpad.left);
                 Assert.That(Words(), Has.Some.EqualTo("Drift ON"));
                 PressAndRelease(gamepad.leftShoulder);
                 Assert.That(Words(), Is.SupersetOf(new[] { "Moteurs OFF", "Drift OFF" }));
+                PressAndRelease(gamepad.dpad.right);
+                Assert.That(Words(), Has.None.Contains("Drift"), "Hover has no drift.");
 
                 string[] Words()
                 {

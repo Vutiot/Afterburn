@@ -17,7 +17,9 @@ namespace Afterburn.Sim
         private readonly MatchState match;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
-        public MatchSimulation(PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships)
+        /// <param name="model">How every Ship flies at first.</param>
+        public MatchSimulation(
+            PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships, FlightModel model)
         {
             if (!physics.IsValid())
                 throw new ArgumentException("The physics scene is not valid.", nameof(physics));
@@ -32,8 +34,9 @@ namespace Afterburn.Sim
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
-            match = new MatchState(ships.Count, tuning);
+            match = new MatchState(ships.Count, tuning, model);
             TickSeconds = 1f / tuning.TicksPerSecond;
+            StartToFly();
         }
 
         public long Tick { get; private set; }
@@ -73,8 +76,12 @@ namespace Afterburn.Sim
             var before = match.Model;
             foreach (var input in inputs)
                 match.Switch(input);
-            if (match.Model == before)
-                return;
+            if (match.Model != before)
+                StartToFly();
+        }
+
+        private void StartToFly()
+        {
             foreach (var ship in ships)
                 ship.Memory = Start(FlightModels.Of(match.Model), ship, tuning);
         }

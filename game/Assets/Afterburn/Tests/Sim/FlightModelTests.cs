@@ -198,7 +198,7 @@ namespace Afterburn.Sim.Tests
             var (rotation, turning) = (world.Ship.Rotation, world.Ship.AngularVelocity);
             var enginesOn = world.Ship.EnginesOn;
 
-            SwitchAtOnce(world, to);
+            world.SwitchTo(to);
             // One tick of forces and no more, whatever model takes over.
             Assert.That(Vector3.Distance(world.Ship.Velocity, velocity), Is.LessThan(6f));
             Assert.That(Vector3.Distance(world.Ship.Position, position + velocity * TickSeconds), Is.LessThan(0.06f));
@@ -213,9 +213,9 @@ namespace Afterburn.Sim.Tests
             [Values(FlightModel.Hover, FlightModel.GripDrift)] FlightModel to)
         {
             const float fall = 60f;
-            using var world = new FlightWorld(model: FlightModel.Rocket, ships: 2);
+            using var world = new FlightWorld(model: FlightModel.Rocket);
             world.Throw(Vector3.zero, Quaternion.identity, Vector3.down * fall);
-            SwitchAtOnce(world, to);
+            world.SwitchTo(to);
             for (var tick = 1; tick <= FlightWorld.Ticks(0.2f); tick++)
             {
                 Assert.That(-world.Ship.Velocity.y, Is.GreaterThanOrEqualTo(
@@ -248,7 +248,7 @@ namespace Afterburn.Sim.Tests
         {
             var to = (FlightModel)(((int)from + modelsFurther) % 4);
             using var world = In(situation, from);
-            SwitchAtOnce(world, to);
+            world.SwitchTo(to);
             if (!world.Ship.EnginesOn)
                 world.Step(Toggle);
 
@@ -298,8 +298,7 @@ namespace Afterburn.Sim.Tests
 
         private static FlightWorld In(Situation situation, FlightModel model)
         {
-            // Two players, so that two presses can come in the same tick.
-            var world = new FlightWorld(model: model, ships: 2);
+            var world = new FlightWorld(model: model);
             switch (situation)
             {
                 case Situation.FallingWithoutEngines:
@@ -320,19 +319,6 @@ namespace Afterburn.Sim.Tests
                     break;
             }
             return world;
-        }
-
-        /// <summary>In a single tick. The model across is two presses away, so both players press.</summary>
-        private static void SwitchAtOnce(FlightWorld world, FlightModel model)
-        {
-            var next = new ShipInput(default, nextModel: true);
-            var further = ((int)model - (int)world.Simulation.Model + 4) % 4;
-            world.Simulation.Step(new[]
-            {
-                further == 3 ? new ShipInput(default, previousModel: true) : next,
-                further == 2 ? next : ShipInput.None,
-            });
-            Assert.That(world.Simulation.Model, Is.EqualTo(model));
         }
 
         /// <summary>Full thrust with the nose straight up. Like a pilot, it slows the turn down before the end.</summary>

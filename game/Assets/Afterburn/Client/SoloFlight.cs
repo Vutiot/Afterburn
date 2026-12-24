@@ -33,7 +33,8 @@ namespace Afterburn.Client
             values = tuning.BeginPlay();
             var start = FindObjectsByType<TeamStart>().OrderBy(marker => marker.TeamId).First().transform;
             var ship = Instantiate(shipPrefab, start.position, start.rotation);
-            simulation = new MatchSimulation(gameObject.scene.GetPhysicsScene(), values, new[] { ship });
+            simulation = new MatchSimulation(
+                gameObject.scene.GetPhysicsScene(), values, new[] { ship }, FlightModels.Reference);
             controls = new PlayerControls(controlsAsset);
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);

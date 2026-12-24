@@ -76,7 +76,7 @@ namespace Afterburn.Client
         /// tab asks for its flight model instead, and one on the button counts as a press of its key.
         /// </summary>
         /// <param name="modelTabs">
-        /// In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.
+        /// One for each of FlightModels.Offered, in pixels from the bottom left of the screen, like the mouse.
         /// </param>
         /// <param name="speedLimitButton">In the same way.</param>
         /// <returns>Whether it asked Unity to capture the mouse now.</returns>
@@ -89,7 +89,7 @@ namespace Afterburn.Client
                 var position = pointer.ReadValue<Vector2>();
                 var tab = free ? IndexAt(position, modelTabs) : -1;
                 if (tab >= 0)
-                    chosenModel = (FlightModel)tab;
+                    chosenModel = FlightModels.Offered[tab];
                 else if (free && speedLimitButton.Contains(position))
                     toggleSpeedLimit.Add();
                 else

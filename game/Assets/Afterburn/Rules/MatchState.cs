@@ -11,8 +11,10 @@ namespace Afterburn.Rules
         private readonly GameTuningData tuning;
         private readonly int[] dashTicksLeft;
 
-        public MatchState(int players, GameTuningData tuning)
+        /// <param name="model">How every Ship flies at first.</param>
+        public MatchState(int players, GameTuningData tuning, FlightModel model)
         {
+            Model = model;
             this.tuning = tuning;
             dashTicksLeft = new int[players];
         }
@@ -25,9 +27,11 @@ namespace Afterburn.Rules
         /// <summary>Does what one player asks for all of them.</summary>
         public void Switch(in ShipInput input)
         {
-            var models = FlightModels.All.Count;
             var step = (input.NextModel ? 1 : 0) - (input.PreviousModel ? 1 : 0);
-            Model = input.ChosenModel ?? (FlightModel)(((int)Model + step + models) % models);
+            if (input.ChosenModel is FlightModel chosen)
+                Model = chosen;
+            else if (step != 0)
+                Model = FlightModels.Further(Model, step);
             if (input.ToggleSpeedLimit)
                 SpeedLimitOn = !SpeedLimitOn;
         }

@@ -26,15 +26,20 @@ namespace Afterburn.Rules
         /// <summary>Like ToggleEngines, true only in the tick of the press.</summary>
         public readonly bool Dash;
 
-        /// <summary>Asks for the next flight model, for every player. True only in the tick of the press.</summary>
+        /// <summary>
+        /// Asks for the next flight model on offer, for every player. True only in the tick of the press.
+        /// </summary>
         public readonly bool NextModel;
 
-        /// <summary>Asks for the previous flight model, for every player. True only in the tick of the press.</summary>
+        /// <summary>
+        /// Asks for the previous flight model on offer, for every player. True only in the tick of the press.
+        /// </summary>
         public readonly bool PreviousModel;
 
         /// <summary>
         /// Asks for this flight model, for every player, whichever is active. It wins over NextModel and
-        /// PreviousModel. Set only in the tick of the press.
+        /// PreviousModel. Set only in the tick of the press. A test may ask for one that is not on offer; the
+        /// controls never do.
         /// </summary>
         public readonly FlightModel? ChosenModel;
 
