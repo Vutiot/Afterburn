@@ -120,7 +120,9 @@ namespace Afterburn.Sim.Tests
         /// the speed limit, one Dash after another gives the highest of these speeds.
         /// </summary>
         [Test]
-        public void ShipNeverPassesThroughAWall([Values] FlightModel model, [Values(220f, 370f, 500f)] float speed)
+        public void ShipNeverPassesThroughAWall(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model,
+            [Values(220f, 370f, 500f)] float speed)
         {
             using var world = ArenaWorld.Create(prefab, model);
             var pilot = new ArenaWorld.Pilot(11);
@@ -140,8 +142,10 @@ namespace Afterburn.Sim.Tests
                     for (var i = 0; i < 200 && near.Length > 0; i++)
                     {
                         var corner = near[pilot.Next(near.Length)];
-                        if (!world.Physics().Linecast(from, Vector3.Lerp(corner, from, 0.01f), ArenaWorld.Walls))
-                            towards = (corner - from).normalized;
+                        if (world.Physics().Linecast(from, Vector3.Lerp(corner, from, 0.01f), ArenaWorld.Walls))
+                            continue;
+                        towards = (corner - from).normalized;
+                        break;
                     }
                     // Its rotation stays: turning at once would put a wing into the wall.
                     world.Throw(from, world.Ship.Rotation, towards * speed);
@@ -164,7 +168,8 @@ namespace Afterburn.Sim.Tests
         /// step must not hold it there either.
         /// </summary>
         [Test]
-        public void ShipNeverSlipsThroughAWallThatItPushesAgainst([Values] FlightModel model)
+        public void ShipNeverSlipsThroughAWallThatItPushesAgainst(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model)
         {
             using var world = ArenaWorld.Create(prefab, model);
             var pilot = new ArenaWorld.Pilot(3);
@@ -210,7 +215,8 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void NothingHidesTheShipFromTheCamera([Values] FlightModel model)
+        public void NothingHidesTheShipFromTheCamera(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model)
         {
             using var world = ArenaWorld.Create(prefab, model);
             var pilot = new ArenaWorld.Pilot(5);

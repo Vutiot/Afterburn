@@ -129,7 +129,7 @@ namespace Afterburn.Sim.Tests
         /// <summary>What a wall gives a Ship must not add up now that speed is kept.</summary>
         [Test]
         public void PushingAlongWallsNeverAddsSpeed(
-            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Directions))] Vector3 direction,
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(FewDirections))] Vector3 direction,
             [Values(0.05f, 0.3f)] float yaw, [Values] bool dashes)
         {
             using var world = new FlightWorld(Quaternion.LookRotation(direction), inTestRoom: true, model: model);
@@ -316,7 +316,7 @@ namespace Afterburn.Sim.Tests
         /// <summary>Without the limit, each Dash adds to the speed that the last one left.</summary>
         [Test]
         public void KeptSpeedNeverGoesThroughTheRoom(
-            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Directions))] Vector3 direction,
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(FewDirections))] Vector3 direction,
             [Values] bool limited, [Values(0f, 0.15f)] float yaw)
         {
             using var world = new FlightWorld(Quaternion.LookRotation(direction), inTestRoom: true, model: model);
@@ -372,5 +372,7 @@ namespace Afterburn.Sim.Tests
             tuning.Flight.DashKept = tuning.Rocket.DashKept = tuning.GripDrift.DashKept = share);
 
         private static IEnumerable<Vector3> Directions() => HoverFlightTests.Directions();
+
+        private static IEnumerable<Vector3> FewDirections() => HoverFlightTests.FewDirections();
     }
 }

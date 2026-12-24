@@ -44,6 +44,9 @@ namespace Afterburn.Sim.Tests
             (new Vector3(73.4f, -139.5f, 115.5f), new Vector3(76.2f, -136.1f, 121.5f)),
         };
 
+        // The same for every flight model and speed, and slow to find.
+        private (Vector3 middle, Vector3 normal)[] thinPlates;
+
         /// <summary>The room that the arena has for speed: a pilot who follows the loop never has to slow down.</summary>
         [Test]
         public void ShipStaysSupersonicAroundTheOpenLoop()
@@ -141,27 +144,25 @@ namespace Afterburn.Sim.Tests
         /// 4 m per tick here, and many plates are thinner than that.
         /// </summary>
         [Test]
-        public void ThinPlateStopsADash([Values] FlightModel model, [Values(0f, 150f, 285f)] float speedBefore)
+        public void ThinPlateStopsADash(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model,
+            [Values(0f, 150f, 285f)] float speedBefore)
         {
             const float Run = 45f;
-            using var world = ArenaWorld.Create(Prefab, model);
+            const float FlightSeconds = 0.6f;
+            using var world = ArenaWorld.Create(Prefab, model, dashCooldown: FlightSeconds);
             var pilot = new ArenaWorld.Pilot(23);
+            thinPlates ??= ThinPlates(world, Run + 10f).OrderBy(_ => pilot.Next(int.MaxValue)).Take(60).ToArray();
             var tested = 0;
-            foreach (var (middle, normal) in ThinPlates(world, Run + 10f).OrderBy(_ => pilot.Next(int.MaxValue)).Take(60))
+            foreach (var (middle, normal) in thinPlates)
             {
-                var towards = Quaternion.LookRotation(-normal);
-                world.Throw(middle + normal * Run, towards, -normal * speedBefore);
-                // The Dash of the last flight has to be ready again.
-                while (world.Simulation.DashSecondsLeft(0) > 0f)
-                {
-                    world.Step(ShipInput.None);
-                    world.Throw(middle + normal * Run, towards, -normal * speedBefore);
-                }
+                world.Throw(middle + normal * Run, Quaternion.LookRotation(-normal), -normal * speedBefore);
+                Assert.That(world.Simulation.DashSecondsLeft(0), Is.Zero, "The Dash has to be ready again.");
                 var forward = new ShipInput(
                     new System.Numerics.Vector3(0f, 0f, 1f), 0f, 0f, dash: true, rightTrigger: 1f,
                     stick: new System.Numerics.Vector2(0f, 1f));
                 world.RunBetweenWalls(forward, 1f / 120f);
-                world.RunBetweenWalls(forward.WithoutPresses(), 0.6f);
+                world.RunBetweenWalls(forward.WithoutPresses(), FlightSeconds);
                 Assert.That(world.IsOpen(world.Ship.Position), $"In the plate at {middle}.");
                 tested++;
             }
