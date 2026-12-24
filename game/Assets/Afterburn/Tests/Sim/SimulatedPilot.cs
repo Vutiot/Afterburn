@@ -33,6 +33,9 @@ namespace Afterburn.Sim.Tests
             /// <summary>What full thrust gives, per second squared.</summary>
             public float Thrust;
 
+            /// <summary>How far to pull the trigger for the same push as at first: 1, or less with more thrust.</summary>
+            public float Trigger;
+
             /// <summary>Whether the left stick rolls the Ship. In the other models it steers.</summary>
             public bool Rolls;
 
@@ -77,7 +80,7 @@ namespace Afterburn.Sim.Tests
             var error = way * speed - Velocity;
             // The nose points a little against a drift.
             var push = way * habits.Thrust + Vector3.ProjectOnPlane(error, way) * habits.Lead;
-            var thrust = Vector3.Dot(error, Nose) / 10f + (speed > 0f ? 0.3f : 0f);
+            var thrust = (Vector3.Dot(error, Nose) / 10f + (speed > 0f ? 0.3f : 0f)) * habits.Trigger;
             var brake = (Velocity.magnitude - speed) / 10f;
             Step(Aim(push.normalized), new Vector2(Roll(), 0f), brake > 0.1f ? 0f : thrust, brake);
         }

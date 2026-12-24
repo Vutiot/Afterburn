@@ -84,6 +84,24 @@ namespace Afterburn.Sim.Tests
             Assert.That(asset.BeginPlay().TicksPerSecond, Is.EqualTo(running / 4), "The next start uses the new rate.");
         }
 
+        /// <summary>A player's own values win, and all the others follow the developer.</summary>
+        [Test]
+        public void ChangeInTheInspectorReachesTheSlidersThatNobodyTouched()
+        {
+            using var world = new FlightWorld(tuning: asset.BeginPlay());
+            var tuning = world.Simulation.Tuning;
+            world.Step(new ShipInput(default, settings:
+                FlightSettings.None.With(FlightModel.Hover, FlightSetting.CruiseSpeed, 100f)));
+            Type("Flight.MaxSpeed", 70f);
+            Type("Flight.Gravity", 20f);
+            Assert.That(tuning.Flight.Gravity, Is.Not.EqualTo(20f), "Only a tick changes the game.");
+            world.Step(ShipInput.None);
+            Assert.That(tuning.Flight.Gravity, Is.EqualTo(20f));
+            Assert.That(tuning.Flight.MaxSpeed, Is.EqualTo(100f));
+            world.Step(new ShipInput(default, settings: FlightSettings.None));
+            Assert.That(tuning.Flight.MaxSpeed, Is.EqualTo(70f));
+        }
+
         /// <summary>Whatever rate is typed for the next start, flight must be stable at the running one.</summary>
         [Test]
         public void StabilityIsCheckedAtTheRunningTickRate()

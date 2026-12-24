@@ -40,6 +40,9 @@ namespace Afterburn.Client
         // From a click, until it is read.
         private FlightModel? chosenModel;
 
+        // From the settings panel, until it is read.
+        private FlightSettings settings;
+
         public PlayerControls(InputActionAsset source)
         {
             // A copy, so that several players or tests never share enabled state.
@@ -71,7 +74,11 @@ namespace Afterburn.Client
         /// <summary>
         /// Whether the mouse steers. Unity may also free it by itself, for instance in another window.
         /// </summary>
-        public bool MouseCaptured => Cursor.lockState == CursorLockMode.Locked;
+        public bool MouseCaptured
+        {
+            get => Cursor.lockState == CursorLockMode.Locked;
+            set => Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
+        }
 
         /// <summary>
         /// Call once per frame. The mouse steers only after a click in the game, until Escape. A click on a
@@ -81,8 +88,9 @@ namespace Afterburn.Client
         /// One for each of FlightModels.Offered, in pixels from the bottom left of the screen, like the mouse.
         /// </param>
         /// <param name="speedLimitButton">In the same way.</param>
+        /// <param name="mayCapture">Whether a click anywhere else captures the mouse.</param>
         /// <returns>Whether it asked Unity to capture the mouse now.</returns>
-        public bool UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton)
+        public bool UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton, bool mayCapture = true)
         {
             if (captureMouse.WasPressedThisFrame())
             {
@@ -94,14 +102,14 @@ namespace Afterburn.Client
                     chosenModel = FlightModels.Offered[tab];
                 else if (free && speedLimitButton.Contains(position))
                     toggleSpeedLimit.Add();
-                else
+                else if (mayCapture)
                 {
-                    Cursor.lockState = CursorLockMode.Locked;
+                    MouseCaptured = true;
                     return true;
                 }
             }
             else if (releaseMouse.WasPressedThisFrame())
-                Cursor.lockState = CursorLockMode.None;
+                MouseCaptured = false;
             else if (MouseCaptured)
                 pendingMousePixels += mouseTurn.ReadValue<Vector2>();
             return false;
@@ -112,6 +120,9 @@ namespace Afterburn.Client
         /// because it changes nothing in the game.
         /// </summary>
         public bool TakeControlsListToggle() => toggleControlsList.Take();
+
+        /// <summary>The next Read hands these to the game, once.</summary>
+        public void AskFor(FlightSettings wanted) => settings = wanted;
 
         /// <summary>
         /// Reads the input for the coming ticks, which together last <paramref name="seconds"/>.
@@ -128,8 +139,8 @@ namespace Afterburn.Client
             var pitchSide = tuning.Controls.InvertPitch ? -1f : 1f;
             var keys = moveKeys.ReadValue<Vector2>();
             var leftStick = stick.ReadValue<Vector2>();
-            var chosen = chosenModel;
-            chosenModel = null;
+            var (chosen, wantedSettings) = (chosenModel, settings);
+            (chosenModel, settings) = (null, null);
             var climbing = FullPull(climb.ReadValue<float>(), tuning.Controls);
             var leftPull = leftTrigger.ReadValue<float>();
             if (chosen != null)
@@ -157,6 +168,7 @@ namespace Afterburn.Client
                 leftPull < tuning.Controls.LeftTriggerFrom ? 0f : leftPull,
                 new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide),
                 chosen,
+                wantedSettings,
                 flip.Take());
         }
 
@@ -187,7 +199,7 @@ namespace Afterburn.Client
 
         public void Dispose()
         {
-            Cursor.lockState = CursorLockMode.None;
+            MouseCaptured = false;
             actions.Disable();
             if (Application.isPlaying)
                 UnityEngine.Object.Destroy(actions);

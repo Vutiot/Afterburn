@@ -137,7 +137,7 @@ namespace Afterburn.Sim.Tests
         }
 
         /// <summary>The flight of the test room, without the room.</summary>
-        private static void WithFlight(Action<SoloFlight, FlightComparison, FlightStatus> test)
+        internal static void WithFlight(Action<SoloFlight, FlightComparison, FlightStatus> test)
         {
             var before = SceneManager.GetActiveScene().GetRootGameObjects();
             var solo = new GameObject("Solo Flight").AddComponent<SoloFlight>();
@@ -171,7 +171,7 @@ namespace Afterburn.Sim.Tests
         }
 
         /// <summary>At least one tick, whatever Unity's time does in edit mode.</summary>
-        private static void RunFrame(SoloFlight solo)
+        internal static void RunFrame(SoloFlight solo)
         {
             var tick = solo.Simulation.Tick;
             for (var update = 0; update < 100 && solo.Simulation.Tick == tick; update++)

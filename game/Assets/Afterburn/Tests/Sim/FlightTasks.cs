@@ -33,9 +33,9 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>Lets go of everything in full flight.</summary>
         /// <returns>Off: how much the altitude changed.</returns>
-        public static Result HandsOff(FlightModel model, float speed)
+        public static Result HandsOff(FlightModel model, float speed, FlightSettings settings = null)
         {
-            using var world = Flying(model, Vector3.forward * speed);
+            using var world = Flying(model, Vector3.forward * speed, settings: settings);
             var off = 0f;
             world.Run(ShipInput.None, 10f, () => off = Mathf.Max(off, Mathf.Abs(world.Ship.Position.y)));
             return new Result { Done = true, Seconds = 10f, Off = off, Speed = world.Ship.Velocity.magnitude };
@@ -43,10 +43,9 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>Brakes for a wall that suddenly appears.</summary>
         /// <returns>Off: how far the Ship still went. Speed: a second later, with the brake still held.</returns>
-        public static Result Stop(FlightModel model, SimulatedPilot.Habits habits)
+        public static Result Stop(FlightModel model, SimulatedPilot.Habits habits, FlightSettings settings = null)
         {
-            var top = FlightModels.Of(model).Tuning(FlightWorld.Tuning).MaxSpeed;
-            using var world = Flying(model, Vector3.forward * top);
+            using var world = Flying(model, Vector3.forward * TopSpeed(model, settings), settings: settings);
             var pilot = new SimulatedPilot(world, habits);
             for (var tick = FlightWorld.Ticks(SimulatedPilot.ReactionSeconds); tick > 0; tick--)
                 pilot.Step(Vector2.zero, Vector2.zero, 1f, 0f);
@@ -65,12 +64,13 @@ namespace Afterburn.Sim.Tests
         /// <param name="slowing">How hard the pilot plans to brake, per second squared.</param>
         /// <returns>Off: how far from the middle of the corridor. Speed: the slowest.</returns>
         public static Result Corner(
-            FlightModel model, SimulatedPilot.Habits habits, float cornerSpeed, float slowing)
+            FlightModel model, SimulatedPilot.Habits habits, float cornerSpeed, float slowing,
+            FlightSettings settings = null)
         {
             const float before = 250f;
             const float after = 200f;
-            var top = FlightModels.Of(model).Tuning(FlightWorld.Tuning).MaxSpeed;
-            using var world = Flying(model, Vector3.forward * top, Vector3.back * before);
+            var top = TopSpeed(model, settings);
+            using var world = Flying(model, Vector3.forward * top, Vector3.back * before, settings);
             var pilot = new SimulatedPilot(world, habits);
             var (off, slowest) = (0f, top);
             var result = Until(20f, () => world.Ship.Position.x > after, () =>
@@ -124,10 +124,12 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>To a place that is ahead, to the side and above, and stays there.</summary>
         /// <returns>Off: how far away the Ship rests.</returns>
-        public static Result StopAt(FlightModel model, SimulatedPilot.Habits habits, Vector3 place, float slowing)
+        public static Result StopAt(
+            FlightModel model, SimulatedPilot.Habits habits, Vector3 place, float slowing,
+            FlightSettings settings = null)
         {
-            var top = FlightModels.Of(model).Tuning(FlightWorld.Tuning).MaxSpeed;
-            using var world = Flying(model, Vector3.zero);
+            var top = TopSpeed(model, settings);
+            using var world = Flying(model, Vector3.zero, settings: settings);
             var pilot = new SimulatedPilot(world, habits);
             var rests = 0;
             var result = Until(20f, () => rests > FlightWorld.Ticks(0.5f), () =>
@@ -151,9 +153,10 @@ namespace Afterburn.Sim.Tests
         /// <summary>Back to level flight, from any attitude and any spin.</summary>
         /// <returns>Off: the change of altitude. Angle: how far it is from level at the end.</returns>
         public static Result Recover(
-            FlightModel model, SimulatedPilot.Habits habits, Quaternion rotation, Vector3 turning, float speed)
+            FlightModel model, SimulatedPilot.Habits habits, Quaternion rotation, Vector3 turning, float speed,
+            FlightSettings settings = null)
         {
-            using var world = Flying(model, Vector3.zero);
+            using var world = Flying(model, Vector3.zero, settings: settings);
             world.Throw(Vector3.zero, rotation, Vector3.forward * speed);
             world.Ship.GetComponent<Rigidbody>().angularVelocity = turning;
             var pilot = new SimulatedPilot(world, habits);
@@ -173,10 +176,10 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>A Dash, and then 90 degrees to the right without losing its speed.</summary>
         /// <returns>Off: the change of altitude. Done: whether the Ship stayed supersonic all the way.</returns>
-        public static Result SupersonicTurn(FlightModel model, SimulatedPilot.Habits habits, float ahead)
+        public static Result SupersonicTurn(
+            FlightModel model, SimulatedPilot.Habits habits, float ahead, FlightSettings settings = null)
         {
-            var top = FlightModels.Of(model).Tuning(FlightWorld.Tuning).MaxSpeed;
-            using var world = Flying(model, Vector3.forward * top);
+            using var world = Flying(model, Vector3.forward * TopSpeed(model, settings), settings: settings);
             var pilot = new SimulatedPilot(world, habits);
             pilot.Point(Vector3.forward, 1f, dash: true);
             var supersonic = true;
@@ -204,10 +207,10 @@ namespace Afterburn.Sim.Tests
         /// Off: how far the speed changed. Angle: how far the Ship is from its rotation before. Seconds: from the end
         /// of the flip until the nose rests in the new direction.
         /// </returns>
-        public static Result FlipAndTurn(SimulatedPilot.Habits habits, Vector2 way)
+        public static Result FlipAndTurn(SimulatedPilot.Habits habits, Vector2 way, FlightSettings settings = null)
         {
-            var tuning = FlightWorld.Tuning.Rocket;
-            using var world = Flying(FlightModel.Rocket, Vector3.forward * tuning.MaxSpeed);
+            var before = Vector3.forward * TopSpeed(FlightModel.Rocket, settings);
+            using var world = Flying(FlightModel.Rocket, before, settings: settings);
             var pilot = new SimulatedPilot(world, habits);
             // The stick first, then the button, and the thumb lets go once the player sees the flip.
             for (var tick = 0; tick < FlightWorld.Ticks(0.1f); tick++)
@@ -216,7 +219,7 @@ namespace Afterburn.Sim.Tests
             var held = FlightWorld.Ticks(SimulatedPilot.ReactionSeconds);
             var flipped = Until(3f, () => !world.Simulation.IsFlipping(0), () =>
                 pilot.Step(Vector2.zero, held-- > 0 ? way : Vector2.zero, 1f, 0f));
-            var change = world.Ship.Velocity - Vector3.forward * tuning.MaxSpeed;
+            var change = world.Ship.Velocity - before;
             var angle = Quaternion.Angle(world.Ship.Rotation, Quaternion.identity);
 
             var aim = Quaternion.Euler(0f, 45f, 0f) * Vector3.forward;
@@ -237,9 +240,14 @@ namespace Afterburn.Sim.Tests
 
         public static Vector3 Nose(ShipBody ship) => ship.Rotation * Vector3.forward;
 
-        public static FlightWorld Flying(FlightModel model, Vector3 velocity, Vector3 position = default)
+        private static float TopSpeed(FlightModel model, FlightSettings settings) => FlightModels.Of(model)
+            .Tuning(FlightWorld.TuningWith(tuning => settings?.ApplyTo(tuning, model))).MaxSpeed;
+
+        private static FlightWorld Flying(
+            FlightModel model, Vector3 velocity, Vector3 position = default, FlightSettings settings = null)
         {
             var world = new FlightWorld(model: model);
+            world.Step(new ShipInput(default, settings: settings));
             world.Throw(position, Quaternion.identity, velocity);
             return world;
         }

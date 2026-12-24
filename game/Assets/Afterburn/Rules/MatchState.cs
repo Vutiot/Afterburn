@@ -37,6 +37,9 @@ namespace Afterburn.Rules
         /// <summary>Whether the tuned speed limit applies. It stays as it is when the flight model changes.</summary>
         public bool SpeedLimitOn { get; private set; } = true;
 
+        /// <summary>What the players adjusted, for every flight model.</summary>
+        public FlightSettings Settings { get; private set; } = FlightSettings.None;
+
         /// <summary>Does what one player asks for all of them.</summary>
         public void Switch(in ShipInput input)
         {
@@ -51,6 +54,8 @@ namespace Afterburn.Rules
                 Array.Clear(flipTicksLeft, 0, flipTicksLeft.Length);
             if (input.ToggleSpeedLimit)
                 SpeedLimitOn = !SpeedLimitOn;
+            if (input.Settings != null)
+                Settings = input.Settings;
         }
 
         /// <summary>0 when the Dash is ready.</summary>
@@ -111,6 +116,16 @@ namespace Afterburn.Rules
         /// <param name="maxSpeed">Of the flight model.</param>
         public void AddDashSpeed(int player, float speed, float maxSpeed) =>
             dashSpeedLeft[player] = MathF.Min(speed, MathF.Max(dashSpeedLeft[player], maxSpeed) + tuning.Dash.Speed);
+
+        /// <summary>
+        /// Call when the MaxSpeed of the flight model drops, or the speed of flying before that would count as the
+        /// speed of a Dash.
+        /// </summary>
+        public void LowerDashSpeed(float drop)
+        {
+            for (var player = 0; player < dashSpeedLeft.Length; player++)
+                dashSpeedLeft[player] = MathF.Max(0f, dashSpeedLeft[player] - drop);
+        }
 
         /// <summary>
         /// Whether the Ship of this player is, or was a moment ago, as fast as only a Dash or a long fall makes it.

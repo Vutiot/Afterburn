@@ -35,12 +35,15 @@ namespace Afterburn.Sim
             changed.TicksPerSecond = inPlay.TicksPerSecond;
             var problem = changed.FindProblem();
             if (problem == null)
+            {
                 Copy(changed, inPlay);
+                inPlay.Changes++;
+            }
             else
                 Debug.LogWarning($"The game keeps the last good tuning. {problem}", this);
         }
 
-        private static void Copy(GameTuningData from, GameTuningData to) =>
+        internal static void Copy(GameTuningData from, GameTuningData to) =>
             JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(from), to);
     }
 }

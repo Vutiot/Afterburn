@@ -19,11 +19,12 @@ namespace Afterburn.Sim.Tests
         private static SimulatedPilot.Habits Pilot(FlightModel model) => model == FlightModel.Rocket
             ? new SimulatedPilot.Habits
             {
-                Eagerness = 1.8f, Restraint = 0.3f, Lead = 3f, Thrust = FlightWorld.Tuning.Rocket.ForwardThrust, Rolls = true,
+                Eagerness = 1.8f, Restraint = 0.3f, Lead = 3f, Trigger = 1f, Rolls = true,
+                Thrust = FlightWorld.Tuning.Rocket.ForwardThrust,
             }
             : new SimulatedPilot.Habits
             {
-                Eagerness = 1.2f, Restraint = 0.3f, Lead = 3f, Thrust = FlightWorld.Tuning.GripDrift.Thrust,
+                Eagerness = 1.2f, Restraint = 0.3f, Lead = 3f, Trigger = 1f, Thrust = FlightWorld.Tuning.GripDrift.Thrust,
                 BrakeFrom = FlightWorld.Tuning.GripDrift.BrakeTrigger,
             };
 
@@ -106,6 +107,51 @@ namespace Afterburn.Sim.Tests
             Assert.That(result.Done, "It lost the speed of the Dash.");
             Assert.That(result.Seconds, Is.LessThan(6f));
             Assert.That(result.Off, Is.LessThan(5f));
+        }
+
+        /// <summary>
+        /// Al can move these sliders while flying. The pilot does what a player learns to do then: a Ship that turns
+        /// or pushes twice as hard needs half the stick or trigger, and one that turns slowly has to be slower in a
+        /// corner.
+        /// </summary>
+        [Test]
+        public void ShipStaysInControlAtTheEndsOfTheSliders(
+            [Values] bool fast, [Values] bool strong, [Values] bool sensitive)
+        {
+            const FlightModel rocket = FlightModel.Rocket;
+            var settings = FlightSettings.None
+                .With(rocket, FlightSetting.CruiseSpeed, End(fast))
+                .With(rocket, FlightSetting.Acceleration, End(strong))
+                .With(rocket, FlightSetting.TurnSensitivity, End(sensitive));
+            var tuning = FlightWorld.TuningWith(changed => settings.ApplyTo(changed, rocket)).Rocket;
+            var turning = tuning.YawSpeed / FlightWorld.Tuning.Rocket.YawSpeed;
+            var pilot = Pilot(rocket);
+            pilot.Eagerness /= turning;
+            pilot.Restraint /= turning;
+            pilot.Trigger *= pilot.Thrust / tuning.ForwardThrust;
+            pilot.Thrust = tuning.ForwardThrust;
+
+            var top = tuning.MaxSpeed;
+            Check("hands off", FlightTasks.HandsOff(rocket, top, settings), 0.1f, 10f);
+            Check("stop", FlightTasks.Stop(rocket, pilot, settings), top * 0.6f, 2f);
+            Check("corner", FlightTasks.Corner(rocket, pilot, sensitive ? 40f : 15f, 60f, settings), MostOff, 15f);
+            foreach (var place in Places())
+                Check("place", FlightTasks.StopAt(rocket, pilot, place, 25f, settings), top * 0.1f, 10f);
+            Check("upside down", FlightTasks.Recover(
+                rocket, pilot, Quaternion.Euler(0f, 0f, 180f), Vector3.zero, 50f, settings), 20f, 5f);
+            foreach (var way in Ways())
+                Check("flip", FlightTasks.FlipAndTurn(pilot, way, settings), 1f, 2.5f);
+            Check("supersonic turn", FlightTasks.SupersonicTurn(rocket, pilot, 20f, settings), 10f, 10f);
+
+            static float End(bool most) => most ? float.MaxValue : float.MinValue;
+
+            static void Check(string task, FlightTasks.Result result, float mostOff, float mostSeconds)
+            {
+                TestContext.WriteLine($"{task}: {result}");
+                Assert.That(result.Done, task);
+                Assert.That(result.Off, Is.LessThan(mostOff), task);
+                Assert.That(result.Seconds, Is.LessThanOrEqualTo(mostSeconds), task);
+            }
         }
 
         private static FlightTasks.Result Told(FlightTasks.Result result)

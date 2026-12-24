@@ -23,6 +23,7 @@ namespace Afterburn.Client
         private ShipView shipView;
         private FlightComparison comparison;
         private TravelMarker travelMarker;
+        private SettingsPanel settingsPanel;
 
         public MatchSimulation Simulation => simulation;
 
@@ -30,11 +31,12 @@ namespace Afterburn.Client
         {
             // Update must not run with half a set-up, for instance when the simulation refuses the tuning.
             enabled = false;
-            values = tuning.BeginPlay();
             var start = FindObjectsByType<TeamStart>().OrderBy(marker => marker.TeamId).First().transform;
             var ship = Instantiate(shipPrefab, start.position, start.rotation);
             simulation = new MatchSimulation(
-                gameObject.scene.GetPhysicsScene(), values, new[] { ship }, FlightModels.Reference);
+                gameObject.scene.GetPhysicsScene(), tuning.BeginPlay(), new[] { ship }, FlightModels.Reference);
+            // The same values as the game, so with what the player adjusted.
+            values = simulation.Tuning;
             controls = new PlayerControls(controlsAsset);
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
@@ -42,14 +44,20 @@ namespace Afterburn.Client
             followCamera.Snap(shipView.transform, values.Camera);
             comparison = gameObject.AddComponent<FlightComparison>();
             travelMarker = gameObject.AddComponent<TravelMarker>();
+            settingsPanel = gameObject.AddComponent<SettingsPanel>();
+            settingsPanel.Begin(controlsAsset, controls, simulation, comparison);
             enabled = true;
         }
 
         private void Update()
         {
-            controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton);
+            if (!settingsPanel.Read())
+                controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton, !settingsPanel.IsOpen);
             if (controls.TakeControlsListToggle())
+            {
                 comparison.ToggleControls();
+                settingsPanel.Close();
+            }
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.
