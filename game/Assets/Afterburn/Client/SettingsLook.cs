@@ -38,7 +38,7 @@ namespace Afterburn.Client
                 ? "Pas de drift dans ce mode"
                 : "Glisse plus longue, nez plus vif",
             FlightSetting.TurnSensitivity => "Vitesse à laquelle le nez tourne",
-            FlightSetting.Gravity => model == FlightModel.Rocket ? "Moteurs coupés ou sans poussée" : "Moteurs coupés",
+            FlightSetting.Gravity => "Moteurs coupés",
             FlightSetting.DashKept => "Tant qu'on continue de pousser",
             _ => throw new ArgumentOutOfRangeException(nameof(setting)),
         };

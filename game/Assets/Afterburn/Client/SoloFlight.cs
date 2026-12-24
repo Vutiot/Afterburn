@@ -89,7 +89,8 @@ namespace Afterburn.Client
             var supersonic = simulation.IsSupersonic(0);
             shipView.ShowSupersonic(supersonic, values.SupersonicEffect);
             followCamera.Follow(
-                shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model, supersonic);
+                shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model, supersonic,
+                simulation.IsFlipping(0));
             var drifting = simulation.Model == FlightModel.GripDrift ? ship.Drifting : (bool?)null;
             flightStatus.Show(ship.EnginesOn, dashSecondsLeft, drifting, supersonic, values.Display);
             comparison.Show(values, Time.deltaTime, controls.MouseCaptured);

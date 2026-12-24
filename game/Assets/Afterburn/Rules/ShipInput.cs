@@ -47,6 +47,11 @@ namespace Afterburn.Rules
         public readonly bool ToggleSpeedLimit;
 
         /// <summary>
+        /// Starts a flip, in the flight model that has one. True only in the tick of the press.
+        /// </summary>
+        public readonly bool Flip;
+
+        /// <summary>
         /// Asks to fly with these settings from now on, for every player and every flight model. Null, as in most
         /// ticks, leaves them as they are.
         /// </summary>
@@ -81,7 +86,8 @@ namespace Afterburn.Rules
             Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false,
             bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
             Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f,
-            Vector2? heldTurn = null, FlightModel? chosenModel = null, FlightSettings settings = null)
+            Vector2? heldTurn = null, FlightModel? chosenModel = null, FlightSettings settings = null,
+            bool flip = false)
         {
             // Limiting each axis first keeps the length computable for any finite value.
             var safe = SafeAxes(move);
@@ -101,6 +107,7 @@ namespace Afterburn.Rules
             var held = heldTurn ?? new Vector2(yaw, pitch);
             HeldTurn = new Vector2(SafeAxis(held.X), SafeAxis(held.Y));
             ChosenModel = chosenModel >= 0 && (int)chosenModel < FlightModels.All.Count ? chosenModel : null;
+            Flip = flip;
         }
 
         /// <summary>
@@ -121,7 +128,7 @@ namespace Afterburn.Rules
             Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch
             && ToggleEngines == other.ToggleEngines && Dash == other.Dash
             && NextModel == other.NextModel && PreviousModel == other.PreviousModel
-            && ToggleSpeedLimit == other.ToggleSpeedLimit && ChosenModel == other.ChosenModel
+            && ToggleSpeedLimit == other.ToggleSpeedLimit && ChosenModel == other.ChosenModel && Flip == other.Flip
             && Keys == other.Keys && Stick == other.Stick
             && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger
             && HeldTurn == other.HeldTurn && Equals(Settings, other.Settings);
@@ -130,7 +137,7 @@ namespace Afterburn.Rules
 
         public override int GetHashCode() => HashCode.Combine(
             Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
-            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel, Settings));
+            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel, Settings, Flip));
 
         private static Vector3 SafeAxes(Vector3 value) =>
             new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));

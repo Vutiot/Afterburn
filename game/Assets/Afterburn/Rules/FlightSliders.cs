@@ -45,12 +45,12 @@ namespace Afterburn.Rules
             (FlightModel.Rocket, FlightSetting.CruiseSpeed) => Cruise(tuning => ref tuning.Rocket.MaxSpeed),
             (FlightModel.GripDrift, FlightSetting.CruiseSpeed) => Cruise(tuning => ref tuning.GripDrift.MaxSpeed),
 
-            // At the least, Rocket still climbs against the strongest gravity, and GripDrift still reaches the
-            // highest cruise speed although it coasts.
+            // At the least, Rocket and GripDrift still reach the highest cruise speed although they coast, and
+            // Rocket still flies turns with it.
             (FlightModel.Hover, FlightSetting.Acceleration) =>
                 FlightSlider.Value(150f, 1200f, 25f, tuning => ref tuning.Flight.Acceleration),
             (FlightModel.Rocket, FlightSetting.Acceleration) =>
-                FlightSlider.Value(80f, 300f, 5f, tuning => ref tuning.Rocket.ForwardThrust),
+                FlightSlider.Value(130f, 350f, 5f, tuning => ref tuning.Rocket.ForwardThrust),
             (FlightModel.GripDrift, FlightSetting.Acceleration) =>
                 FlightSlider.Value(100f, 350f, 5f, tuning => ref tuning.GripDrift.Thrust),
 
@@ -68,25 +68,27 @@ namespace Afterburn.Rules
             (FlightModel.Hover, FlightSetting.TurnSensitivity) => Turning(
                 tuning => ref tuning.Flight.YawSpeed, tuning => ref tuning.Flight.PitchSpeed,
                 tuning => ref tuning.Flight.TurnAcceleration),
-            (FlightModel.Rocket, FlightSetting.TurnSensitivity) => Turning(
-                tuning => ref tuning.Rocket.YawAcceleration, tuning => ref tuning.Rocket.PitchAcceleration,
-                tuning => ref tuning.Rocket.RollAcceleration, tuning => ref tuning.Rocket.MaxTurnSpeed),
-            // A turn costs speed: the square of how fast the nose turns, times GripSeconds. With as much more grip a
-            // faster turn costs what the original costs. A slower one costs less anyway, and less grip would only
-            // make the Ship slide.
+            // A turn costs the square of its speed. With as much more grip, one that is faster than the original
+            // costs no more. A slower one costs less anyway.
+            (FlightModel.Rocket, FlightSetting.TurnSensitivity) =>
+                FlightSlider.Sensitivity(50f, 200f, 5f, (tuning, factor) =>
+                {
+                    tuning.Rocket.YawSpeed *= factor;
+                    tuning.Rocket.PitchSpeed *= factor;
+                    tuning.Rocket.RollSpeed *= factor;
+                    tuning.Controls.MouseDegreesPerPixel *= factor;
+                    tuning.Rocket.TurnGrip *= MathF.Max(1f, factor * factor);
+                }),
             (FlightModel.GripDrift, FlightSetting.TurnSensitivity) =>
                 FlightSlider.Sensitivity(50f, 200f, 5f, (tuning, factor) =>
                 {
                     tuning.GripDrift.YawSpeed *= factor;
                     tuning.GripDrift.PitchSpeed *= factor;
                     tuning.Controls.MouseDegreesPerPixel *= factor;
-                    tuning.GripDrift.GripSeconds /= MathF.Max(1f, factor * factor);
+                    tuning.GripDrift.TurnGrip *= MathF.Max(1f, factor * factor);
                 }),
 
-            // A Rocket also falls with its Engines on, as soon as it stops pushing.
-            (FlightModel.Rocket, FlightSetting.Gravity) =>
-                Fall(tuning => ref tuning.Flight.Gravity, tuning => ref tuning.Rocket.GravityWithEngines),
-            (_, FlightSetting.Gravity) => Fall(tuning => ref tuning.Flight.Gravity),
+            (_, FlightSetting.Gravity) => FlightSlider.Value(10f, 100f, 5f, tuning => ref tuning.Flight.Gravity),
 
             (FlightModel.Hover, FlightSetting.DashKept) => Kept(tuning => ref tuning.Flight.DashKept),
             (FlightModel.Rocket, FlightSetting.DashKept) => Kept(tuning => ref tuning.Rocket.DashKept),
@@ -104,9 +106,6 @@ namespace Afterburn.Rules
         /// <summary>The mouse too: the same movement of it turns the Ship further.</summary>
         private static FlightSlider Turning(params FlightSlider.Field[] fields) => FlightSlider.Sensitivity(
             50f, 200f, 5f, fields.Append(tuning => ref tuning.Controls.MouseDegreesPerPixel).ToArray());
-
-        private static FlightSlider Fall(FlightSlider.Field gravity, params FlightSlider.Field[] inProportion) =>
-            FlightSlider.Value(10f, 100f, 5f, gravity, inProportion);
 
         private static FlightSlider Kept(FlightSlider.Field dashKept) => FlightSlider.Share(0f, 100f, 5f, dashKept);
     }

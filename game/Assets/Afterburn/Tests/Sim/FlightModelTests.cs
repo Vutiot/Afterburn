@@ -134,11 +134,8 @@ namespace Afterburn.Sim.Tests
             Assert.That(world.Ship.Velocity.z, Is.GreaterThan(0.5f), "There is no thrust.");
             Assert.That(-world.Ship.Velocity.y, Is.GreaterThan(fall * 0.95f), "The fall was cancelled.");
 
-            // Rocket only stops when the player points its nose up. The others stop by themselves.
             for (var ticks = FlightWorld.Ticks(4f); ticks > 0 && world.Ship.Velocity.y < -1f; ticks--)
-            {
-                world.Step(model == FlightModel.Rocket ? ClimbInARocket(world.Ship) : ShipInput.None);
-            }
+                world.Step(ShipInput.None);
             Assert.That(world.Ship.Velocity.y, Is.GreaterThanOrEqualTo(-1f), "It never stopped.");
             Assert.That(height - world.Ship.Position.y, Is.InRange(20f, 100f));
         }
@@ -181,11 +178,10 @@ namespace Afterburn.Sim.Tests
             world.Run(ShipInput.None, 12f, () => Assert.That(room.Contains(world.Ship.Position)));
 
             Assert.That(world.Ship.AngularVelocity.magnitude, Is.LessThan(0.05f), "It still spins.");
+            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(0.5f));
+            // A Rocket may stay on its back, where the wall left it.
             if (model != FlightModel.Rocket)
-            {
                 Assert.That((world.Ship.Rotation * Vector3.up).y, Is.GreaterThan(0.17f), "It ended upside down.");
-                Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(0.5f));
-            }
         }
 
         [Test]
@@ -210,10 +206,10 @@ namespace Afterburn.Sim.Tests
         /// <summary>Hover would stop it almost at once, and Grip would turn it into forward speed.</summary>
         [Test]
         public void ModelThatTakesOverInAFallDoesNotCancelIt(
-            [Values(FlightModel.Hover, FlightModel.GripDrift)] FlightModel to)
+            [Values(FlightModel.Hover, FlightModel.Rocket, FlightModel.GripDrift)] FlightModel to)
         {
             const float fall = 60f;
-            using var world = new FlightWorld(model: FlightModel.Rocket);
+            using var world = new FlightWorld(model: FlightModel.SixAxis);
             world.Throw(Vector3.zero, Quaternion.identity, Vector3.down * fall);
             world.SwitchTo(to);
             for (var tick = 1; tick <= FlightWorld.Ticks(0.2f); tick++)
@@ -260,12 +256,12 @@ namespace Afterburn.Sim.Tests
                 velocity = world.Ship.Velocity;
             });
             Assert.That(world.Ship.AngularVelocity.magnitude, Is.LessThan(0.05f));
-            Assert.That(velocity.magnitude, Is.LessThanOrEqualTo(Tuning(to).MaxSpeed + SpeedTolerance));
+            Assert.That(velocity.magnitude, Is.LessThan(1f));
+            // A Rocket that took over upside down stays so, for a player who does it on purpose.
             if (to != FlightModel.Rocket)
             {
                 Assert.That((world.Ship.Rotation * Vector3.right).y, Is.EqualTo(0f).Within(0.01f), "It is not level.");
                 Assert.That((world.Ship.Rotation * Vector3.up).y, Is.GreaterThan(0f), "It is upside down.");
-                Assert.That(velocity.magnitude, Is.LessThan(1f));
             }
         }
 
@@ -282,10 +278,11 @@ namespace Afterburn.Sim.Tests
             inputs[player] = new ShipInput(default, previousModel: true);
             world.Simulation.Step(inputs);
             Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.Rocket));
-            for (var tick = 0; tick < 10; tick++)
-                world.Simulation.Step(new ShipInput[2]);
-            // Both fall now, so both fly like a Rocket.
-            Assert.That(world.Simulation.Ships.Select(ship => ship.Velocity.y), Has.All.LessThan(-1f));
+            var roll = new ShipInput(default, stick: Numerics.Vector2.UnitX);
+            for (var tick = 0; tick < 20; tick++)
+                world.Simulation.Step(new[] { roll, roll });
+            // Nothing but a Rocket rolls.
+            Assert.That(world.Simulation.Ships.Select(ship => ship.AngularVelocity.z), Has.All.LessThan(-1f));
         }
 
         public enum Situation
@@ -319,14 +316,6 @@ namespace Afterburn.Sim.Tests
                     break;
             }
             return world;
-        }
-
-        /// <summary>Full thrust with the nose straight up. Like a pilot, it slows the turn down before the end.</summary>
-        internal static ShipInput ClimbInARocket(ShipBody ship)
-        {
-            var toDo = Vector3.SignedAngle(ship.Rotation * Vector3.forward, Vector3.up, ship.Rotation * Vector3.left);
-            var turning = Vector3.Dot(ship.AngularVelocity, ship.Rotation * Vector3.left);
-            return new ShipInput(Forward, 0f, 4f * toDo * Mathf.Deg2Rad - turning);
         }
 
         /// <summary>A Dash as soon as it is ready, and a cut right after it to keep its speed.</summary>

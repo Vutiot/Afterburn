@@ -48,6 +48,7 @@ namespace Afterburn.Client
             new Control("Pousser / freiner", "RT / LT", "Z / S"),
             Turn,
             new Control("Rouler", "Stick gauche ← →", "Q / D"),
+            new Control("Flip 360° (stick gauche)", "A", "F"),
             new Control("Dash (stick gauche)", "RB", "E"),
         };
 
@@ -97,7 +98,7 @@ namespace Afterburn.Client
         {
             FlightModel.Hover => "Vif : il s'arrête dès qu'on lâche",
             FlightModel.SixAxis => "Inertie : il glisse et dérive",
-            FlightModel.Rocket => "Il avance vers son nez et tombe sans poussée",
+            FlightModel.Rocket => "Boucles, tonneaux et flip (manette A, clavier F)",
             FlightModel.GripDrift => "Il suit son nez, drift avec LT / Maj",
             _ => throw new ArgumentOutOfRangeException(nameof(model)),
         };

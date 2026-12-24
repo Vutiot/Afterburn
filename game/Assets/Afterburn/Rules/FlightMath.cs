@@ -42,6 +42,20 @@ namespace Afterburn.Rules
         public static float ShareClosed(float tickSeconds, float seconds) => 1f - MathF.Exp(-tickSeconds / seconds);
 
         /// <summary>
+        /// How many times stronger the grip is for how fast the nose turns now. What a turn costs grows with the
+        /// square of that, and so does this. It is at least 1, so a slow turn or none, as in a Dash to the side,
+        /// is the same with any grip of a full turn.
+        /// </summary>
+        /// <param name="inFullTurn">The grip of a turn at full speed.</param>
+        /// <param name="turning">In radians per second.</param>
+        /// <param name="fullTurn">In degrees per second.</param>
+        public static float TurnGrip(float inFullTurn, float turning, float fullTurn)
+        {
+            var share = MathF.Min(1f, turning / (fullTurn * DegreesToRadians));
+            return MathF.Max(1f, inFullTurn * share * share);
+        }
+
+        /// <summary>
         /// The turning to aim for in a Ship that stays upright. Yaw turns around the world's up and pitch
         /// around the Ship's right, up to a maximum pitch. Any roll, for instance after touching a wall, is
         /// levelled out. Speeds and angles are in degrees, the result in radians per second.

@@ -25,6 +25,8 @@ namespace Afterburn.Sim.Tests
 
         private static float TickSeconds => 1f / FlightWorld.Tuning.TicksPerSecond;
 
+        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one };
+
         [Test]
         public void ForceOfTheDashIsTheSpeedItAdds(
             [ValueSource(nameof(Models))] FlightModel model, [Values(40f, 135f, 220f)] float force)
@@ -46,8 +48,8 @@ namespace Afterburn.Sim.Tests
 
         [TestCase(FlightModel.Hover, 150f)]
         [TestCase(FlightModel.Hover, 1200f)]
-        [TestCase(FlightModel.Rocket, 80f)]
-        [TestCase(FlightModel.Rocket, 300f)]
+        [TestCase(FlightModel.Rocket, 130f)]
+        [TestCase(FlightModel.Rocket, 350f)]
         [TestCase(FlightModel.GripDrift, 100f)]
         [TestCase(FlightModel.GripDrift, 350f)]
         public void AccelerationIsTheSpeedGainedPerSecond(FlightModel model, float acceleration)
@@ -125,15 +127,16 @@ namespace Afterburn.Sim.Tests
             Assert.That(-world.Ship.Velocity.y, Is.EqualTo(gravity).Within(0.05f));
         }
 
-        [TestCase(10f)]
-        [TestCase(100f)]
-        public void RocketAlsoFallsInProportionWithItsEnginesOn(float gravity)
+        [TestCase(FlightModel.Rocket)]
+        [TestCase(FlightModel.GripDrift)]
+        public void HighestCruiseSpeedIsReachedWithTheLeastAcceleration(FlightModel model)
         {
-            using var world = Flying(FlightModel.Rocket, FlightSetting.Gravity, gravity);
-            world.Run(ShipInput.None, 1f);
-            var tuning = FlightWorld.Tuning;
-            Assert.That(-world.Ship.Velocity.y,
-                Is.EqualTo(tuning.Rocket.GravityWithEngines * gravity / tuning.Flight.Gravity).Within(0.05f));
+            using var world = new FlightWorld(model: model);
+            world.Step(new ShipInput(default, settings: FlightSettings.None
+                .With(model, FlightSetting.CruiseSpeed, float.MaxValue)
+                .With(model, FlightSetting.Acceleration, float.MinValue)));
+            world.Run(Push, 6f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(150f).Within(1.5f));
         }
 
         [Test]
@@ -225,14 +228,12 @@ namespace Afterburn.Sim.Tests
                     AssertInside(world, room, $"Corner {corner}, tick {tick}.");
                 }
 
-                // Climbing away from the floor needs more thrust than there is gravity.
                 if (!world.Ship.EnginesOn)
                     world.Step(Toggle);
                 world.Throw(room.center, Quaternion.Euler(-80f, 0f, 0f), Vector3.zero);
                 world.Run(Push, 1f);
                 Assert.That(world.Ship.Velocity.y, Is.GreaterThan(25f), $"Corner {corner} cannot climb.");
 
-                // A Rocket then falls on the floor, and turns again.
                 var leastTurning = float.PositiveInfinity;
                 world.Run(ShipInput.None, 6f, () =>
                 {
@@ -430,14 +431,91 @@ namespace Afterburn.Sim.Tests
         public void FullTurnKeepsTheSpeedOfGripDriftAtAnySensitivity(
             [Values(80f, 110f, 150f)] float cruise, [Values(50f, 100f, 125f, 150f, 175f, 200f)] float percent)
         {
-            using var world = new FlightWorld(model: FlightModel.GripDrift);
-            world.Step(new ShipInput(default, settings: FlightSettings.None
-                .With(FlightModel.GripDrift, FlightSetting.CruiseSpeed, cruise)
-                .With(FlightModel.GripDrift, FlightSetting.TurnSensitivity, percent)));
-            world.Run(Push, 4f);
+            using var world = Cruising(FlightModel.GripDrift, cruise, percent);
             world.Run(new ShipInput(Push.Move, 1f), 4f);
             TestContext.WriteLine($"{world.Ship.Velocity.magnitude:0.0} m/s");
             Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(cruise * 0.95f));
+        }
+
+        /// <summary>
+        /// It may slide further than GripDrift, but a player who pushes and turns goes on. The nose must never
+        /// overtake the movement so far that the thrust brakes.
+        /// </summary>
+        [Test]
+        public void FullTurnKeepsTheSpeedOfRocketAtAnySensitivity(
+            [ValueSource(nameof(FullTurns))] Vector2 turn, [Values(50f, 80f, 110f, 150f)] float cruise)
+        {
+            foreach (var percent in new[] { 50f, 100f, 125f, 150f, 175f, 200f })
+            {
+                using var world = Cruising(FlightModel.Rocket, cruise, percent);
+                var slowest = float.PositiveInfinity;
+                world.Run(new ShipInput(Push.Move, turn.x, turn.y), 4f,
+                    () => slowest = Mathf.Min(slowest, world.Ship.Velocity.magnitude));
+                TestContext.WriteLine($"{percent} %: {slowest:0} m/s");
+                // With both keys the nose turns 1.6 times as fast as with one.
+                Assert.That(slowest, Is.GreaterThan(cruise * (turn == Vector2.one ? 0.75f : 0.9f)), $"{percent} %");
+            }
+        }
+
+        /// <summary>Its nose does not turn, so a slider for turns has nothing to say about it.</summary>
+        [Test]
+        public void DashToTheSideIsTheSameAtAnyTurnSensitivity(
+            [ValueSource(nameof(Models))] FlightModel model, [Values(50f, 80f, 110f, 150f)] float cruise)
+        {
+            var original = After(100f);
+            foreach (var percent in new[] { 50f, 125f, 150f, 175f, 200f })
+            {
+                var (aside, speed) = After(percent);
+                TestContext.WriteLine($"{percent} %: {aside:0.0} m of {original.Aside:0.0}, {speed:0} m/s of {original.Speed:0}");
+                Assert.That(aside, Is.EqualTo(original.Aside).Within(5f).Percent);
+                Assert.That(speed, Is.EqualTo(original.Speed).Within(5f).Percent);
+            }
+
+            (float Aside, float Speed) After(float percent)
+            {
+                using var world = Cruising(model, cruise, percent);
+                var start = world.Ship.Position.x;
+                // The key would turn the nose of GripDrift as well.
+                var yaw = model == FlightModel.GripDrift ? -1f : 0f;
+                world.Step(new ShipInput(new Numerics.Vector3(1f, 0f, 0f), yaw, dash: true));
+                world.Run(Push, 1f);
+                return (world.Ship.Position.x - start, world.Ship.Velocity.magnitude);
+            }
+        }
+
+        /// <summary>In the same time the movement turns further, most of all in Rocket, where it follows late.</summary>
+        [Test]
+        public void FasterTurnDoesNotUseUpADash(
+            [ValueSource(nameof(Models))] FlightModel model, [Values(50f, 80f, 110f, 150f)] float cruise)
+        {
+            var original = After(100f);
+            foreach (var percent in new[] { 125f, 150f, 175f, 200f })
+            {
+                var speed = After(percent);
+                TestContext.WriteLine($"{percent} %: {speed:0} m/s of {original:0}");
+                Assert.That(speed, Is.GreaterThan(original * (model == FlightModel.Rocket ? 0.8f : 0.85f)));
+            }
+
+            float After(float percent)
+            {
+                using var world = Cruising(model, cruise, percent);
+                world.Step(new ShipInput(Push.Move, dash: true));
+                world.Run(new ShipInput(Push.Move, 1f), 1f);
+                return world.Ship.Velocity.magnitude;
+            }
+        }
+
+        /// <summary>The slider only changes what the stick could not ask for before.</summary>
+        [Test]
+        public void GripDriftTurnsLikeTheOriginalWithLessOfTheStick([Values(125f, 150f, 200f)] float percent)
+        {
+            using var usual = Cruising(FlightModel.GripDrift, 80f, 100f);
+            using var world = Cruising(FlightModel.GripDrift, 80f, percent);
+            usual.Step(new ShipInput(Push.Move, dash: true));
+            world.Step(new ShipInput(Push.Move, dash: true));
+            usual.Run(new ShipInput(Push.Move, 1f), 2f);
+            world.Run(new ShipInput(Push.Move, 100f / percent), 2f);
+            Assert.That(Vector3.Distance(world.Ship.Position, usual.Ship.Position), Is.LessThan(0.5f));
         }
 
         [Test]
@@ -550,6 +628,17 @@ namespace Afterburn.Sim.Tests
             world.Run(Push, 2f);
             world.Step(new ShipInput(Push.Move, dash: true));
             return world.Ship.Velocity.magnitude;
+        }
+
+        /// <summary>At this cruise speed, flying forward.</summary>
+        private static FlightWorld Cruising(FlightModel model, float cruise, float turnSensitivity)
+        {
+            var world = new FlightWorld(model: model);
+            world.Step(new ShipInput(default, settings: FlightSettings.None
+                .With(model, FlightSetting.CruiseSpeed, cruise)
+                .With(model, FlightSetting.TurnSensitivity, turnSensitivity)));
+            world.Run(Push, 4f);
+            return world;
         }
 
         /// <summary>At rest, with one slider moved.</summary>

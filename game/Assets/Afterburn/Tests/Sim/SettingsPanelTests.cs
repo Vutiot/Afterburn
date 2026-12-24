@@ -361,7 +361,7 @@ namespace Afterburn.Sim.Tests
             var lines = SettingsLook.Describe(settings, FlightWorld.Tuning).Split('\n');
             Assert.That(lines.Where(line => line.StartsWith("*")), Is.EqualTo(new[]
             {
-                "* Accélération : 200 m/s² (130 m/s²)",
+                "* Accélération : 200 m/s² (170 m/s²)",
                 "* Vitesse de croisière : 95 m/s (80 m/s)",
                 "* Sensibilité du drift : 150 % (100 %)",
             }));

@@ -70,6 +70,11 @@ namespace Afterburn.Client
             return settings;
         }
 
-        private static string Name(FlightModel model, FlightSetting setting) => $"{model}.{setting}=";
+        /// <summary>
+        /// Rocket flies by new rules since its first version, so what was adjusted for that one is left behind. The
+        /// others keep theirs.
+        /// </summary>
+        private static string Name(FlightModel model, FlightSetting setting) =>
+            $"{(model == FlightModel.Rocket ? "Rocket2" : model.ToString())}.{setting}=";
     }
 }

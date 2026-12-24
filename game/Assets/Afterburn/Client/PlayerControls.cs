@@ -20,6 +20,7 @@ namespace Afterburn.Client
         private readonly InputAction pointer;
         private readonly PressCounter toggleEngines;
         private readonly PressCounter dash;
+        private readonly PressCounter flip;
         private readonly PressCounter nextModel;
         private readonly PressCounter previousModel;
         private readonly PressCounter toggleSpeedLimit;
@@ -61,6 +62,7 @@ namespace Afterburn.Client
             pointer = map.FindAction("Pointer", throwIfNotFound: true);
             toggleEngines = new PressCounter(map.FindAction("ToggleEngines", throwIfNotFound: true));
             dash = new PressCounter(map.FindAction("Dash", throwIfNotFound: true));
+            flip = new PressCounter(map.FindAction("Flip", throwIfNotFound: true));
             nextModel = new PressCounter(map.FindAction("NextModel", throwIfNotFound: true));
             previousModel = new PressCounter(map.FindAction("PreviousModel", throwIfNotFound: true));
             toggleSpeedLimit = new PressCounter(map.FindAction("ToggleSpeedLimit", throwIfNotFound: true));
@@ -170,7 +172,8 @@ namespace Afterburn.Client
                 leftPull < tuning.Controls.LeftTriggerFrom ? 0f : leftPull,
                 new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide),
                 chosen,
-                wantedSettings);
+                wantedSettings,
+                flip.Take());
         }
 
         /// <summary>The right trigger is full a little before its end. A key is always full.</summary>

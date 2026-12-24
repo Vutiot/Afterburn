@@ -72,6 +72,9 @@ namespace Afterburn.Sim
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
 
+        /// <summary>Whether the Ship of this player turns once around itself now.</summary>
+        public bool IsFlipping(int player) => match.IsFlipping(player);
+
         /// <summary>For the player to see. Nothing in the game depends on it.</summary>
         public bool IsSupersonic(int player) => match.IsSupersonic(player);
 
@@ -174,15 +177,22 @@ namespace Afterburn.Sim
 
             var velocity = ship.Velocity.ToNumerics();
             var rotation = ship.Rotation.ToNumerics();
+            // Only the Engines can start a flip, but it ends without them too.
+            if (input.Flip && enginesOn)
+                match.TryFlip(player, flight.DashSteering(input), rotation);
+            match.UpdateSteady(player, input);
             var push = System.Numerics.Vector3.Zero;
             if (dashes)
             {
-                push = Dash.Push(flight.DashSteering(input), rotation, tuning.Dash);
+                // During a flip the player still sees the Ship from where it began.
+                push = Dash.Push(
+                    flight.DashSteering(input), match.IsFlipping(player) ? match.FlipHome(player) : rotation, tuning.Dash);
                 match.AddDashSpeed(player, (velocity + push).Length(), flight.Tuning(tuning).MaxSpeed);
             }
             // Physics adds the push later in this tick, but thrust must already take it into account.
             var motion = new ShipMotion(
-                rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes, match.DashSpeedLeft(player));
+                rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes, match.DashSpeedLeft(player),
+                match.FlipRotation(player), match.SteadyTicks(player) * TickSeconds);
 
             var acceleration = new System.Numerics.Vector3(0f, -tuning.Flight.Gravity, 0f);
             if (enginesOn)

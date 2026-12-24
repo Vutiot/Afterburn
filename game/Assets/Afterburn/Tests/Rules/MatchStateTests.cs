@@ -1,3 +1,4 @@
+using System.Numerics;
 using NUnit.Framework;
 
 namespace Afterburn.Rules.Tests
@@ -13,6 +14,9 @@ namespace Afterburn.Rules.Tests
         {
             tuning = new GameTuningData { TicksPerSecond = 120 };
             tuning.Dash.Cooldown = 2f;
+            tuning.Dash.LeastSteering = 0.25f;
+            tuning.Rocket.FlipSeconds = 0.5f;
+            tuning.Rocket.FlipCooldown = 1f;
             match = new MatchState(2, tuning, FlightModel.Hover);
         }
 
@@ -160,6 +164,74 @@ namespace Afterburn.Rules.Tests
             Assert.That(match.DashTicksLeft(1), Is.EqualTo(0));
             Assert.That(match.TryDash(1), Is.True);
         }
+
+        [Test]
+        public void FlipLastsItsTimeAndTheNextOneWaitsForTheCooldown()
+        {
+            match = new MatchState(2, tuning, FlightModel.Rocket);
+            Assert.That(match.FlipRotation(0), Is.Null);
+            Assert.That(TryFlip(0), Is.True);
+            for (var tick = 0; tick < 120; tick++)
+            {
+                Assert.That(match.IsFlipping(0), Is.EqualTo(tick < 60), $"Tick {tick}.");
+                Assert.That(match.FlipRotation(0).HasValue, Is.EqualTo(tick < 60));
+                Assert.That(TryFlip(0), Is.False);
+                Assert.That(match.IsFlipping(1), Is.False);
+                match.EndTick();
+            }
+            Assert.That(TryFlip(0), Is.True);
+        }
+
+        [Test]
+        public void OnlyRocketFlips([Values] FlightModel model)
+        {
+            match = new MatchState(1, tuning, model);
+            Assert.That(TryFlip(0), Is.EqualTo(model == FlightModel.Rocket));
+        }
+
+        [Test]
+        public void AnotherFlightModelEndsTheFlipsOfAllPlayers()
+        {
+            match = new MatchState(2, tuning, FlightModel.Rocket);
+            Assert.That(TryFlip(0) && TryFlip(1), Is.True);
+            match.Switch(new ShipInput(default, chosenModel: FlightModel.Rocket));
+            Assert.That(match.IsFlipping(0) && match.IsFlipping(1), Is.True, "Nothing changed.");
+            match.Switch(new ShipInput(default, nextModel: true));
+            Assert.That(match.IsFlipping(0) || match.IsFlipping(1), Is.False);
+            match.Switch(new ShipInput(default, previousModel: true));
+            Assert.That(match.IsFlipping(0) || match.IsFlipping(1), Is.False);
+        }
+
+        [Test]
+        public void ShipIsSteadyWhileThePlayerDoesNotTurnIt()
+        {
+            match = new MatchState(2, tuning, FlightModel.Rocket);
+            Steady(new ShipInput(Vector3.UnitZ, rightTrigger: 1f, leftTrigger: 1f, stick: Vector2.UnitY), 5);
+            Assert.That(match.SteadyTicks(0), Is.EqualTo(5));
+            Assert.That(match.SteadyTicks(1), Is.EqualTo(0));
+            foreach (var turning in new[]
+            {
+                new ShipInput(default, 0.1f), new ShipInput(default, 0f, -0.1f), new ShipInput(-Vector3.UnitX),
+                new ShipInput(default, stick: Vector2.UnitX),
+            })
+            {
+                Steady(turning, 1);
+                Assert.That(match.SteadyTicks(0), Is.EqualTo(0));
+                Steady(ShipInput.None, 3);
+                Assert.That(match.SteadyTicks(0), Is.EqualTo(3));
+            }
+            TryFlip(0);
+            Steady(ShipInput.None, 1);
+            Assert.That(match.SteadyTicks(0), Is.EqualTo(0));
+
+            void Steady(ShipInput input, int ticks)
+            {
+                for (; ticks > 0; ticks--)
+                    match.UpdateSteady(0, input);
+            }
+        }
+
+        private bool TryFlip(int player) => match.TryFlip(player, ShipInput.None, Quaternion.Identity);
 
         [Test]
         public void CooldownIsCountedInTicks([Values(30, 60, 240)] int ticksPerSecond)

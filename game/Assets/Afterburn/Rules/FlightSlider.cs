@@ -44,14 +44,8 @@ namespace Afterburn.Rules
             Math.Clamp(Least + MathF.Round((value - Least) / step) * step, Least, Most);
 
         /// <summary>A value of the game itself.</summary>
-        /// <param name="inProportion">These change by the same factor.</param>
-        internal static FlightSlider Value(
-            float least, float most, float step, Field field, params Field[] inProportion) => new FlightSlider(
-            least, most, step, tuning => field(tuning), (tuning, value) =>
-            {
-                Multiply(tuning, value / field(tuning), inProportion);
-                field(tuning) = value;
-            });
+        internal static FlightSlider Value(float least, float most, float step, Field field) => new FlightSlider(
+            least, most, step, tuning => field(tuning), (tuning, value) => field(tuning) = value);
 
         /// <summary>A share of the game from 0 to 1, in percent.</summary>
         internal static FlightSlider Share(float least, float most, float step, Field field) => new FlightSlider(

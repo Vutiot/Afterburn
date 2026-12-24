@@ -94,6 +94,14 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void SettingsOfTheFirstRocketAreLeftBehindAndTheOthersStay()
+        {
+            Assert.That(SavedSettings.Read(SomeSaved + ";Rocket.TurnSensitivity=200;Rocket.CruiseSpeed=95"), Is.EqualTo(Some));
+            var withRocket = Some.With(FlightModel.Rocket, FlightSetting.TurnSensitivity, 120f);
+            Assert.That(SavedSettings.Read(SavedSettings.Write(withRocket)), Is.EqualTo(withRocket));
+        }
+
+        [Test]
         public void OneDamagedValueLeavesTheOthers() => Assert.That(
             SavedSettings.Read(SomeSaved.Replace("=95", "=abc")),
             Is.EqualTo(Some.With(FlightModel.Hover, FlightSetting.CruiseSpeed, null)));
