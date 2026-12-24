@@ -87,6 +87,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Flip",
+                    "type": "Button",
+                    "id": "7c0f6f4e-93b1-4c0a-8a55-5b1d6de2f360",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "NextModel",
                     "type": "Button",
                     "id": "38f8154a-4520-545f-a3ce-e8d5fc607376",
@@ -428,6 +437,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Dash",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "1f0b1c52-0d5e-4d0b-9f0a-7f4c2f1c8a91",
+                    "path": "<Gamepad>/buttonSouth",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Flip",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b64a5d0e-6f3b-4a53-9a0d-2e6a2c1f7d14",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Flip",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

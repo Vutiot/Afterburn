@@ -98,6 +98,22 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void OnePressFlipsOnceEvenWhenTheButtonIsHeld([Values(0.3f, 1f, 7f)] float ticksPerFrame)
+        {
+            world.SwitchTo(FlightModel.Rocket);
+            Press(gamepad.buttonSouth);
+            var flips = 0;
+            var flipping = false;
+            for (var frame = 0; frame * ticksPerFrame < FlightWorld.Ticks(3f); frame++)
+            {
+                RunFrame(ticksPerFrame);
+                flips += world.Simulation.IsFlipping(0) && !flipping ? 1 : 0;
+                flipping = world.Simulation.IsFlipping(0);
+            }
+            Assert.That(flips, Is.EqualTo(1));
+        }
+
+        [Test]
         public void OnePressChangesTheFlightModelOnceInAFrameOfSeveralTicks([Values(1, 2, 7)] int ticksPerFrame)
         {
             Press(gamepad.dpad.right);

@@ -115,6 +115,18 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void SouthButtonAndFFlip()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.buttonSouth, keyboard.fKey })
+            {
+                Assert.That(ReadWhilePressing(button), Is.EqualTo(new ShipInput(default, flip: true)), button.name);
+                Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            }
+        }
+
+        [Test]
         public void RawControlsReachTheInputSeparately()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();

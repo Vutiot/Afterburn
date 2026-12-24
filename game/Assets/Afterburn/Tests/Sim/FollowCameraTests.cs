@@ -78,6 +78,27 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>The Ship turns once around itself, and the player keeps seeing where it goes.</summary>
+        [Test]
+        public void ViewStaysStillDuringAFlip([Values(-1f, 0f, 1f)] float side, [Values(-1f, 1f)] float front)
+        {
+            using var world = new FlightWorld(model: FlightModel.Rocket);
+            world.Throw(Vector3.zero, Quaternion.identity, Vector3.forward * 80f);
+            var view = follow.transform.rotation;
+            world.Step(new ShipInput(default, stick: new System.Numerics.Vector2(side, side == 0f ? front : 0f), flip: true));
+            var turned = 0f;
+            for (var frame = 0; frame < 60; frame++)
+            {
+                world.Run(ShipInput.None, FrameSeconds);
+                target.rotation = world.Ship.Rotation;
+                turned = Mathf.Max(turned, Quaternion.Angle(target.rotation, Quaternion.identity));
+                follow.Follow(target, Tuning, FrameSeconds, dashing: false, world.Ship.Velocity, FlightModel.Rocket,
+                    flipping: world.Simulation.IsFlipping(0));
+                Assert.That(Quaternion.Angle(view, follow.transform.rotation), Is.LessThan(1.5f), $"Frame {frame}.");
+            }
+            Assert.That(turned, Is.GreaterThan(170f));
+        }
+
         [Test]
         public void HorizonBecomesLevelAgainAfterHalfALoop([Values] FlightModel after)
         {

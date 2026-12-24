@@ -189,7 +189,7 @@ namespace Afterburn.Sim.Tests
         }
 
         [TestCase(FlightModel.Hover)]
-        [TestCase(FlightModel.Rocket, "Pousser / freiner", "Rouler", "Dash (stick gauche)")]
+        [TestCase(FlightModel.Rocket, "Pousser / freiner", "Rouler", "Flip 360° (stick gauche)", "Dash (stick gauche)")]
         [TestCase(FlightModel.GripDrift, "Pousser", "Drift", "Drift + frein", "Virer aussi", "Dash (stick gauche)")]
         public void ControlsThatDifferFromActuelStandOut(FlightModel model, params string[] different)
         {
