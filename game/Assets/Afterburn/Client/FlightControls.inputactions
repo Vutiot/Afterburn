@@ -114,6 +114,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ToggleSettings",
+                    "type": "Button",
+                    "id": "7d0e6a3c-41b8-4c5f-9a27-6be2f3d18c04",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleControlsList",
                     "type": "Button",
                     "id": "f2be11ed-bdf0-5e47-a798-196a7cf97c7e",
@@ -483,6 +492,17 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "ToggleSpeedLimit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b1f4c9d2-0e67-4d3a-8f15-93a7c2e06d5b",
+                    "path": "<Keyboard>/o",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleSettings",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

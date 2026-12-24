@@ -207,6 +207,33 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void ClickBesideThemLeavesTheMouseFreeWhileAPanelNeedsIt()
+        {
+            var tab = new Rect(100f, 900f, 100f, 50f);
+            var mouse = InputSystem.AddDevice<Mouse>();
+            foreach (var position in new[] { Vector2.one, tab.center })
+            {
+                Move(mouse.position, position);
+                Press(mouse.leftButton);
+                Assert.That(controls.UpdateMouse(new[] { tab }, default, mayCapture: false), Is.False);
+                Release(mouse.leftButton);
+                Assert.That(Read().ChosenModel, Is.EqualTo(position == Vector2.one ? (FlightModel?)null : FlightModel.Hover));
+            }
+        }
+
+        [Test]
+        public void SettingsReachTheInputOnceAndTheLastOnesWin()
+        {
+            var (one, other) = (
+                FlightSettings.None.With(FlightModel.Hover, FlightSetting.Gravity, 20f),
+                FlightSettings.None.With(FlightModel.Hover, FlightSetting.Gravity, 30f));
+            controls.AskFor(one);
+            controls.AskFor(other);
+            Assert.That(Read(), Is.EqualTo(new ShipInput(default, settings: other)));
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+        }
+
+        [Test]
         public void ClickOnATabDropsThePressesThatWaitWithIt()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();
