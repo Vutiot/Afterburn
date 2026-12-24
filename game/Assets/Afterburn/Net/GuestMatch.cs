@@ -49,6 +49,9 @@ namespace Afterburn.Net
 
         public bool SpeedLimitOn => HasBegun && snapshots[0].SpeedLimitOn;
 
+        /// <summary>The Cargo and the score that the player sees now. Null in a free flight.</summary>
+        public RoundView Round => HasBegun ? snapshots[0].Round : null;
+
         /// <summary>The tick that the player sees now.</summary>
         public long ShownTick => (long)shown;
 

@@ -34,6 +34,8 @@ namespace Afterburn.Rules
         public FlameTuning Flames = new FlameTuning();
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
+        public HullTuning Hull = new HullTuning();
+        public RoundTuning Round = new RoundTuning();
         public NetworkTuning Network = new NetworkTuning();
 
         /// <summary>
@@ -58,7 +60,7 @@ namespace Afterburn.Rules
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
             return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
                 ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem() ?? Controls.FindProblem()
-                ?? Network.FindProblem();
+                ?? Hull.FindProblem() ?? Round.FindProblem() ?? Network.FindProblem();
         }
     }
 

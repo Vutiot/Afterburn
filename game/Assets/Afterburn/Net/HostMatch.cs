@@ -80,6 +80,7 @@ namespace Afterburn.Net
                 Settings = SettingsInUse(),
                 Ships = Enumerable.Range(0, inputs.Length).Select(player => ShipState.Of(Simulation, player)).ToArray(),
                 NewestInputs = newest,
+                Round = RoundView.Of(Simulation),
             };
         }
 

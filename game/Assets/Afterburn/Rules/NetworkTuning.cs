@@ -38,8 +38,8 @@ namespace Afterburn.Rules
         public float StartSpacing;
 
         /// <summary>
-        /// Shows where the other players are, through walls. Provisional: without the Cargo there is no other way
-        /// to find each other in a large arena.
+        /// Shows where the other players are, through walls, in an arena without a Cargo. With one, only its
+        /// Carrier is visible like this.
         /// </summary>
         public bool ShowsPlayers;
 

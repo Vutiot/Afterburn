@@ -555,6 +555,8 @@ MonoBehaviour:
   blueShipViewPrefab: {fileID: 2034738706903517100, guid: 3fa956543c9ef474ca35647c71bad4c6, type: 3}
   followCamera: {fileID: 887343194}
   flightStatus: {fileID: 1331811040}
+  cargoViewPrefab: {fileID: 4346487554632505565, guid: 8ff0961057a6ce6408c96d7bdc108a98, type: 3}
+  explosionPrefab: {fileID: 2209344317042077951, guid: 0ff24ceed1c8ffc428adab40e745ee03, type: 3}
 --- !u!4 &1704324711
 Transform:
   m_ObjectHideFlags: 0

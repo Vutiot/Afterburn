@@ -19,6 +19,8 @@ namespace Afterburn.Client
         public static readonly Color Accent = new Color(0.4f, 1f, 0.7f);
         /// <summary>For the signs of a supersonic Ship, and nothing else.</summary>
         public static readonly Color Supersonic = new Color(1f, 0.35f, 0.85f);
+        /// <summary>For the Cargo and the way to deliver it, and nothing else.</summary>
+        public static readonly Color Cargo = new Color(1f, 0.85f, 0.15f);
         public static readonly Color OnAccent = new Color(0.03f, 0.08f, 0.06f);
         public static readonly Color Background = new Color(0f, 0f, 0f, 0.75f);
         public static readonly Color ButtonColor = new Color(0.24f, 0.24f, 0.24f, 0.92f);

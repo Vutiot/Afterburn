@@ -1,12 +1,13 @@
 using System.Collections.Generic;
+using System.Linq;
 using Afterburn.Rules;
 using UnityEngine;
 
 namespace Afterburn.Client
 {
     /// <summary>
-    /// How far away the other players are and in which direction, through walls, in the colour of their team.
-    /// Provisional: once the Cargo is in the game, only its Carrier is visible like this.
+    /// How far away something is and in which direction, through walls: the Cargo and the place to deliver it, a
+    /// Carrier in the colour of their team, or in a free flight every other player.
     /// </summary>
     public sealed class PlayerMarkers : MonoBehaviour
     {
@@ -16,34 +17,82 @@ namespace Afterburn.Client
             new List<(Vector2, string, Color)>();
         private float textHeight;
 
-        /// <summary>Call once per frame after the camera has moved, and then Add for every other player.</summary>
+        // Where the markers may be, as shares of the screen from the top left: below the flight models, above the row
+        // of arenas, and next to what RoundDisplay writes at the left.
+        private const float Highest = 0.24f;
+        private const float Lowest = 0.79f;
+        private const float ColumnTop = 0.6f;
+        private const float ColumnWidth = 0.38f;
+
+        /// <summary>Call once per frame after the camera has moved, and then Add or AddShip for each marker.</summary>
         public void Begin(DisplayTuning tuning)
         {
             markers.Clear();
             textHeight = tuning.ControlsTextHeight;
         }
 
-        public void Add(Camera view, Vector3 own, Vector3 other, int team) => markers.Add(
-            (TravelMarker.PlaceOf(view, other), $"{Vector3.Distance(own, other):0} m", TeamColors[team % TeamColors.Length]));
+        /// <param name="name">Comes before the distance.</param>
+        public void Add(Camera view, Vector3 own, Vector3 place, string name, Color color) => markers.Add(
+            (TravelMarker.PlaceOf(view, place), $"{name}{Vector3.Distance(own, place):0} m", color));
+
+        public void AddShip(Camera view, Vector3 own, Vector3 ship, string name, int team) =>
+            Add(view, own, ship, name, TeamColors[team % TeamColors.Length]);
 
         private void OnGUI()
         {
             GUI.depth = ScreenDrawing.Depth + 1;
             if (Event.current.type != EventType.Repaint || markers.Count == 0)
                 return;
+            Draw(new Vector2(Screen.width, Screen.height), markers, textHeight).Draw();
+        }
+
+        /// <param name="markers">Each place is from (0, 0) at the bottom left to (1, 1) at the top right.</param>
+        public static ScreenDrawing Draw(
+            Vector2 screen, IReadOnlyList<(Vector2 place, string words, Color color)> markers, float textHeight)
+        {
             var drawing = new ScreenDrawing();
-            var fontSize = Mathf.Max(1, Mathf.RoundToInt(textHeight * Screen.height));
-            var size = new Vector2(ScreenDrawing.WidthOf("8888 m", fontSize) + fontSize, ScreenDrawing.HeightOfRow(fontSize));
+            var fontSize = Mathf.Max(1, Mathf.RoundToInt(textHeight * screen.y));
             foreach (var (place, words, color) in markers)
             {
-                // Above the Ship, which stays visible.
-                var middle = new Vector2(place.x * Screen.width, (1f - place.y) * Screen.height - 1.5f * size.y);
+                // As wide for every number, so that it does not tremble.
+                var widest = new string(words.Select(letter => char.IsDigit(letter) ? '8' : letter).ToArray());
+                var size = new Vector2(
+                    ScreenDrawing.WidthOf(widest, fontSize) + fontSize, ScreenDrawing.HeightOfRow(fontSize));
+                // Above it, so that it stays visible itself.
+                var middle = new Vector2(place.x * screen.x, (1f - place.y) * screen.y - 1.5f * size.y);
                 var box = new Rect(middle - size / 2f, size);
-                box.x = Mathf.Clamp(box.x, 0f, Screen.width - size.x);
-                box.y = Mathf.Clamp(box.y, 0f, Screen.height - size.y);
+                box.y = Mathf.Clamp(box.y, Highest * screen.y, Lowest * screen.y - size.y);
+                var left = box.yMax > ColumnTop * screen.y ? ColumnWidth * screen.x : 0f;
+                box.x = Mathf.Clamp(box.x, left, screen.x - size.x);
+                // The Cargo is often in the same direction as the place to deliver it.
+                box.y = FindRoom(box, drawing, Highest * screen.y);
                 drawing.AddLabel(box, words, fontSize, color, ScreenDrawing.OnAccent);
             }
-            drawing.Draw();
+            return drawing;
+        }
+
+        /// <summary>Directly above what is there already, or below it when that would be too high.</summary>
+        private static float FindRoom(Rect box, ScreenDrawing drawing, float highest)
+        {
+            var wanted = box.y;
+            while (FindOverlap() is Rect above)
+                box.y = above.yMin - box.height - 1f;
+            if (box.y >= highest)
+                return box.y;
+            box.y = wanted;
+            while (FindOverlap() is Rect below)
+                box.y = below.yMax + 1f;
+            return box.y;
+
+            Rect? FindOverlap()
+            {
+                foreach (var other in drawing.Boxes)
+                {
+                    if (other.place.Overlaps(box))
+                        return other.place;
+                }
+                return null;
+            }
         }
     }
 }

@@ -30,8 +30,10 @@ namespace Afterburn.Rules
         private readonly float[] rolled;
 
         /// <param name="model">How every Ship flies at first.</param>
-        public MatchState(int players, GameTuningData tuning, FlightModel model)
+        /// <param name="plan">Null for a flight without Cargo, Hulls and score.</param>
+        public MatchState(int players, GameTuningData tuning, FlightModel model, MatchPlan plan = null)
         {
+            Rounds = plan == null ? null : new RoundState(plan, tuning);
             Model = model;
             this.tuning = tuning;
             dashTicksLeft = new int[players];
@@ -47,6 +49,9 @@ namespace Afterburn.Rules
             rollTicks = new int[players];
             rolled = new float[players];
         }
+
+        /// <summary>The Cargo, the score and the Hulls. Null without a MatchPlan.</summary>
+        public RoundState Rounds { get; }
 
         public FlightModel Model { get; private set; }
 
@@ -72,6 +77,16 @@ namespace Afterburn.Rules
                 SpeedLimitOn = !SpeedLimitOn;
             if (input.Settings != null)
                 Settings = input.Settings;
+        }
+
+        /// <summary>Forgets how this player flew, because their Ship begins again somewhere else.</summary>
+        public void Restart(int player)
+        {
+            dashTicksLeft[player] = supersonicTicksLeft[player] = 0;
+            dashSpeedLeft[player] = dashedFrom[player] = 0f;
+            flipTicksLeft[player] = flipCooldownTicksLeft[player] = 0;
+            steadyTicks[player] = rollSides[player] = rollTicks[player] = 0;
+            rolled[player] = 0f;
         }
 
         /// <summary>0 when the Dash is ready.</summary>

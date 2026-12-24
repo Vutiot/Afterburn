@@ -182,6 +182,35 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void GuestSeesTheRoundOfTheHostWithoutFlyingToTheStart()
+        {
+            using var match = new Match(loss: 0.1f, delayFrames: 1, plan: new MatchPlan(new[] { 0, 1 }, new[]
+            {
+                new CargoRoute(new Numerics.Vector3(1000f, 0f, 60f), new Numerics.Vector3(1000f, 0f, 200f)),
+            }));
+            match.Run(0.5f, ShipInput.None, ShipInput.None);
+            Assert.That(match.Guest.Round.Found, Is.False);
+            var full = new ShipInput(new Numerics.Vector3(0f, 0f, 1f), rightTrigger: 1f);
+            var furthest = 0f;
+            for (var i = 0; i < 600 && match.Guest.Round.Phase == RoundPhase.Hunt; i++)
+            {
+                match.Frame(ShipInput.None, full);
+                if (match.Guest.Round.Found && match.Guest.Round.Phase == RoundPhase.Hunt)
+                    Assert.That(match.Guest.Round.Carrier, Is.EqualTo(1));
+            }
+            Assert.That(match.Guest.Round.Score, Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(match.Guest.Round.LastWinner, Is.EqualTo(1));
+            for (var i = 0; i < 600 && match.Guest.ShipOf(1).Returns == 0; i++)
+            {
+                furthest = match.Guest.ShipOf(1).Position.z;
+                match.Frame(ShipInput.None, ShipInput.None);
+            }
+            Assert.That(furthest, Is.GreaterThan(180f), "It is shown where it was until it returns.");
+            Assert.That(match.Guest.ShipOf(1).Position.z, Is.EqualTo(0f).Within(1f));
+            Assert.That(match.Guest.Round.Phase, Is.EqualTo(RoundPhase.Hunt));
+        }
+
+        [Test]
         public void ShipsPushEachOther()
         {
             using var world = new FlightWorld(ships: 2);
@@ -207,12 +236,12 @@ namespace Afterburn.Sim.Tests
             private readonly int jitterFrames;
             private int frame;
 
-            public Match(float loss = 0f, int delayFrames = 0, int jitterFrames = 0)
+            public Match(float loss = 0f, int delayFrames = 0, int jitterFrames = 0, MatchPlan plan = null)
             {
                 (this.loss, this.delayFrames, this.jitterFrames) = (loss, delayFrames, jitterFrames);
                 Host = new HostMatch(new MatchSimulation(
                     world.Ship.gameObject.scene.GetPhysicsScene(), FlightWorld.Tuning, world.Simulation.Ships,
-                    FlightModel.GripDrift), Number);
+                    FlightModel.GripDrift, plan), Number);
                 Guest = new GuestMatch(new MatchSetup
                 {
                     Match = Number, Player = 1, Teams = new[] { 0, 1 }, Tuning = FlightWorld.Tuning,

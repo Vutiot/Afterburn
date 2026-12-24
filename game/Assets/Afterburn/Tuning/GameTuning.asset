@@ -144,6 +144,17 @@ MonoBehaviour:
       InvertPitch: 0
       RightTriggerFullFrom: 0.925
       LeftTriggerFrom: 0.1
+    Hull:
+      HarmlessSpeed: 45
+      DeadlySpeed: 150
+      SafeFloorSpeed: 25
+      ReturnSeconds: 3
+    Round:
+      PickUpDistance: 6
+      DeliveryDistance: 15
+      DropSeconds: 1
+      RoundsToWin: 3
+      PauseSeconds: 4
     Network:
       Port: 7777
       Players: 2

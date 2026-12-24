@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Afterburn.Rules;
 using UnityEngine;
 
@@ -17,12 +18,24 @@ namespace Afterburn.Sim
         private readonly ShipBody[] ships;
         private readonly Vector3[] before;
         private readonly MatchState match;
+
+        // Only for a match with a plan.
+        private readonly Impacts impacts;
+        private readonly Pose[] starts;
+        private readonly System.Numerics.Vector3[] places;
+        private readonly bool[] drops;
+        private readonly int[] returns;
         private int changesSeen;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
         /// <param name="model">How every Ship flies at first.</param>
+        /// <param name="plan">
+        /// For a match over the Cargo, where impacts destroy Ships. They come back where they are now. Without a plan
+        /// it is a free flight, and nothing can happen to them.
+        /// </param>
         public MatchSimulation(
-            PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships, FlightModel model)
+            PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships, FlightModel model,
+            MatchPlan plan = null)
         {
             if (!physics.IsValid())
                 throw new ArgumentException("The physics scene is not valid.", nameof(physics));
@@ -31,6 +44,8 @@ namespace Afterburn.Sim
             var problem = tuning.FindProblem();
             if (problem != null)
                 throw new ArgumentException(problem, nameof(tuning));
+            if (plan != null && plan.Teams.Count != ships.Count)
+                throw new ArgumentException("The plan needs one team per Ship.", nameof(plan));
 
             this.physics = physics;
             originals = tuning;
@@ -38,9 +53,17 @@ namespace Afterburn.Sim
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
             before = new Vector3[ships.Count];
-            match = new MatchState(ships.Count, this.tuning, model);
+            match = new MatchState(ships.Count, this.tuning, model, plan);
             Tune();
             TickSeconds = 1f / tuning.TicksPerSecond;
+            if (plan != null)
+            {
+                impacts = new Impacts(physics, this.ships, this.tuning.Hull);
+                starts = ships.Select(ship => new Pose(ship.Position, ship.Rotation)).ToArray();
+                places = new System.Numerics.Vector3[ships.Count];
+                drops = new bool[ships.Count];
+                returns = new int[ships.Count];
+            }
             StartToFly();
         }
 
@@ -69,6 +92,9 @@ namespace Afterburn.Sim
         /// <summary>Whether a speed limit applies now. Players switch it with their input.</summary>
         public bool SpeedLimitOn => match.SpeedLimitOn && tuning.SpeedLimit > 0f;
 
+        /// <summary>The Cargo, the score and the Hulls. Null in a free flight.</summary>
+        public IRounds Rounds => match.Rounds;
+
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
 
@@ -86,18 +112,83 @@ namespace Afterburn.Sim
 
             Switch(inputs);
             for (var player = 0; player < ships.Length; player++)
-                ApplyFlight(player, inputs[player]);
+            {
+                if (!IsDestroyed(player))
+                    ApplyFlight(player, inputs[player]);
+            }
 
             for (var player = 0; player < ships.Length; player++)
                 before[player] = ships[player].Position;
-            physics.Simulate(TickSeconds);
+            if (impacts != null)
+                impacts.Simulate(ships, TickSeconds);
+            else
+                physics.Simulate(TickSeconds);
             for (var player = 0; player < ships.Length; player++)
             {
                 ships[player].UndoStepThroughWall(physics, before[player]);
                 match.UpdateSpeed(player, ships[player].Velocity.magnitude);
             }
+            if (match.Rounds != null)
+                PlayRound(inputs);
             match.EndTick();
             Tick++;
+        }
+
+        private bool IsDestroyed(int player) => match.Rounds != null && match.Rounds.IsDestroyed(player);
+
+        /// <summary>Everything that happens after physics: damage, the Cargo and returns, in this order (AD-3).</summary>
+        private void PlayRound(IReadOnlyList<ShipInput> inputs)
+        {
+            var rounds = match.Rounds;
+            for (var player = 0; player < ships.Length; player++)
+            {
+                var flew = !rounds.IsDestroyed(player);
+                rounds.Strike(player, impacts.Damage(player));
+                if (flew && rounds.IsDestroyed(player))
+                    ships[player].Destroy();
+                places[player] = ships[player].Position.ToNumerics();
+                drops[player] = inputs[player].DropCargo;
+            }
+            rounds.EndTick(places, drops);
+
+            for (var player = 0; player < ships.Length; player++)
+            {
+                if (rounds.Returns(player) == returns[player])
+                    continue;
+                ships[player].Place(FreeStart(player));
+                returns[player] = rounds.Returns(player);
+                match.Restart(player);
+                ships[player].Memory = Start(FlightModels.Of(match.Model), ships[player], tuning);
+            }
+        }
+
+        /// <summary>The start of this player, or right next to it while somebody else is there.</summary>
+        private Pose FreeStart(int player)
+        {
+            var start = starts[player];
+            var spacing = tuning.Network.StartSpacing;
+            for (var step = 0; step <= 2 * ships.Length; step++)
+            {
+                // 0, 1, -1, 2, -2 and so on.
+                var side = (step + 1) / 2 * (step % 2 == 0 ? -1 : 1);
+                var place = start.position + start.rotation * Vector3.right * (side * spacing);
+                if (IsFree(place) && ships[player].HasWay(physics, start.position, place))
+                    return new Pose(place, start.rotation);
+            }
+            return start;
+
+            bool IsFree(Vector3 place)
+            {
+                for (var other = 0; other < ships.Length; other++)
+                {
+                    // Not those who are about to begin again as well, because they will not stay there.
+                    if (other != player && match.Rounds.Returns(other) == returns[other]
+                        && !match.Rounds.IsDestroyed(other)
+                        && Vector3.Distance(ships[other].Position, place) < spacing * 0.99f)
+                        return false;
+                }
+                return true;
+            }
         }
 
         private static FlightMemory Start(IFlightModel flight, ShipBody ship, GameTuningData tuning) =>

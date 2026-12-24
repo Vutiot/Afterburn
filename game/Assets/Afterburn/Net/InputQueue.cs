@@ -73,6 +73,7 @@ namespace Afterburn.Net
             new Vector2(steering.HeldTurn.X, steering.HeldTurn.Y),
             second.ChosenModel ?? first.ChosenModel,
             second.Settings ?? first.Settings,
-            first.Flip || second.Flip);
+            first.Flip || second.Flip,
+            first.DropCargo || second.DropCargo);
     }
 }

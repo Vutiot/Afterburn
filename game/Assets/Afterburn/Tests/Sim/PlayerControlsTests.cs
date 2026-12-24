@@ -127,6 +127,18 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void EastButtonAndRDropTheCargo()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.buttonEast, keyboard.rKey })
+            {
+                Assert.That(ReadWhilePressing(button), Is.EqualTo(new ShipInput(default, dropCargo: true)), button.name);
+                Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            }
+        }
+
+        [Test]
         public void RawControlsReachTheInputSeparately()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();

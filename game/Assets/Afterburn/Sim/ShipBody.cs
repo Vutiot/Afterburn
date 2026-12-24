@@ -5,7 +5,7 @@ namespace Afterburn.Sim
 {
     /// <summary>
     /// The only access to a Ship's physics. Every push goes through here;
-    /// nothing writes velocity or position, except to undo a step through a wall.
+    /// nothing writes velocity or position, except to undo a step through a wall and to begin again at a start.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class ShipBody : MonoBehaviour
@@ -13,6 +13,10 @@ namespace Afterburn.Sim
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private Rigidbody body;
         private float spinResistance;
+
+        // Since the last step. The speed of the body only has them after the next one, and after any impact in it.
+        private Vector3 push;
+        private Vector3 acceleration;
 
         private Rigidbody Body => body != null ? body : body = GetComponent<Rigidbody>();
 
@@ -48,8 +52,52 @@ namespace Afterburn.Sim
 
         internal void SwitchEngines(bool on) => EnginesOn = on;
 
+        /// <summary>Makes physics tell about everything this Ship touches.</summary>
+        /// <returns>The body that it names then.</returns>
+        internal Component ReportContacts()
+        {
+            foreach (var shape in GetComponents<Collider>())
+                shape.providesContacts = true;
+            return Body;
+        }
+
+        /// <summary>A destroyed Ship stays where it is, and nothing can touch it.</summary>
+        internal void Destroy()
+        {
+            Body.detectCollisions = false;
+            Stop();
+        }
+
+        /// <summary>Begins again, without any speed and with the Engines on.</summary>
+        internal void Place(Pose start)
+        {
+            Body.detectCollisions = true;
+            Body.position = start.position;
+            Body.rotation = start.rotation;
+            Stop();
+            EnginesOn = true;
+        }
+
+        private void Stop()
+        {
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+        }
+
+        /// <summary>Whether no part of the arena is between two places.</summary>
+        internal bool HasWay(PhysicsScene physics, Vector3 from, Vector3 to) => !FindWall(physics, from, to - from, out _);
+
         /// <summary>A sudden push, in world space, as the speed it adds in metres per second.</summary>
-        internal void Push(Vector3 speed) => Body.AddForce(speed, ForceMode.VelocityChange);
+        internal void Push(Vector3 speed)
+        {
+            push += speed;
+            Body.AddForce(speed, ForceMode.VelocityChange);
+        }
+
+        /// <summary>
+        /// The velocity with which the next physics step begins: a Dash next to a wall hits it in the same step.
+        /// </summary>
+        internal Vector3 SpeedOfNextStep(float seconds) => Velocity + push + acceleration * seconds;
 
         /// <summary>
         /// Call after every physics step. The surfaces of an arena are thin, and a Ship that turns while it is
@@ -60,6 +108,7 @@ namespace Afterburn.Sim
         /// <param name="before">The position before the step, which is always inside the arena.</param>
         internal void UndoStepThroughWall(PhysicsScene physics, Vector3 before)
         {
+            push = acceleration = Vector3.zero;
             var step = Position - before;
             if (!FindWall(physics, before, step, out var wall))
                 return;
@@ -98,8 +147,11 @@ namespace Afterburn.Sim
         }
 
         /// <summary>In world space, in metres per second squared, for the next tick only.</summary>
-        internal void Accelerate(Vector3 acceleration) =>
+        internal void Accelerate(Vector3 acceleration)
+        {
+            this.acceleration += acceleration;
             Body.AddForce(acceleration, ForceMode.Acceleration);
+        }
 
         /// <summary>In world space, in radians per second squared, for the next tick only.</summary>
         internal void AccelerateTurn(Vector3 acceleration) =>

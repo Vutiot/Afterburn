@@ -46,6 +46,9 @@ namespace Afterburn.Client
             Record(ship);
             lean = 0f;
             Show(1f);
+            // Nothing flew from the old place to this one.
+            foreach (var trail in GetComponentsInChildren<TrailRenderer>())
+                trail.Clear();
         }
 
         /// <summary>Call after every tick.</summary>

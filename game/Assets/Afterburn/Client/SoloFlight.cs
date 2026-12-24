@@ -21,6 +21,8 @@ namespace Afterburn.Client
         [SerializeField] private ShipView blueShipViewPrefab;
         [SerializeField] private FollowCamera followCamera;
         [SerializeField] private FlightStatus flightStatus;
+        [SerializeField] private CargoView cargoViewPrefab;
+        [SerializeField] private Explosion explosionPrefab;
 
         private GameTuningData values;
         private MatchSimulation simulation;
@@ -47,6 +49,8 @@ namespace Afterburn.Client
             public ShipBody ShipPrefab => flight.shipPrefab;
             public FollowCamera FollowCamera => flight.followCamera;
             public FlightStatus FlightStatus => flight.flightStatus;
+            public CargoView CargoViewPrefab => flight.cargoViewPrefab;
+            public Explosion ExplosionPrefab => flight.explosionPrefab;
 
             /// <summary>Team 0 is orange and team 1 is blue.</summary>
             public ShipView ShipViewOf(int team) => team == 0 ? flight.shipViewPrefab : flight.blueShipViewPrefab;

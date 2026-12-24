@@ -16,7 +16,7 @@ namespace Afterburn.Sim.Tests
         private static ShipInput Everything => new ShipInput(
             new Numerics.Vector3(0.1f, -0.2f, 0.3f), 0.4f, -0.5f, true, true,
             keys: new Numerics.Vector3(1f, 0f, -1f), stick: new Numerics.Vector2(0.6f, -0.7f), rightTrigger: 0.8f,
-            leftTrigger: 0.9f, heldTurn: new Numerics.Vector2(-0.25f, 0.75f), flip: true);
+            leftTrigger: 0.9f, heldTurn: new Numerics.Vector2(-0.25f, 0.75f), flip: true, dropCargo: true);
 
         [Test]
         public void InputKeepsAllThatSteersAShip()
@@ -62,6 +62,7 @@ namespace Afterburn.Sim.Tests
             }
             var snapshot = Describe(world);
             snapshot.Settings = settings;
+            snapshot.Round = Round;
             Assert.That(snapshot.Write().Length, Is.LessThan(LargestPacket));
             Assert.That(Snapshot.Read(snapshot.Write()).Settings, Is.EqualTo(settings));
         }
@@ -84,6 +85,35 @@ namespace Afterburn.Sim.Tests
             Assert.That(read.Ships[0].Position, Is.EqualTo(world.Ship.Position));
             Assert.That(read.Ships[0].DashSecondsLeft, Is.GreaterThan(1f));
             Assert.That(read.Ships[0].Supersonic, Is.True);
+        }
+
+        private static RoundView Round => new RoundView
+        {
+            Phase = RoundPhase.Delivered, Found = true, Carrier = 1, Cargo = new Vector3(1f, 2f, 3f),
+            PointB = new Vector3(-4f, 5f, 6f), Score = new[] { 2, 1 }, LastWinner = 0, PauseSecondsLeft = 1.5f,
+        };
+
+        [Test]
+        public void SnapshotKeepsTheCargoAndTheScore([Values] bool somebody)
+        {
+            using var world = new FlightWorld(ships: 2);
+            var sent = Describe(world);
+            Assert.That(Snapshot.Read(sent.Write()).Round, Is.Null, "A free flight has none.");
+            sent.Round = Round;
+            if (!somebody)
+                sent.Round.Carrier = sent.Round.LastWinner = null;
+            sent.Ships[1].Hull = 0.4f;
+            sent.Ships[1].ReturnSecondsLeft = 2.5f;
+            sent.Ships[1].Returns = 7;
+            var read = Snapshot.Read(sent.Write());
+            Assert.That(read.Ships, Is.EqualTo(sent.Ships));
+            var (round, wanted) = (read.Round, sent.Round);
+            Assert.That((round.Phase, round.Found, round.Carrier, round.Cargo, round.PointB),
+                Is.EqualTo((wanted.Phase, wanted.Found, wanted.Carrier, wanted.Cargo, wanted.PointB)));
+            Assert.That(round.Score, Is.EqualTo(wanted.Score));
+            Assert.That((round.LastWinner, round.PauseSecondsLeft), Is.EqualTo((wanted.LastWinner, wanted.PauseSecondsLeft)));
+            sent.Round.Carrier = 2;
+            Assert.That(Snapshot.Read(sent.Write()), Is.Null, "There is no such player.");
         }
 
         [Test]
@@ -150,7 +180,8 @@ namespace Afterburn.Sim.Tests
             Assert.That(read.Pitch, Is.EqualTo(sent.Pitch).Within(close));
             Assert.That(read.RightTrigger, Is.EqualTo(sent.RightTrigger).Within(close));
             Assert.That(read.LeftTrigger, Is.EqualTo(sent.LeftTrigger).Within(close));
-            Assert.That((read.Dash, read.Flip, read.ToggleEngines), Is.EqualTo((sent.Dash, sent.Flip, sent.ToggleEngines)));
+            Assert.That((read.Dash, read.Flip, read.ToggleEngines, read.DropCargo),
+                Is.EqualTo((sent.Dash, sent.Flip, sent.ToggleEngines, sent.DropCargo)));
         }
     }
 }

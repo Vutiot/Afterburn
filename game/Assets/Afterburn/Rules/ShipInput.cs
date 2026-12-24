@@ -52,6 +52,11 @@ namespace Afterburn.Rules
         public readonly bool Flip;
 
         /// <summary>
+        /// Lets go of the Cargo, for the Carrier in a match. True only in the tick of the press.
+        /// </summary>
+        public readonly bool DropCargo;
+
+        /// <summary>
         /// Asks to fly with these settings from now on, for every player and every flight model. Null, as in most
         /// ticks, leaves them as they are.
         /// </summary>
@@ -87,7 +92,7 @@ namespace Afterburn.Rules
             bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
             Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f,
             Vector2? heldTurn = null, FlightModel? chosenModel = null, FlightSettings settings = null,
-            bool flip = false)
+            bool flip = false, bool dropCargo = false)
         {
             // Limiting each axis first keeps the length computable for any finite value.
             var safe = SafeAxes(move);
@@ -108,6 +113,7 @@ namespace Afterburn.Rules
             HeldTurn = new Vector2(SafeAxis(held.X), SafeAxis(held.Y));
             ChosenModel = chosenModel >= 0 && (int)chosenModel < FlightModels.All.Count ? chosenModel : null;
             Flip = flip;
+            DropCargo = dropCargo;
         }
 
         /// <summary>For Rocket: the left stick or its keys to the side, whichever is pushed further.</summary>
@@ -132,6 +138,7 @@ namespace Afterburn.Rules
             && ToggleEngines == other.ToggleEngines && Dash == other.Dash
             && NextModel == other.NextModel && PreviousModel == other.PreviousModel
             && ToggleSpeedLimit == other.ToggleSpeedLimit && ChosenModel == other.ChosenModel && Flip == other.Flip
+            && DropCargo == other.DropCargo
             && Keys == other.Keys && Stick == other.Stick
             && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger
             && HeldTurn == other.HeldTurn && Equals(Settings, other.Settings);
@@ -140,7 +147,7 @@ namespace Afterburn.Rules
 
         public override int GetHashCode() => HashCode.Combine(
             Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
-            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel, Settings, Flip));
+            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel, Settings, Flip, DropCargo));
 
         private static Vector3 SafeAxes(Vector3 value) =>
             new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Afterburn.Rules;
 using UnityEngine;
 using Numerics = System.Numerics;
@@ -80,7 +81,8 @@ namespace Afterburn.Net
 
         private static void Write(BinaryWriter writer, in ShipInput input)
         {
-            writer.Write((byte)((input.ToggleEngines ? 1 : 0) | (input.Dash ? 2 : 0) | (input.Flip ? 4 : 0)));
+            writer.Write((byte)((input.ToggleEngines ? 1 : 0) | (input.Dash ? 2 : 0) | (input.Flip ? 4 : 0)
+                | (input.DropCargo ? 8 : 0)));
             WriteAxes(writer, input.Move);
             WriteAxis(writer, input.Yaw);
             WriteAxis(writer, input.Pitch);
@@ -108,7 +110,7 @@ namespace Afterburn.Net
             return new ShipInput(
                 move, yaw, pitch, toggleEngines: (presses & 1) != 0, dash: (presses & 2) != 0, keys: keys,
                 stick: stick, rightTrigger: rightTrigger, leftTrigger: leftTrigger, heldTurn: heldTurn,
-                flip: (presses & 4) != 0);
+                flip: (presses & 4) != 0, dropCargo: (presses & 8) != 0);
         }
 
         private static void WriteAxes(BinaryWriter writer, Numerics.Vector3 axes)
@@ -133,6 +135,8 @@ namespace Afterburn.Net
     /// </summary>
     public sealed class Snapshot
     {
+        private const byte Nobody = byte.MaxValue;
+
         public int Match;
         public long Tick;
         public FlightModel Model;
@@ -147,6 +151,9 @@ namespace Afterburn.Net
         /// <summary>For each player, the number of their newest input that the host has.</summary>
         public long[] NewestInputs = Array.Empty<long>();
 
+        /// <summary>The Cargo and the score. Null in a free flight.</summary>
+        public RoundView Round;
+
         public byte[] Write() => Packet.Write(writer =>
         {
             writer.Write(Match);
@@ -160,6 +167,9 @@ namespace Afterburn.Net
                 writer.Write(NewestInputs[player]);
                 Write(writer, Ships[player]);
             }
+            writer.Write(Round != null);
+            if (Round != null)
+                Write(writer, Round);
         });
 
         /// <summary>Null for anything that is not a snapshot.</summary>
@@ -183,6 +193,8 @@ namespace Afterburn.Net
                 snapshot.NewestInputs[player] = reader.ReadInt64();
                 snapshot.Ships[player] = ReadShip(reader);
             }
+            if (reader.ReadBoolean())
+                snapshot.Round = ReadRound(reader, players);
             return snapshot;
         });
 
@@ -241,6 +253,9 @@ namespace Afterburn.Net
                 | (ship.Flipping ? 8 : 0)));
             writer.Write(ship.Thrust);
             writer.Write(ship.DashSecondsLeft);
+            writer.Write(ship.Hull);
+            writer.Write(ship.ReturnSecondsLeft);
+            writer.Write(ship.Returns);
         }
 
         private static ShipState ReadShip(BinaryReader reader)
@@ -259,7 +274,51 @@ namespace Afterburn.Net
             ship.Flipping = (signs & 8) != 0;
             ship.Thrust = ReadFinite(reader);
             ship.DashSecondsLeft = ReadFinite(reader);
+            ship.Hull = ReadFinite(reader);
+            ship.ReturnSecondsLeft = ReadFinite(reader);
+            ship.Returns = reader.ReadByte();
             return ship;
+        }
+
+        private static void Write(BinaryWriter writer, RoundView round)
+        {
+            writer.Write((byte)round.Phase);
+            writer.Write(round.Found);
+            WriteId(writer, round.Carrier);
+            Write(writer, round.Cargo);
+            Write(writer, round.PointB);
+            writer.Write((byte)round.Score.Length);
+            foreach (var won in round.Score)
+                writer.Write((byte)won);
+            WriteId(writer, round.LastWinner);
+            writer.Write(round.PauseSecondsLeft);
+        }
+
+        private static RoundView ReadRound(BinaryReader reader, int players)
+        {
+            var round = new RoundView
+            {
+                Phase = (RoundPhase)reader.ReadByte(),
+                Found = reader.ReadBoolean(),
+                Carrier = ReadId(reader, players),
+                Cargo = ReadVector(reader),
+                PointB = ReadVector(reader),
+                Score = reader.ReadBytes(reader.ReadByte()).Select(won => (int)won).ToArray(),
+            };
+            round.LastWinner = ReadId(reader, round.Score.Length);
+            round.PauseSecondsLeft = ReadFinite(reader);
+            if (round.Phase > RoundPhase.MatchOver)
+                throw new InvalidDataException();
+            return round;
+        }
+
+        /// <summary>Of a player or a team.</summary>
+        private static void WriteId(BinaryWriter writer, int? id) => writer.Write((byte)(id ?? Nobody));
+
+        private static int? ReadId(BinaryReader reader, int count)
+        {
+            var id = reader.ReadByte();
+            return id == Nobody ? null : id < count ? id : throw new InvalidDataException();
         }
 
         private static void Write(BinaryWriter writer, Vector3 value)

@@ -3,6 +3,7 @@ using Afterburn.Net;
 using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Afterburn.Client
 {
@@ -26,10 +27,14 @@ namespace Afterburn.Client
         private FlightComparison comparison;
         private PlayerMarkers playerMarkers;
         private MultiplayerPanel multiplayerPanel;
+        private CargoView cargoView;
+        private RoundDisplay roundDisplay;
+        private Explosion explosionPrefab;
 
         // Only for the host, who chooses them for everyone.
         private SettingsPanel settingsPanel;
         private ArenaChoice arenaChoice;
+        private InputAction rematch;
 
         // From one arena of a session to the next: only the place changes, not how the players chose to fly.
         private static bool mouseSteers;
@@ -41,6 +46,9 @@ namespace Afterburn.Client
 
         /// <summary>One per player, as they are shown now.</summary>
         public ShipState[] Ships => ships;
+
+        /// <summary>The Cargo and the score, as they are shown now. Null in a free flight or before the first tick.</summary>
+        public RoundView Round => host != null ? RoundView.Of(host.Simulation) : guest.Round;
 
         /// <summary>Whether the game runs, so whether every player is here.</summary>
         public bool HasBegun => host != null ? host.EveryoneIsHere : guest.HasBegun;
@@ -57,6 +65,9 @@ namespace Afterburn.Client
             display = new PilotDisplay(
                 followCamera, parts.FlightStatus, comparison, gameObject.AddComponent<TravelMarker>());
             playerMarkers = gameObject.AddComponent<PlayerMarkers>();
+            cargoView = Instantiate(parts.CargoViewPrefab);
+            roundDisplay = gameObject.AddComponent<RoundDisplay>();
+            explosionPrefab = parts.ExplosionPrefab;
             if (session.IsHost)
                 Host(parts, starts);
             else
@@ -67,7 +78,7 @@ namespace Afterburn.Client
             multiplayerPanel.Begin(parts.ControlsAsset, controls, multiplayer, setup.Arena, setup.Tuning, settingsPanel);
             ships = starts.Select(start => new ShipState
             {
-                Position = start.position, Rotation = start.rotation, EnginesOn = true,
+                Position = start.position, Rotation = start.rotation, EnginesOn = true, Hull = 1f,
             }).ToArray();
             views = setup.Teams.Select(team => Instantiate(parts.ShipViewOf(team))).ToArray();
             for (var player = 0; player < views.Length; player++)
@@ -78,8 +89,12 @@ namespace Afterburn.Client
         private void Host(SoloFlight.Parts parts, Pose[] starts)
         {
             var bodies = starts.Select(start => Instantiate(parts.ShipPrefab, start.position, start.rotation)).ToArray();
+            // Another order in every match, or the players would soon know where to look.
+            var routes = CargoRoutes.Of(FindObjectsByType<PointA>(), FindObjectsByType<PointB>())
+                .Shuffled(new System.Random());
             var simulation = new MatchSimulation(
-                gameObject.scene.GetPhysicsScene(), parts.Tuning.BeginPlay(), bodies, chosen?.model ?? FlightModels.Reference);
+                gameObject.scene.GetPhysicsScene(), parts.Tuning.BeginPlay(), bodies, chosen?.model ?? FlightModels.Reference,
+                routes.Length > 0 ? new MatchPlan(setup.Teams, routes) : null);
             host = new HostMatch(simulation, setup.Match);
             values = simulation.Tuning;
             session.InputArrived += host.Receive;
@@ -87,6 +102,8 @@ namespace Afterburn.Client
             settingsPanel.Begin(parts.ControlsAsset, controls, simulation, comparison);
             arenaChoice = gameObject.AddComponent<ArenaChoice>();
             arenaChoice.Begin(parts.ControlsAsset, values.Display, setup.Arena);
+            rematch = parts.ControlsAsset.FindAction("Rematch", throwIfNotFound: true).Clone();
+            rematch.Enable();
         }
 
         private void Join()
@@ -126,6 +143,12 @@ namespace Afterburn.Client
                     session.ChangeArena(arena);
                     return false;
                 }
+                if (rematch.WasPressedThisFrame() && !multiplayerPanel.IsOpen
+                    && host.Simulation.Rounds is { Phase: RoundPhase.MatchOver })
+                {
+                    session.ChangeArena(setup.Arena);
+                    return false;
+                }
             }
             if (!busy && !clicked)
             {
@@ -161,11 +184,8 @@ namespace Afterburn.Client
                     host.Step(input);
                     input = input.WithoutPresses();
                     for (var player = 0; player < ships.Length; player++)
-                    {
-                        ships[player] = ShipState.Of(simulation, player);
-                        views[player].Record(ships[player]);
-                    }
-                    Record();
+                        Record(player, ShipState.Of(simulation, player));
+                    RecordSpeed();
                 }
             }
             else
@@ -173,11 +193,11 @@ namespace Afterburn.Client
                 // What the player adjusted last time must not get lost while the game waits.
                 if (input.Settings != null)
                     controls.AskFor(input.Settings);
-                Record();
+                RecordSpeed();
             }
             session.SendSnapshot(host.Describe());
 
-            void Record() => comparison.Record(
+            void RecordSpeed() => comparison.Record(
                 simulation.Model, simulation.SpeedLimitOn, ships[0].Velocity.magnitude, values.Display);
         }
 
@@ -198,13 +218,27 @@ namespace Afterburn.Client
             if (guest.HasBegun)
             {
                 for (var player = 0; player < ships.Length; player++)
-                {
-                    ships[player] = guest.ShipOf(player);
-                    views[player].Record(ships[player]);
-                }
+                    Record(player, guest.ShipOf(player));
             }
             comparison.Record(
                 guest.Model, guest.SpeedLimitOn, ships[setup.Player].Velocity.magnitude, values.Display);
+        }
+
+        private void Record(int player, in ShipState ship)
+        {
+            var (view, before) = (views[player], ships[player]);
+            ships[player] = ship;
+            view.gameObject.SetActive(!ship.Destroyed);
+            if (ship.Destroyed && !before.Destroyed)
+                Instantiate(explosionPrefab, ship.Position, Quaternion.identity);
+            if (ship.Returns == before.Returns)
+            {
+                view.Record(ship);
+                return;
+            }
+            view.Place(ship);
+            if (player == setup.Player)
+                followCamera.Snap(view.transform, values.Camera);
         }
 
         private void Show(float seconds)
@@ -217,16 +251,40 @@ namespace Afterburn.Client
             var own = views[setup.Player];
             display.ShowAround(own, ships[setup.Player], values, model, seconds, controls.MouseCaptured);
 
+            var round = Round;
+            var screen = new Vector2(Screen.width, Screen.height);
+            cargoView.Show(
+                round, round?.Carrier is int carrier ? views[carrier].transform : null, values.Round, seconds);
+            roundDisplay.enabled = !multiplayerPanel.IsOpen;
+            roundDisplay.Show(
+                round, ships[setup.Player], setup.Player, setup.Teams, host != null,
+                multiplayerPanel.LayoutFor(screen).Label.yMin / screen.y, values.Display);
+            Mark(round, own.transform.position);
+        }
+
+        private void Mark(RoundView round, Vector3 own)
+        {
             playerMarkers.Begin(values.Display);
+            var view = followCamera.View;
+            if (round != null)
+            {
+                // Until somebody finds the Cargo, nothing may help to find it.
+                if (!round.Found || round.Phase != RoundPhase.Hunt)
+                    return;
+                playerMarkers.Add(view, own, round.PointB, "Livraison ", ScreenDrawing.Cargo);
+                if (round.Carrier is not int carrier)
+                    playerMarkers.Add(view, own, round.Cargo, "Marchandise ", ScreenDrawing.Cargo);
+                else if (carrier != setup.Player)
+                    playerMarkers.AddShip(view, own, views[carrier].transform.position, "Porteur ", setup.Teams[carrier]);
+                return;
+            }
             if (!values.Network.ShowsPlayers)
                 return;
             for (var player = 0; player < views.Length; player++)
             {
                 if (player != setup.Player)
                 {
-                    playerMarkers.Add(
-                        followCamera.View, own.transform.position, views[player].transform.position,
-                        setup.Teams[player]);
+                    playerMarkers.AddShip(view, own, views[player].transform.position, "", setup.Teams[player]);
                 }
             }
         }
@@ -240,6 +298,7 @@ namespace Afterburn.Client
             // An open panel has the mouse, and gives it back first. Both are null when Begin did not get that far.
             multiplayerPanel?.Close();
             settingsPanel?.Close();
+            rematch?.Dispose();
             // Another match of the same session comes next, or none.
             var goesOn = session != null && session.Setup != null;
             mouseSteers = goesOn && controls != null && controls.MouseCaptured;

@@ -20,7 +20,7 @@ Nothing here has been opened in Unity yet. The models were only checked by impor
 | `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume |
 | `Collider_Walls` | Walls, rocks, wrecks |
 | `Collider_Floor` | The deadly floor: lava or storm |
-| `Collider_Limit` | Wrecks only: the invisible edge of the arena, 660 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m |
+| `Collider_Limit` | Wrecks only: the invisible edge of the arena, 660 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m. Hitting it costs no Hull |
 | `PointA_1` to `PointA_6` | Hidden cargo spots. The wrecks also have `PointA_7` and `PointA_8`, on the upper and lower floors of the giant wreck in the middle |
 | `PointB_1`, `PointB_2` | Delivery points |
 | `TeamStart_1`, `TeamStart_2` | Orange and blue starts, equally far from every point above (gap of 2.5% at most) |

@@ -143,6 +143,8 @@ namespace Afterburn.Arenas.Editor
                     part.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
                     if (part.name == "Collider_Floor")
                         part.AddComponent<ArenaFloor>();
+                    if (part.name == "Collider_Limit")
+                        part.AddComponent<ArenaLimit>();
                     Object.DestroyImmediate(renderer);
                     Object.DestroyImmediate(filter);
                     continue;

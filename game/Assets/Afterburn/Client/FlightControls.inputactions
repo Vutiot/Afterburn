@@ -141,6 +141,24 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "DropCargo",
+                    "type": "Button",
+                    "id": "3f1c2a56-8d0e-4b7a-9c41-6e2b7d90a1c3",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Rematch",
+                    "type": "Button",
+                    "id": "a94e6b12-57c3-4d8f-8b0a-1c7f3e5d2b68",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "NextModel",
                     "type": "Button",
                     "id": "38f8154a-4520-545f-a3ce-e8d5fc607376",
@@ -601,6 +619,50 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Flip",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "5b0d7f3a-2c94-4e16-a8d7-90f1b3c6e245",
+                    "path": "<Gamepad>/buttonEast",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "DropCargo",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c7e2419d-6f8b-4a30-b5c1-2d9e8f7a6b01",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "DropCargo",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "18a6c5e4-d3b2-4f91-8e70-a5b4c3d2e1f0",
+                    "path": "<Gamepad>/buttonEast",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Rematch",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e2d1c0bf-a998-4877-9665-54433221100f",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Rematch",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
