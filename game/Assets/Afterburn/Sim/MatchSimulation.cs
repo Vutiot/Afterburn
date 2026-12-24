@@ -12,10 +12,12 @@ namespace Afterburn.Sim
     public sealed class MatchSimulation
     {
         private readonly PhysicsScene physics;
-        private readonly GameTuningData tuning;
+        private readonly GameTuningData originals;
+        private readonly GameTuningData tuning = new GameTuningData();
         private readonly ShipBody[] ships;
         private readonly Vector3[] before;
         private readonly MatchState match;
+        private int changesSeen;
 
         /// <param name="ships">One per player; a player's ID is the index.</param>
         /// <param name="model">How every Ship flies at first.</param>
@@ -31,12 +33,13 @@ namespace Afterburn.Sim
                 throw new ArgumentException(problem, nameof(tuning));
 
             this.physics = physics;
-            this.tuning = tuning;
+            originals = tuning;
             this.ships = new ShipBody[ships.Count];
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
             before = new Vector3[ships.Count];
-            match = new MatchState(ships.Count, tuning, model);
+            match = new MatchState(ships.Count, this.tuning, model);
+            Tune();
             TickSeconds = 1f / tuning.TicksPerSecond;
             StartToFly();
         }
@@ -44,6 +47,18 @@ namespace Afterburn.Sim
         public long Tick { get; private set; }
         public float TickSeconds { get; }
         public IReadOnlyList<ShipBody> Ships => ships;
+
+        /// <summary>
+        /// The values of this moment: the originals, with what the players adjusted for the flight model in use. It
+        /// stays the same object, and only Step changes it.
+        /// </summary>
+        public GameTuningData Tuning => tuning;
+
+        /// <summary>The values this game was given. No player changes them.</summary>
+        public GameTuningData Originals => originals;
+
+        /// <summary>What the players adjusted. They change it with their input.</summary>
+        public FlightSettings Settings => match.Settings;
 
         /// <summary>How every Ship flies now. Players change it with their input.</summary>
         public FlightModel Model => match.Model;
@@ -85,11 +100,35 @@ namespace Afterburn.Sim
         /// <summary>Applies what the players ask for all of them, before anything flies.</summary>
         private void Switch(IReadOnlyList<ShipInput> inputs)
         {
-            var before = match.Model;
+            var (model, settings, cruise) = (match.Model, match.Settings, CruiseSpeed);
             foreach (var input in inputs)
                 match.Switch(input);
-            if (match.Model != before)
+            if (match.Model != model || match.Settings != settings || originals.Changes != changesSeen)
+            {
+                Tune();
+                if (CruiseSpeed < cruise)
+                    match.LowerDashSpeed(cruise - CruiseSpeed);
+            }
+            if (match.Model != model)
                 StartToFly();
+        }
+
+        private float CruiseSpeed => FlightModels.Of(match.Model).Tuning(tuning).MaxSpeed;
+
+        /// <summary>
+        /// Starts from the originals each time, so nothing adds up, and each flight model gets its own values.
+        /// </summary>
+        private void Tune()
+        {
+            GameTuning.Copy(originals, tuning);
+            changesSeen = originals.Changes;
+            match.Settings.ApplyTo(tuning, match.Model);
+            var problem = tuning.FindProblem();
+            if (problem == null)
+                return;
+            // The sliders allow for the originals of today, but those can change.
+            Debug.LogWarning($"The game leaves out the settings for {match.Model}. {problem}");
+            GameTuning.Copy(originals, tuning);
         }
 
         private void StartToFly()

@@ -24,10 +24,11 @@ namespace Afterburn.Client
         private ShipView shipView;
         private FlightComparison comparison;
         private TravelMarker travelMarker;
+        private SettingsPanel settingsPanel;
         private ArenaChoice arenaChoice;
 
         // From one arena to the next: only the place changes, not how the player chose to fly.
-        private static (FlightModel model, bool speedLimitOn)? chosen;
+        private static (FlightModel model, bool speedLimitOn, bool mouseSteers)? chosen;
 
         public MatchSimulation Simulation => simulation;
 
@@ -35,49 +36,57 @@ namespace Afterburn.Client
         {
             // Update must not run with half a set-up, for instance when the simulation refuses the tuning.
             enabled = false;
-            values = tuning.BeginPlay();
             var start = FindObjectsByType<TeamStart>().OrderBy(marker => marker.TeamId).First().transform;
             var ship = Instantiate(shipPrefab, start.position, start.rotation);
             simulation = new MatchSimulation(
-                gameObject.scene.GetPhysicsScene(), values, new[] { ship }, FlightModels.Reference);
-            ChooseAgain();
+                gameObject.scene.GetPhysicsScene(), tuning.BeginPlay(), new[] { ship }, FlightModels.Reference);
+            // The same values as the game, so with what the player adjusted.
+            values = simulation.Tuning;
             controls = new PlayerControls(controlsAsset);
+            ChooseAgain();
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
             followCamera.Snap(shipView.transform, values.Camera);
             comparison = gameObject.AddComponent<FlightComparison>();
             travelMarker = gameObject.AddComponent<TravelMarker>();
+            settingsPanel = gameObject.AddComponent<SettingsPanel>();
+            settingsPanel.Begin(controlsAsset, controls, simulation, comparison);
             arenaChoice = gameObject.AddComponent<ArenaChoice>();
             arenaChoice.Begin(controlsAsset, values.Display, gameObject.scene.path);
             enabled = true;
         }
 
-        /// <summary>Flies like before the change of arena, if there was one.</summary>
+        /// <summary>Flies like before the change of arena, if there was one. SavedSettings keeps the sliders.</summary>
         private void ChooseAgain()
         {
-            if (chosen is var (model, speedLimitOn))
+            if (chosen is var (model, speedLimitOn, mouseSteers))
             {
                 simulation.Step(new[]
                 {
                     new ShipInput(default, toggleSpeedLimit: simulation.SpeedLimitOn != speedLimitOn, chosenModel: model),
                 });
+                controls.MouseCaptured = mouseSteers;
             }
             chosen = null;
         }
 
         private void Update()
         {
-            if (arenaChoice.Read(controls.MouseCaptured, out var clicked) is string arena)
+            var busy = settingsPanel.Read();
+            if (arenaChoice.Read(busy || controls.MouseCaptured, out var clicked) is string arena)
             {
-                chosen = (simulation.Model, simulation.SpeedLimitOn);
+                chosen = (simulation.Model, simulation.SpeedLimitOn, controls.MouseCaptured);
                 SceneManager.LoadScene(arena);
                 return;
             }
-            if (!clicked)
-                controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton);
+            if (!busy && !clicked)
+                controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton, !settingsPanel.IsOpen);
             if (controls.TakeControlsListToggle())
+            {
                 comparison.ToggleControls();
+                settingsPanel.Close();
+            }
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.

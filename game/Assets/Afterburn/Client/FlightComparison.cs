@@ -37,7 +37,10 @@ namespace Afterburn.Client
         /// <summary>In pixels from the bottom left of the screen, like the mouse.</summary>
         public Rect SpeedLimitButton => Layout == null ? default : FromBottom(Layout.SpeedLimitButton);
 
-        public bool ShowsControls => keepsControls || controlsSecondsLeft > 0f;
+        /// <summary>For as long as another panel needs the place of the list of controls.</summary>
+        public bool HidesControls { get; set; }
+
+        public bool ShowsControls => !HidesControls && (keepsControls || controlsSecondsLeft > 0f);
 
         /// <summary>Since the last switch of the flight model or the speed limit.</summary>
         public float HighestSpeed => highestSpeed;

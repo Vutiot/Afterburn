@@ -225,7 +225,7 @@ namespace Afterburn.Sim.Tests
             return layout;
         }
 
-        private static ScreenDrawing Status(FlightModel model, Vector2 screen, bool supersonic = true) =>
+        internal static ScreenDrawing Status(FlightModel model, Vector2 screen, bool supersonic = true) =>
             FlightStatus.Draw(
                 screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, supersonic, Tuning);
 
@@ -240,18 +240,23 @@ namespace Afterburn.Sim.Tests
             screen.x / 2f - 0.11f * screen.y, 0.52f * screen.y, screen.x / 2f + 0.11f * screen.y, 0.68f * screen.y);
 
         /// <summary>The part of its place that a text really covers.</summary>
-        private static Rect Ink(ScreenDrawing.Text text)
+        internal static Rect Ink(ScreenDrawing.Text text)
         {
             var size = ScreenDrawing.Measure(text.Words, text.FontSize);
-            var left = text.Anchor == TextAnchor.MiddleLeft ? text.Place.x : text.Place.center.x - size.x / 2f;
+            var left = text.Anchor switch
+            {
+                TextAnchor.MiddleLeft => text.Place.x,
+                TextAnchor.MiddleRight => text.Place.xMax - size.x,
+                _ => text.Place.center.x - size.x / 2f,
+            };
             return new Rect(left, text.Place.center.y - size.y / 2f, size.x, size.y);
         }
 
-        private static bool Overlap(Rect one, Rect other) =>
+        internal static bool Overlap(Rect one, Rect other) =>
             Mathf.Min(one.xMax, other.xMax) - Mathf.Max(one.xMin, other.xMin) > Tolerance
             && Mathf.Min(one.yMax, other.yMax) - Mathf.Max(one.yMin, other.yMin) > Tolerance;
 
-        private static void AssertInside(Rect place, Vector2 screen, string what)
+        internal static void AssertInside(Rect place, Vector2 screen, string what)
         {
             Assert.That(place.xMin, Is.GreaterThanOrEqualTo(0f), what);
             Assert.That(place.yMin, Is.GreaterThanOrEqualTo(0f), what);

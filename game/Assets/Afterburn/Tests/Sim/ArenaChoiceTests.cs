@@ -104,7 +104,8 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void RowIsReadableAndCoversNothing(
-            [ValueSource(nameof(Sizes))] Vector2 screen, [ValueSource(nameof(Models))] FlightModel model)
+            [ValueSource(nameof(Sizes))] Vector2 screen, [ValueSource(nameof(Models))] FlightModel model,
+            [Values] bool sliders)
         {
             var (drawing, _) = ArenaChoice.Draw(screen, Mine, Tuning);
             Assert.That(drawing.Texts.Select(text => text.Words),
@@ -116,7 +117,10 @@ namespace Afterburn.Sim.Tests
                 Assert.That(text.FontSize, Is.GreaterThanOrEqualTo(8), text.Words);
             }
 
-            var others = new FlightComparisonLayout(screen, Tuning, model, true, 200f, true, true).Drawing.Boxes
+            var above = new FlightComparisonLayout(screen, Tuning, model, true, 200f, true, !sliders);
+            var panel = new SettingsPanelLayout(
+                above, Tuning, sliders, model, FlightSettings.None, FlightWorld.Tuning, copied: false);
+            var others = above.Drawing.Boxes.Concat(panel.Drawing.Boxes)
                 .Concat(FlightStatus.Draw(screen, false, 1.98f, true, true, Tuning).Boxes).Select(box => box.place)
                 .Append(ScreenLayoutTests.Ship(screen)).ToArray();
             foreach (var (place, _) in drawing.Boxes)
