@@ -20,6 +20,7 @@ namespace Afterburn.Arenas.Editor
             ["NeonViolet"] = new Color(1.04f, 0.19f, 1.9f),
             ["NeonOrange"] = new Color(1.9f, 0.323f, 0.0285f),
             ["NeonBlue"] = new Color(0.038f, 0.304f, 1.9f),
+            ["NeonRed"] = new Color(1.9f, 0.038f, 0.095f),
             ["Lava"] = new Color(1.6f, 0.16f, 0.048f),
         };
 
