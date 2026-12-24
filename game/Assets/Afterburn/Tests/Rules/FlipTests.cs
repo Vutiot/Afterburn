@@ -18,6 +18,9 @@ namespace Afterburn.Rules.Tests
         [TestCase(0.2f, -0.2f, -1f, 0f)]
         [TestCase(0.8f, -0.5f, 0f, -1f)]
         [TestCase(0.5f, -0.8f, 1f, 0f)]
+        // W, with A or D. A player also holds W just to push.
+        [TestCase(1f, 1f, 0f, -1f)]
+        [TestCase(-1f, 1f, 0f, 1f)]
         public void StickChoosesTheDirection(float side, float front, float nose, float wing)
         {
             var flip = new Flip(new ShipInput(new Vector3(side, 0f, front)), Quaternion.Identity, LeastSteering);

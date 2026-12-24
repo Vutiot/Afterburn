@@ -98,7 +98,7 @@ namespace Afterburn.Client
         {
             FlightModel.Hover => "Vif : il s'arrête dès qu'on lâche",
             FlightModel.SixAxis => "Inertie : il glisse et dérive",
-            FlightModel.Rocket => "Boucles et tonneaux, flip avec A / F",
+            FlightModel.Rocket => "Boucles, tonneaux et flip (manette A, clavier F)",
             FlightModel.GripDrift => "Il suit son nez, drift avec LT / Maj",
             _ => throw new ArgumentOutOfRangeException(nameof(model)),
         };

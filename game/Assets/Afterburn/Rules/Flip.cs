@@ -17,14 +17,15 @@ namespace Afterburn.Rules
 
         /// <param name="steering">
         /// Its Move is the direction: the nose goes down first to the front and up first to the back, and to a
-        /// side the Ship rolls. The strongest one counts, and without any it is the front.
+        /// side the Ship rolls. The strongest one counts, and without any it is the front. Two keys are equally
+        /// strong, and then the side counts, because the ones to the front and back also push and brake.
         /// </param>
         /// <param name="leastSteering">How far the player must steer to choose, from 0 to 1.</param>
         public Flip(in ShipInput steering, Quaternion rotation, float leastSteering)
         {
             Home = rotation;
             var (side, front) = (steering.Move.X, steering.Move.Z);
-            if (MathF.Abs(side) > MathF.Abs(front) && MathF.Abs(side) >= leastSteering)
+            if (MathF.Abs(side) >= MathF.Abs(front) && MathF.Abs(side) >= leastSteering)
                 axis = side > 0f ? -Vector3.UnitZ : Vector3.UnitZ;
             else
                 axis = front <= -leastSteering ? -Vector3.UnitX : Vector3.UnitX;
