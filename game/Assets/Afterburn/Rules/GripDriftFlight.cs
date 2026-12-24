@@ -203,8 +203,8 @@ namespace Afterburn.Rules
                 return "BestTurnSpeed must be between 0 and MaxSpeed.";
             if (!AllAboveZero(TurnAtRest, TurnAtMaxSpeed, DriftTurn))
                 return "TurnAtRest, TurnAtMaxSpeed and DriftTurn must be above 0.";
-            if (!(TurnFalloff >= 0f && float.IsFinite(TurnFalloff)))
-                return "TurnFalloff must be at least 0.";
+            if (!(TurnFalloff >= 0f && TurnFalloff <= 2f))
+                return "TurnFalloff must be from 0 to 2, or a fast Ship could not turn any more.";
             if (!float.IsFinite(BankAngle))
                 return "BankAngle must be a normal number.";
             return FindDashKeptProblem(DashKept)
