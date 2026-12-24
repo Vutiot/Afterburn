@@ -22,10 +22,22 @@ namespace Afterburn.Sim.Tests
         public void OnlyADashMakesAShipSupersonicAndPushingKeepsItSo([ValueSource(nameof(Models))] FlightModel model)
         {
             using var world = new FlightWorld(model: model);
-            world.Run(Push, 3f, () => Assert.That(world.Simulation.IsSupersonic(0), Is.False));
+            world.Run(Push, 3f, AssertSlow);
+            // A dive with the Engines cut is fast, but none of its speed is left for the next one.
+            for (var dive = 0; dive < 6; dive++)
+            {
+                world.Step(new ShipInput(default, toggleEngines: true));
+                world.Run(ShipInput.None, 2f, AssertSlow);
+                world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), toggleEngines: true));
+                world.Run(Push, 1f, AssertSlow);
+                Assert.That(world.Ship.Velocity.magnitude,
+                    Is.LessThan(FlightModels.Of(model).Tuning(Tuning).MaxSpeed + 1f), $"Dive {dive}.");
+            }
             world.Step(Dash);
             Assert.That(world.Simulation.IsSupersonic(0), Is.True, "It shows in the tick of the Dash.");
             world.Run(Push, 5f, () => Assert.That(world.Simulation.IsSupersonic(0), Is.True));
+
+            void AssertSlow() => Assert.That(world.Simulation.IsSupersonic(0), Is.False);
         }
 
         [Test]

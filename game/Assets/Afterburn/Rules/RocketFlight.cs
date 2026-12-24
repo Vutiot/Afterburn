@@ -47,7 +47,7 @@ namespace Afterburn.Rules
             // Pushing forward keeps it, as far as the nose points along the movement.
             next += KeptSpeed.Correction(
                 ship.Velocity, next, FlightMath.Along(nose * (forward - reverse), ship.Velocity),
-                tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
             return (next - ship.Velocity) / tickSeconds;
         }
 

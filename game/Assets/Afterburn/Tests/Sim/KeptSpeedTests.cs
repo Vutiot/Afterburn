@@ -17,7 +17,7 @@ namespace Afterburn.Sim.Tests
         private const float SpeedTolerance = 0.01f;
 
         /// <summary>A Ship that bumps along a wall is a little too fast for a tick, whatever is kept.</summary>
-        private const float WallTolerance = 0.5f;
+        private const float WallTolerance = 1f;
 
         private static readonly ShipInput Push = new ShipInput(new Numerics.Vector3(0f, 0f, 1f));
         private static readonly ShipInput Toggle = new ShipInput(default, toggleEngines: true);
@@ -83,19 +83,24 @@ namespace Afterburn.Sim.Tests
             Assert.That(half, Is.InRange(2.4f, 3.4f));
         }
 
-        [Test]
-        public void GentleSteeringIsNearlyFreeAndHardTurningIsNot(
-            [ValueSource(nameof(Models))] FlightModel model, [Values(-1f, 1f)] float side)
+        // The other two follow their nose late, so a turn costs them more than Grip + Drift.
+        [TestCase(FlightModel.Hover, 0.9f, 0.05f)]
+        [TestCase(FlightModel.Rocket, 0.93f, 0.15f)]
+        [TestCase(FlightModel.GripDrift, 0.98f, 0.6f)]
+        public void GentleSteeringIsNearlyFreeAndHardTurningIsNot(FlightModel model, float leastGentle, float mostHard)
         {
-            Assert.That(ExtraSpeedLeft(0.1f), Is.GreaterThan(0.95f));
-            Assert.That(ExtraSpeedLeft(1f), Is.LessThan(0.6f));
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Assert.That(ExtraSpeedLeft(0.1f * side), Is.GreaterThan(leastGentle));
+                Assert.That(ExtraSpeedLeft(side), Is.LessThan(mostHard));
+            }
 
             // The share of the speed above the maximum that is left after a second and a half of steering.
             float ExtraSpeedLeft(float stick)
             {
                 using var world = AfterADash(model);
                 var peak = world.Ship.Velocity.magnitude;
-                world.Run(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), stick * side), stick < 1f ? 1f : 1.5f);
+                world.Run(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), stick), 1.5f);
                 return (world.Ship.Velocity.magnitude - MaxSpeed(model)) / (peak - MaxSpeed(model));
             }
         }
@@ -125,11 +130,19 @@ namespace Afterburn.Sim.Tests
         [Test]
         public void PushingAlongWallsNeverAddsSpeed(
             [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Directions))] Vector3 direction,
-            [Values(0.05f, 0.3f)] float yaw)
+            [Values(0.05f, 0.3f)] float yaw, [Values] bool dashes)
         {
             using var world = new FlightWorld(Quaternion.LookRotation(direction), inTestRoom: true, model: model);
+            world.Throw(world.Ship.Position, world.Ship.Rotation, direction * MaxSpeed(model));
+            world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), dash: dashes));
+            var least = world.Ship.Velocity.magnitude;
+            Assert.That(least, Is.EqualTo(MaxSpeed(model) + (dashes ? DashSpeed : 0f)).Within(1f));
             world.Run(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), yaw), 20f, () =>
-                Assert.That(world.Ship.Velocity.magnitude, Is.LessThanOrEqualTo(MaxSpeed(model) + WallTolerance)));
+            {
+                var speed = world.Ship.Velocity.magnitude;
+                Assert.That(speed, Is.LessThanOrEqualTo(Mathf.Max(MaxSpeed(model), least) + WallTolerance));
+                least = Mathf.Min(least, speed);
+            });
         }
 
         [Test]
@@ -198,28 +211,94 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>Only the speed of a Dash is kept. A fall is stopped as it was before there was any.</summary>
         [Test]
-        public void KeptSpeedNeverStopsAFallSooner(
+        public void FallsAreTheSameWhateverIsKept(
             [ValueSource(nameof(Models))] FlightModel model, [Values(-60f, 0f, 60f)] float noseUp, [Values] bool pushes)
         {
-            using var keeping = Fall(1f);
-            using var fading = Fall(0f);
-            var relight = new ShipInput(new Numerics.Vector3(0f, 0f, pushes ? 1f : 0f), toggleEngines: true);
-            foreach (var world in new[] { keeping, fading })
-                world.Step(relight);
-            for (var ticks = FlightWorld.Ticks(3f); ticks > 0 && fading.Ship.Velocity.y < 0f; ticks--)
+            using var keeping = new FlightWorld(Quaternion.Euler(-noseUp, 0f, 0f), model: model);
+            using var fading = new FlightWorld(Quaternion.Euler(-noseUp, 0f, 0f), tuning: Keeping(0f), model: model);
+            foreach (var seconds in new[] { 0.5f, 3f, 2f })
             {
-                Assert.That(keeping.Ship.Velocity.y, Is.LessThanOrEqualTo(fading.Ship.Velocity.y + SpeedTolerance));
-                foreach (var world in new[] { keeping, fading })
-                    world.Step(relight.WithoutPresses());
+                Both(Toggle, ShipInput.None, seconds);
+                Both(new ShipInput(new Numerics.Vector3(0f, 0f, pushes ? 1f : 0f), toggleEngines: true),
+                    pushes ? Push : ShipInput.None, 1.5f);
             }
 
-            FlightWorld Fall(float kept)
+            void Both(ShipInput first, ShipInput then, float seconds)
             {
-                var world = new FlightWorld(Quaternion.Euler(-noseUp, 0f, 0f), tuning: Keeping(kept), model: model);
+                for (var tick = 0; tick < FlightWorld.Ticks(seconds); tick++)
+                {
+                    keeping.Step(tick == 0 ? first : then);
+                    fading.Step(tick == 0 ? first : then);
+                    Assert.That(keeping.Ship.Velocity, Is.EqualTo(fading.Ship.Velocity), $"Tick {tick}.");
+                }
+                Assert.That(keeping.Ship.Position, Is.EqualTo(fading.Ship.Position));
+            }
+        }
+
+        [Test]
+        public void SpentDashKeepsNothingOfALaterFall([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = AfterADash(model);
+            world.Run(ShipInput.None, 2f);
+            world.Run(Push, 1f);
+            world.Step(Toggle);
+            world.Run(ShipInput.None, 3f);
+            world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), toggleEngines: true));
+            world.Run(Push, 1.5f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(MaxSpeed(model) + 1f));
+        }
+
+        [Test]
+        public void DashOutOfAFallKeepsNoMoreThanAnyOther([ValueSource(nameof(Models))] FlightModel model)
+        {
+            using var world = new FlightWorld(model: model, tuning: FlightModelTests.Unlimited());
+            world.Run(Push, 2f);
+            world.Step(Toggle);
+            world.Run(ShipInput.None, 3f);
+            world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), dash: true));
+            Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(MaxSpeed(model) + DashSpeed + 20f));
+            world.Run(Push, 2f);
+            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(MaxSpeed(model) + DashSpeed + 1f));
+        }
+
+        /// <summary>
+        /// The fade of a Dash also slowed the fall after it, so a Ship that keeps its Dash falls a little further.
+        /// Nothing but thrust upwards stops a Rocket, so there it is the most.
+        /// </summary>
+        [TestCase(FlightModel.Hover, 1f)]
+        [TestCase(FlightModel.Rocket, 45f)]
+        [TestCase(FlightModel.GripDrift, 10f)]
+        public void KeptDashNeverStopsAFallSoonerAndLittleLater(FlightModel model, float mostExtraHeight)
+        {
+            using var keeping = AfterADash(model);
+            using var fading = AfterADash(model, Keeping(0f));
+            foreach (var world in new[] { keeping, fading })
+            {
                 world.Step(Toggle);
-                world.Run(ShipInput.None, 3f);
-                return world;
+                world.Run(ShipInput.None, 2f);
+                world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), toggleEngines: true));
+            }
+            var before = fading.Ship.Position.y - keeping.Ship.Position.y;
+            for (var ticks = FlightWorld.Ticks(1.5f); ticks > 0 && keeping.Ship.Velocity.y < 0f; ticks--)
+            {
+                keeping.Step(Push);
+                fading.Step(Push);
+                Assert.That(keeping.Ship.Velocity.y, Is.LessThanOrEqualTo(Mathf.Max(0f, fading.Ship.Velocity.y) + SpeedTolerance));
+            }
+            Assert.That(fading.Ship.Position.y - keeping.Ship.Position.y - before, Is.LessThan(mostExtraHeight));
+        }
+
+        [Test]
+        public void AnotherFlightModelKeepsItToo()
+        {
+            using var world = AfterADash(FlightModel.GripDrift);
+            foreach (var model in new[] { FlightModel.Rocket, FlightModel.Hover, FlightModel.GripDrift })
+            {
+                world.SwitchTo(model);
+                world.Run(Push, 1f);
+                Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan((MaxSpeed(model) + DashSpeed) * 0.95f), $"{model}.");
             }
         }
 

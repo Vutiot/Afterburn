@@ -37,6 +37,16 @@ namespace Afterburn.Rules.Tests
         public void SpeedIsNotLostBelowTheMaximum() =>
             Assert.That(After(80.5f, 75f, 0f, 1f).Length(), Is.EqualTo(MaxSpeed).Within(Tolerance));
 
+        // The rest of the 200 is from a fall. Below what the flight model leaves, there is nothing to give back.
+        [TestCase(198f, 198f)]
+        [TestCase(150f, Faded)]
+        [TestCase(80f, Faded)]
+        [TestCase(0f, Faded)]
+        public void OnlyTheSpeedOfADashIsKept(float dashSpeedLeft, float expected) =>
+            Assert.That(
+                Faded + Correction(Vector3.UnitZ * 200f, Vector3.UnitZ * Faded, 1f, 1f, dashSpeedLeft).Length(),
+                Is.EqualTo(expected).Within(Tolerance));
+
         [Test]
         public void SharpTurnCostsFourTimesAsMuchAsOneHalfAsSharp()
         {
@@ -96,7 +106,8 @@ namespace Afterburn.Rules.Tests
         private static Vector3 After(float speed, float faded, float push, float kept) =>
             Vector3.UnitZ * faded + Correction(Vector3.UnitZ * speed, Vector3.UnitZ * faded, push, kept);
 
-        private static Vector3 Correction(Vector3 velocity, Vector3 next, float push, float kept) =>
-            KeptSpeed.Correction(velocity, next, push, kept, MaxSpeed, Sensible(), TickSeconds);
+        private static Vector3 Correction(
+            Vector3 velocity, Vector3 next, float push, float kept, float dashSpeedLeft = float.PositiveInfinity) =>
+            KeptSpeed.Correction(velocity, next, push, kept, dashSpeedLeft, MaxSpeed, Sensible(), TickSeconds);
     }
 }
