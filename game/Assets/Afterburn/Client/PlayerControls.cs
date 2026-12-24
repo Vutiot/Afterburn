@@ -128,6 +128,8 @@ namespace Afterburn.Client
             var leftStick = stick.ReadValue<Vector2>();
             var chosen = chosenModel;
             chosenModel = null;
+            var climbing = FullPull(climb.ReadValue<float>(), tuning.Controls);
+            var leftPull = leftTrigger.ReadValue<float>();
             if (chosen != null)
             {
                 // Otherwise a press from just before the click would leave the clicked flight model again.
@@ -139,7 +141,7 @@ namespace Afterburn.Client
             wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, turnSpeed.Y, tuning.Controls, seconds);
 
             return new ShipInput(
-                new System.Numerics.Vector3(stickMove.x, climb.ReadValue<float>() - descend.ReadValue<float>(), stickMove.y),
+                new System.Numerics.Vector3(stickMove.x, climbing - descend.ReadValue<float>(), stickMove.y),
                 wantedTurn.x,
                 wantedTurn.y * pitchSide,
                 toggleEngines.Take(),
@@ -149,11 +151,15 @@ namespace Afterburn.Client
                 toggleSpeedLimit.Take(),
                 new System.Numerics.Vector3(keys.x, climbKeys.ReadValue<float>(), keys.y),
                 new System.Numerics.Vector2(leftStick.x, leftStick.y),
-                rightTrigger.ReadValue<float>(),
-                leftTrigger.ReadValue<float>(),
+                FullPull(rightTrigger.ReadValue<float>(), tuning.Controls),
+                leftPull < tuning.Controls.LeftTriggerFrom ? 0f : leftPull,
                 new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide),
                 chosen);
         }
+
+        /// <summary>The right trigger is full a little before its end. A key is always full.</summary>
+        private static float FullPull(float pull, ControlsTuning tuning) =>
+            Mathf.Min(1f, pull / tuning.RightTriggerFullFrom);
 
         /// <summary>-1 for none.</summary>
         private static int IndexAt(Vector2 position, IReadOnlyList<Rect> places)
