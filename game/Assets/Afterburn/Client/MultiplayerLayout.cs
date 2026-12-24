@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using System.Linq;
+using Afterburn.Net;
+using Afterburn.Rules;
+using UnityEngine;
+
+namespace Afterburn.Client
+{
+    /// <summary>
+    /// Where everything of the MultiplayerPanel is, for one size of the screen. All places are in pixels from the
+    /// top left.
+    /// </summary>
+    public sealed class MultiplayerLayout
+    {
+        public const string Title = "JOUER À DEUX";
+        public const string Invitation = "J / Start : jouer à deux";
+        public const string HostButton = "Héberger   (Y / clic)";
+        public const string JoinButton = "Rejoindre   (X / Entrée / clic)";
+        public const string CancelButton = "Annuler   (Y / Entrée / clic)";
+        public const string LeaveButton = "Quitter la partie   (Y / Entrée / clic)";
+
+        // In heights of a line of text.
+        private const float LineHeight = 1.5f;
+        private const float Margin = 0.6f;
+
+        // Above the state of the Ship, the row of arenas, and the button for the settings in a narrow window.
+        private const float LowestLabel = 0.78f;
+
+        // At most this share of the width of the screen, so that a wide window keeps the Ship free.
+        private const float WidestPanel = 0.96f;
+
+        private readonly List<Rect> buttons = new List<Rect>();
+
+        /// <param name="address">What the player typed.</param>
+        /// <param name="ownAddress">Of this PC, or null without a network.</param>
+        public MultiplayerLayout(
+            Vector2 screen, DisplayTuning display, bool open, SessionState state, bool isHost, SessionEnd? problem,
+            string address, string ownAddress)
+        {
+            var wantedSize = display.ControlsTextHeight * screen.y;
+            var (label, standsOut) = Describe(state, isHost, problem, ownAddress);
+            var lines = Lines(state, isHost, address, ownAddress);
+            var names = ButtonNames(state);
+            var fontSize = ScreenDrawing.LargestFontSize(wantedSize, size => Width(size) <= WidestPanel * screen.x);
+
+            var edge = Pixels(Margin);
+            var line = Pixels(LineHeight);
+            var lowest = Mathf.Floor(LowestLabel * screen.y);
+            Label = new Rect(edge, lowest - line, ScreenDrawing.WidthOf(label, fontSize) + 2f * edge, line);
+            Drawing.AddLabel(Label, label, fontSize, standsOut, ScreenDrawing.Background);
+            if (!open)
+                return;
+
+            var height = (1 + lines.Length + names.Length) * line + (names.Length + 1) * edge;
+            Panel = new Rect(edge, Label.yMin - edge - height, Width(fontSize) - 2f * edge, height);
+            Drawing.AddBox(Panel, ScreenDrawing.Background);
+            var place = new Rect(Panel.x, Panel.y, Panel.width, line);
+            Drawing.AddLabel(place, Title, fontSize, ScreenDrawing.Accent, ScreenDrawing.OnAccent);
+            foreach (var words in lines)
+            {
+                place.y += line;
+                Drawing.AddText(new Rect(place.x + edge, place.y, place.width - 2f * edge, line), words, fontSize,
+                    Color.white, TextAnchor.MiddleLeft);
+            }
+            place = new Rect(Panel.x + edge, place.yMax + edge, Panel.width - 2f * edge, line);
+            foreach (var name in names)
+            {
+                buttons.Add(place);
+                Drawing.AddLabel(place, name, fontSize, false, ScreenDrawing.ButtonColor);
+                place.y += line + edge;
+            }
+
+            float Pixels(float heights) => Mathf.Round(heights * fontSize);
+
+            float Width(int size) => 4f * Mathf.Round(Margin * size)
+                + lines.Concat(names).Append(Title).Append(label).Max(words => ScreenDrawing.WidthOf(words, size));
+        }
+
+        public ScreenDrawing Drawing { get; } = new ScreenDrawing();
+
+        /// <summary>Always there. A click on it opens and closes the panel.</summary>
+        public Rect Label { get; }
+
+        /// <summary>Empty while it is closed.</summary>
+        public Rect Panel { get; }
+
+        /// <summary>From top to bottom. The last one is what Enter does.</summary>
+        public IReadOnlyList<Rect> Buttons => buttons;
+
+        /// <summary>What the player reads about the end of a session.</summary>
+        public static string Explain(SessionEnd problem) => problem switch
+        {
+            SessionEnd.OtherLeft => "L'autre joueur est parti",
+            SessionEnd.HostNotFound => "Aucune partie trouvée à cette adresse",
+            SessionEnd.MatchIsFull => "La partie est déjà complète",
+            SessionEnd.OtherVersion => "L'autre PC a une autre version du jeu",
+            SessionEnd.CannotHost => "Impossible d'héberger sur ce PC",
+            _ => "Cette version n'a pas l'arène de la partie",
+        };
+
+        private static (string words, bool standsOut) Describe(
+            SessionState state, bool isHost, SessionEnd? problem, string ownAddress) => state switch
+        {
+            SessionState.Waiting => ($"En attente d'un joueur sur {ownAddress ?? "ce PC"}", true),
+            SessionState.Joining => ("Connexion à la partie...", true),
+            SessionState.Playing => (isHost ? "À deux : tu héberges   J / Start" : "À deux : invité   J / Start", false),
+            _ => problem is SessionEnd known ? ($"{Explain(known)}   J / Start", true) : (Invitation, false),
+        };
+
+        private static string[] Lines(SessionState state, bool isHost, string address, string ownAddress) => state switch
+        {
+            SessionState.Off => new[]
+            {
+                "Les deux PC sont sur le même réseau.", $"Adresse de ce PC : {ownAddress ?? "aucun réseau"}",
+                $"Adresse de l'hôte (tape-la) : {address}_",
+            },
+            SessionState.Waiting => new[] { $"L'autre joueur tape cette adresse : {ownAddress ?? "aucun réseau"}" },
+            SessionState.Playing when !isHost => new[] { "L'hôte choisit l'arène, le mode et les réglages." },
+            _ => new string[0],
+        };
+
+        private static string[] ButtonNames(SessionState state) => state switch
+        {
+            SessionState.Off => new[] { HostButton, JoinButton },
+            SessionState.Playing => new[] { LeaveButton },
+            _ => new[] { CancelButton },
+        };
+    }
+}

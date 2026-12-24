@@ -143,3 +143,12 @@ MonoBehaviour:
       InvertPitch: 0
       RightTriggerFullFrom: 0.925
       LeftTriggerFrom: 0.1
+    Network:
+      Port: 7777
+      Players: 2
+      SnapshotDelay: 0.035
+      SpareInputs: 1
+      MostHostDelay: 0.06
+      GiveUpSeconds: 10
+      StartSpacing: 6
+      ShowsPlayers: 1

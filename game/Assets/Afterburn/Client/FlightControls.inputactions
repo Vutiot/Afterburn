@@ -78,6 +78,42 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ToggleMultiplayer",
+                    "type": "Button",
+                    "id": "1df90a3d-f9ce-4500-8cac-7bbd5953eff4",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "MultiplayerFirst",
+                    "type": "Button",
+                    "id": "bef0e082-a605-43c5-b9e4-4fa8648c6d32",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "MultiplayerSecond",
+                    "type": "Button",
+                    "id": "032a33ea-1844-4bbf-aab7-63008f8ae03e",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "MultiplayerConfirm",
+                    "type": "Button",
+                    "id": "b7fb2482-07eb-4d13-8d49-9000c1be8cf2",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleEngines",
                     "type": "Button",
                     "id": "1b5e3113-0df0-4c7b-8bcf-0b4985cf365f",
@@ -367,6 +403,72 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "ReleaseMouse",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "4627130a-4b9d-4728-9065-b4931bbdc045",
+                    "path": "<Keyboard>/j",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleMultiplayer",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7438418d-1137-4fbc-8ba2-e89f55eed8af",
+                    "path": "<Gamepad>/start",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "ToggleMultiplayer",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "f9bcef19-3873-4749-a149-010317792a0f",
+                    "path": "<Gamepad>/buttonNorth",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "MultiplayerFirst",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "23daa2bf-938b-4de5-8179-ebc257d5e734",
+                    "path": "<Gamepad>/buttonWest",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "MultiplayerSecond",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "0059d25d-3f76-46ee-a2ea-4ce3f5b4f94d",
+                    "path": "<Keyboard>/enter",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "MultiplayerConfirm",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "5749e7c5-c684-4972-b1fb-6c3ba28c7526",
+                    "path": "<Keyboard>/numpadEnter",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "MultiplayerConfirm",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

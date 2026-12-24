@@ -1,4 +1,5 @@
 using System.Linq;
+using Afterburn.Net;
 using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
@@ -37,7 +38,9 @@ namespace Afterburn.Client
         private TrailRenderer[] dashTrails;
         private TrailRenderer[] supersonicTrails;
 
-        public void Place(ShipBody ship)
+        public void Place(ShipBody ship) => Place(ShipState.Of(ship));
+
+        public void Place(in ShipState ship)
         {
             Record(ship);
             Record(ship);
@@ -46,7 +49,10 @@ namespace Afterburn.Client
         }
 
         /// <summary>Call after every tick.</summary>
-        public void Record(ShipBody ship)
+        public void Record(ShipBody ship) => Record(ShipState.Of(ship));
+
+        /// <summary>Call after every tick, or once per frame for a Ship that another PC simulates.</summary>
+        public void Record(in ShipState ship)
         {
             previousPosition = currentPosition;
             previousRotation = currentRotation;

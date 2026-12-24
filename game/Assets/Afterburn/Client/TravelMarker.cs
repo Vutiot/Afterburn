@@ -30,7 +30,13 @@ namespace Afterburn.Client
         {
             if (velocity.magnitude < tuning.MarkerLeastSpeed)
                 return null;
-            var ahead = view.transform.InverseTransformPoint(ship + velocity.normalized * tuning.MarkerDistance);
+            return PlaceOf(view, ship + velocity.normalized * tuning.MarkerDistance);
+        }
+
+        /// <summary>The same for a point in the world. It stays at the edge for one outside the picture.</summary>
+        public static Vector2 PlaceOf(Camera view, Vector3 point)
+        {
+            var ahead = view.transform.InverseTransformPoint(point);
             // Next to or behind the camera, only the side it is on counts, and the edge below holds it.
             var depth = Mathf.Max(ahead.z, 0.01f);
             var halfHeight = Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad);

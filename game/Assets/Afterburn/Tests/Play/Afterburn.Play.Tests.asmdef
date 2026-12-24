@@ -1,0 +1,18 @@
+{
+    "name": "Afterburn.Play.Tests",
+    "rootNamespace": "Afterburn.Play.Tests",
+    "references": [
+        "Afterburn.Rules",
+        "Afterburn.Sim",
+        "Afterburn.Net",
+        "Afterburn.Client",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "autoReferenced": false,
+    "noEngineReferences": false,
+    "includePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

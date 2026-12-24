@@ -1,0 +1,198 @@
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using Afterburn.Net;
+using Afterburn.Rules;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Afterburn.Client
+{
+    /// <summary>
+    /// Hosting or joining a match without leaving the flight: a small label at the bottom left, and a panel with
+    /// buttons above it. It has its own copies of the controls it needs, because it changes nothing in the game.
+    /// </summary>
+    public sealed class MultiplayerPanel : MonoBehaviour
+    {
+        /// <summary>The last address the player joined, on this PC.</summary>
+        public const string AddressKey = "Afterburn.HostAddress";
+
+        private const int LongestAddress = 15;
+
+        private Multiplayer multiplayer;
+        private PlayerControls controls;
+        private GameTuningData tuning;
+        private string arena;
+        private InputAction toggle;
+        private InputAction first;
+        private InputAction second;
+        private InputAction confirm;
+        private InputAction click;
+        private InputAction pointer;
+        private Keyboard typing;
+        private bool mouseSteered;
+        private string address;
+        private string ownAddress;
+        private MultiplayerLayout layout;
+
+        // Everything the layout was made for.
+        private (Vector2 screen, float textHeight, bool open, SessionState state, bool host, SessionEnd? problem,
+            string address) laidOut;
+
+        public bool IsOpen { get; private set; }
+
+        /// <param name="newArena">The scene of this flight, to host a match in.</param>
+        /// <param name="newTuning">The values of the game, for a match on this PC.</param>
+        public void Begin(
+            InputActionAsset controlsAsset, PlayerControls newControls, Multiplayer newMultiplayer, string newArena,
+            GameTuningData newTuning)
+        {
+            (controls, multiplayer, arena, tuning) = (newControls, newMultiplayer, newArena, newTuning);
+            toggle = Copy("ToggleMultiplayer");
+            first = Copy("MultiplayerFirst");
+            second = Copy("MultiplayerSecond");
+            confirm = Copy("MultiplayerConfirm");
+            click = Copy("CaptureMouse");
+            pointer = Copy("Pointer");
+            address = PlayerPrefs.GetString(AddressKey, "");
+            ownAddress = LocalAddress.Find();
+
+            InputAction Copy(string name)
+            {
+                var action = controlsAsset.FindAction(name, throwIfNotFound: true).Clone();
+                action.Enable();
+                return action;
+            }
+        }
+
+        /// <summary>Call once per frame, before anything else uses the mouse.</summary>
+        /// <returns>Whether the mouse did something here, so that nothing else may use it.</returns>
+        public bool Read()
+        {
+            if (toggle.WasPressedThisFrame())
+                Toggle();
+            var shown = LayoutFor(new Vector2(Screen.width, Screen.height));
+            var clicked = click.WasPressedThisFrame() && !controls.MouseCaptured;
+            var position = pointer.ReadValue<Vector2>();
+            position.y = Screen.height - position.y;
+            if (clicked && shown.Label.Contains(position))
+            {
+                Toggle();
+                return true;
+            }
+            if (!IsOpen)
+                return false;
+
+            var pressed = first.WasPressedThisFrame() ? 0
+                : second.WasPressedThisFrame() ? 1
+                : confirm.WasPressedThisFrame() ? shown.Buttons.Count - 1
+                : clicked ? shown.Buttons.ToList().FindIndex(button => button.Contains(position)) : -1;
+            if (pressed >= 0 && pressed < shown.Buttons.Count)
+                Press(pressed);
+            return clicked && shown.Panel.Contains(position);
+        }
+
+        /// <summary>Frees the mouse to open, and afterwards gives it back to the flight if it had it.</summary>
+        public void Toggle()
+        {
+            IsOpen = !IsOpen;
+            if (IsOpen)
+            {
+                mouseSteered = controls.MouseCaptured;
+                controls.MouseCaptured = false;
+                typing = Keyboard.current;
+                if (typing != null)
+                    typing.onTextInput += Type;
+                return;
+            }
+            controls.MouseCaptured = mouseSteered;
+            StopTyping();
+        }
+
+        public void Close()
+        {
+            if (IsOpen)
+                Toggle();
+        }
+
+        /// <summary>What to show now. The last layout stays until something changes.</summary>
+        public MultiplayerLayout LayoutFor(Vector2 screen)
+        {
+            var session = multiplayer.Session;
+            var wanted = (screen, tuning.Display.ControlsTextHeight, IsOpen, session.State, session.IsHost,
+                multiplayer.Problem, address);
+            if (layout == null || !wanted.Equals(laidOut))
+            {
+                laidOut = wanted;
+                layout = new MultiplayerLayout(
+                    screen, tuning.Display, IsOpen, session.State, session.IsHost, multiplayer.Problem, address,
+                    ownAddress);
+            }
+            return layout;
+        }
+
+        /// <summary>Whether another PC can have this address. Unity's transport takes no names.</summary>
+        public static bool IsAddress(string text) =>
+            text.Split('.').Length == 4 && IPAddress.TryParse(text, out var parsed)
+            && parsed.AddressFamily == AddressFamily.InterNetwork;
+
+        /// <summary>What the player has typed after one more character.</summary>
+        public static string Typed(string address, char character)
+        {
+            if (character == '\b')
+                return address.Length == 0 ? address : address.Substring(0, address.Length - 1);
+            // The key next to 0 on the keypad gives a comma in some languages.
+            var wanted = character == ',' ? '.' : character;
+            return address.Length < LongestAddress && (wanted == '.' || wanted >= '0' && wanted <= '9')
+                ? address + wanted : address;
+        }
+
+        private void Type(char character)
+        {
+            if (multiplayer.Session.State == SessionState.Off)
+                address = Typed(address, character);
+        }
+
+        private void Press(int button)
+        {
+            if (multiplayer.Session.State != SessionState.Off)
+            {
+                Close();
+                multiplayer.Leave();
+            }
+            else if (button == 0)
+            {
+                Close();
+                multiplayer.Host(arena, tuning);
+            }
+            else if (IsAddress(address))
+            {
+                PlayerPrefs.SetString(AddressKey, address);
+                PlayerPrefs.Save();
+                Close();
+                multiplayer.Join(address, tuning.Network);
+            }
+        }
+
+        private void StopTyping()
+        {
+            if (typing != null)
+                typing.onTextInput -= Type;
+            typing = null;
+        }
+
+        private void OnGUI()
+        {
+            GUI.depth = ScreenDrawing.Depth;
+            if (Event.current.type == EventType.Repaint)
+                LayoutFor(new Vector2(Screen.width, Screen.height)).Drawing.Draw();
+        }
+
+        private void OnDestroy()
+        {
+            StopTyping();
+            foreach (var action in new[] { toggle, first, second, confirm, click, pointer })
+                action?.Dispose();
+        }
+    }
+}

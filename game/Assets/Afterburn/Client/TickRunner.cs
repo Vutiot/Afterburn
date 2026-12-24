@@ -1,7 +1,6 @@
 using System;
 using Afterburn.Rules;
 using Afterburn.Sim;
-using UnityEngine;
 
 namespace Afterburn.Client
 {
@@ -15,23 +14,23 @@ namespace Afterburn.Client
         private readonly PlayerControls controls;
         private readonly GameTuningData tuning;
         private readonly ShipInput[] inputs = new ShipInput[1];
-        private float unspentSeconds;
+        private readonly TickClock clock;
 
         public TickRunner(MatchSimulation simulation, PlayerControls controls, GameTuningData tuning)
         {
             this.simulation = simulation;
             this.controls = controls;
             this.tuning = tuning;
+            clock = new TickClock(simulation.TickSeconds);
         }
 
         /// <summary>How much of the next tick has already passed, from 0 to 1.</summary>
-        public float Blend => Mathf.Clamp01(unspentSeconds / simulation.TickSeconds);
+        public float Blend => clock.Blend;
 
         /// <summary>Runs the ticks that fit in a frame. Time left over counts for the next frame.</summary>
         public void RunFrame(float seconds, Action afterEachTick)
         {
-            unspentSeconds += seconds;
-            var ticks = Mathf.FloorToInt(unspentSeconds / simulation.TickSeconds);
+            var ticks = clock.Take(seconds);
             if (ticks <= 0)
                 return;
 
@@ -43,7 +42,6 @@ namespace Afterburn.Client
                 inputs[0] = inputs[0].WithoutPresses();
                 afterEachTick();
             }
-            unspentSeconds -= ticks * simulation.TickSeconds;
         }
     }
 }

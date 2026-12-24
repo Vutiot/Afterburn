@@ -34,6 +34,7 @@ namespace Afterburn.Rules
         public FlameTuning Flames = new FlameTuning();
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
+        public NetworkTuning Network = new NetworkTuning();
 
         /// <summary>
         /// Goes up with every change in the Inspector while a game runs, because the game flies with a copy. It is
@@ -56,7 +57,8 @@ namespace Afterburn.Rules
             if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
             return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
-                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem() ?? Controls.FindProblem();
+                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem() ?? Controls.FindProblem()
+                ?? Network.FindProblem();
         }
     }
 

@@ -1,7 +1,7 @@
 {
     "name": "Afterburn.Net",
     "rootNamespace": "Afterburn.Net",
-    "references": ["Afterburn.Rules", "Afterburn.Sim"],
+    "references": ["Afterburn.Rules", "Afterburn.Sim", "Unity.Netcode.Runtime", "Unity.Collections"],
     "autoReferenced": false,
     "noEngineReferences": false
 }

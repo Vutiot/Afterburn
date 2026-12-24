@@ -552,6 +552,7 @@ MonoBehaviour:
   controlsAsset: {fileID: -944628639613478452, guid: dceebcd364e368746acdb81fd8cf614d, type: 3}
   shipPrefab: {fileID: 8781353713482204467, guid: ce3372468621e4c4e8b09a75be9ff03b, type: 3}
   shipViewPrefab: {fileID: 2762300054856297793, guid: bce2a723d18b5d743a12303ec68f875c, type: 3}
+  blueShipViewPrefab: {fileID: 2034738706903517100, guid: 3fa956543c9ef474ca35647c71bad4c6, type: 3}
   followCamera: {fileID: 887343194}
   flightStatus: {fileID: 1331811040}
 --- !u!4 &1704324711
