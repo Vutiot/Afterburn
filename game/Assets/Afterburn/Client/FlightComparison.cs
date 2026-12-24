@@ -13,6 +13,8 @@ namespace Afterburn.Client
     /// </summary>
     public sealed class FlightComparison : MonoBehaviour
     {
+        private const float NoticeSeconds = 1.5f;
+
         private FlightModel? model;
         private bool speedLimitOn;
         private float speed;
@@ -22,11 +24,15 @@ namespace Afterburn.Client
         private DisplayTuning display;
         private float speedLimit;
         private bool mouseCaptured;
+        private bool? hidesMenu;
+        private string notice;
+        private float noticeSecondsLeft;
         private FlightComparisonLayout layout;
 
-        // Everything the layout was made for, besides the screen. An eighth value would leave garbage every time.
+        // Everything the layout was made for, besides the screen. An eighth value would leave garbage every time, so
+        // the last ones are together.
         private (float textHeight, float controlsTextHeight, FlightModel model, bool speedLimitOn, float speedLimit,
-            bool showsControls, bool mouseCaptured) laidOut;
+            bool showsControls, (bool mouseCaptured, bool hidesMenu, string notice) rest) laidOut;
 
         /// <summary>
         /// One for each of FlightModels.Offered, in pixels from the bottom left of the screen, like the mouse.
@@ -42,6 +48,12 @@ namespace Afterburn.Client
 
         public bool ShowsControls => !HidesControls && (keepsControls || controlsSecondsLeft > 0f);
 
+        /// <summary>
+        /// Whether the player took everything off the screen that is there to choose how and where to fly. The keys
+        /// still work. It stays so in the next arena and in the next session.
+        /// </summary>
+        public bool HidesMenu => hidesMenu ??= SavedSettings.HidesMenu;
+
         /// <summary>Since the last switch of the flight model or the speed limit.</summary>
         public float HighestSpeed => highestSpeed;
 
@@ -55,13 +67,15 @@ namespace Afterburn.Client
         {
             if (model == null || display == null)
                 return null;
+            var shownNotice = HidesMenu && noticeSecondsLeft > 0f ? notice : null;
             var wanted = (display.TextHeight, display.ControlsTextHeight, model.Value, speedLimitOn, speedLimit,
-                ShowsControls, mouseCaptured);
+                ShowsControls, (mouseCaptured, HidesMenu, shownNotice));
             if (layout == null || layout.Screen != screen || !wanted.Equals(laidOut))
             {
                 laidOut = wanted;
                 layout = new FlightComparisonLayout(
-                    screen, display, model.Value, speedLimitOn, speedLimit, ShowsControls, mouseCaptured);
+                    screen, display, model.Value, speedLimitOn, speedLimit, ShowsControls, mouseCaptured, HidesMenu,
+                    shownNotice);
             }
             layout.ShowSpeed(speed, highestSpeed);
             return layout;
@@ -71,10 +85,15 @@ namespace Afterburn.Client
         public void Record(FlightModel newModel, bool newSpeedLimitOn, float newSpeed, DisplayTuning tuning)
         {
             var switched = newModel != model || newSpeedLimitOn != speedLimitOn;
-            if (newModel != model)
+            if (newModel != model && !HidesMenu)
             {
                 controlsSecondsLeft = tuning.ControlsSeconds;
                 keepsControls = false;
+            }
+            if (switched && model != null)
+            {
+                Announce(newModel != model
+                    ? FlightModelLook.Title(newModel) : DescribeSpeedLimit(newSpeedLimitOn, speedLimit));
             }
             highestSpeed = switched ? newSpeed : Mathf.Max(highestSpeed, newSpeed);
             model = newModel;
@@ -91,6 +110,20 @@ namespace Afterburn.Client
             controlsSecondsLeft = 0f;
         }
 
+        /// <summary>Hides the menu together with the list of controls, or shows it again.</summary>
+        public void ToggleMenu()
+        {
+            hidesMenu = SavedSettings.HidesMenu = !HidesMenu;
+            if (!HidesMenu)
+                return;
+            keepsControls = false;
+            controlsSecondsLeft = 0f;
+            Announce(FlightModelLook.MenuHidden);
+        }
+
+        /// <summary>Says for a moment what has just changed, while the menu that shows it is hidden.</summary>
+        public void Announce(string words) => (notice, noticeSecondsLeft) = (words, NoticeSeconds);
+
         /// <summary>Call once per frame.</summary>
         /// <param name="newMouseCaptured">Whether the mouse steers now, so it cannot click.</param>
         public void Show(GameTuningData tuning, float seconds, bool newMouseCaptured = false)
@@ -99,6 +132,7 @@ namespace Afterburn.Client
             mouseCaptured = newMouseCaptured;
             speedLimit = tuning.SpeedLimit;
             controlsSecondsLeft = Mathf.Max(0f, controlsSecondsLeft - seconds);
+            noticeSecondsLeft = Mathf.Max(0f, noticeSecondsLeft - seconds);
         }
 
         public static string DescribeSpeedLimit(bool on, float limit) =>

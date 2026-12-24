@@ -68,6 +68,7 @@ namespace Afterburn.Client
             new Control("Changer de mode", "Croix ← →", "Tab, ou Échap + clic"),
             new Control("Plafond de vitesse", "Croix ↑", "P, ou Échap + clic"),
             new Control("Commandes ON / OFF", "Croix ↓", "H"),
+            new Control("Affichage ON / OFF", "-", "I"),
         };
 
         /// <summary>The keys to know while the list of controls is hidden.</summary>
@@ -75,6 +76,9 @@ namespace Afterburn.Client
 
         /// <summary>To know as well while the mouse steers, because it cannot click then.</summary>
         public const string FreeMouseReminder = "Échap : libérer la souris";
+
+        /// <summary>For a moment after the player hid the menu: how to bring it back.</summary>
+        public const string MenuHidden = "Affichage OFF (I)";
 
         /// <summary>Explains the colour of the controls that DiffersFromHover finds.</summary>
         public const string DifferenceNote = "Différent d'Actuel";

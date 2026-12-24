@@ -64,16 +64,20 @@ namespace Afterburn.Client
             var fontSize = Mathf.Max(1, Mathf.RoundToInt(unit));
 
             var lowest = Mathf.Floor(Lowest * Screen.y);
-            var size = new Vector2(WidthOfButton(SettingsLook.Button, fontSize), ScreenDrawing.HeightOfRow(fontSize));
-            Button = new Rect(new Vector2(Mathf.Floor(FurthestRight * Screen.x) - size.x, above.ModelTabs[0].y), size);
-            if (Button.xMin < Mathf.Max(above.ModelTabs.Max(tab => tab.xMax), above.SpeedLimitButton.xMax) + gap)
+            // It is hidden together with the tabs.
+            if (above.ModelTabs.Count > 0)
             {
-                // A narrow window has no room at the right, so there it is below the Ship.
-                lowest -= size.y;
-                Button = new Rect(new Vector2(Mathf.Round((Screen.x - size.x) / 2f), lowest), size);
-                lowest -= gap;
+                var size = new Vector2(WidthOfButton(SettingsLook.Button, fontSize), ScreenDrawing.HeightOfRow(fontSize));
+                Button = new Rect(new Vector2(Mathf.Floor(FurthestRight * Screen.x) - size.x, above.ModelTabs[0].y), size);
+                if (Button.xMin < Mathf.Max(above.ModelTabs.Max(tab => tab.xMax), above.SpeedLimitButton.xMax) + gap)
+                {
+                    // A narrow window has no room at the right, so there it is below the Ship.
+                    lowest -= size.y;
+                    Button = new Rect(new Vector2(Mathf.Round((Screen.x - size.x) / 2f), lowest), size);
+                    lowest -= gap;
+                }
+                Drawing.AddLabel(Button, SettingsLook.Button, fontSize, open, ScreenDrawing.ButtonColor);
             }
-            Drawing.AddLabel(Button, SettingsLook.Button, fontSize, open, ScreenDrawing.ButtonColor);
             if (open)
                 AddPanel(fontSize, above.Panel.yMax + gap, lowest, gap, copied);
         }
@@ -82,7 +86,7 @@ namespace Afterburn.Client
 
         public ScreenDrawing Drawing { get; } = new ScreenDrawing();
 
-        /// <summary>Opens and closes the panel.</summary>
+        /// <summary>Opens and closes the panel. Empty while the menu is hidden, but its key still works.</summary>
         public Rect Button { get; }
 
         /// <summary>Empty while it is closed, like all that is in it.</summary>
