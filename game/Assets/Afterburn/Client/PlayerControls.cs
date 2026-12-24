@@ -42,8 +42,12 @@ namespace Afterburn.Client
         // From the settings panel, until it is read.
         private FlightSettings settings;
 
-        public PlayerControls(InputActionAsset source)
+        private readonly MouseLock mouseLock;
+
+        /// <param name="newMouseLock">Only for tests.</param>
+        public PlayerControls(InputActionAsset source, MouseLock newMouseLock = null)
         {
+            mouseLock = newMouseLock ?? new MouseLock();
             // A copy, so that several players or tests never share enabled state.
             actions = UnityEngine.Object.Instantiate(source);
             var map = actions.FindActionMap("Flight", throwIfNotFound: true);
@@ -74,8 +78,8 @@ namespace Afterburn.Client
         /// </summary>
         public bool MouseCaptured
         {
-            get => Cursor.lockState == CursorLockMode.Locked;
-            set => Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
+            get => mouseLock.On;
+            set => mouseLock.On = value;
         }
 
         /// <summary>

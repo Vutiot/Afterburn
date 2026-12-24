@@ -63,6 +63,39 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void OpeningFreesTheMouseAndClosingGivesItBack([Values] bool steered)
+        {
+            var asset = FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions");
+            var mouseLock = new SimulatedMouseLock();
+            var owner = new GameObject();
+            var controls = new PlayerControls(asset, mouseLock);
+            try
+            {
+                using var world = new FlightWorld();
+                var alone = owner.AddComponent<SettingsPanel>();
+                alone.Begin(asset, controls, world.Simulation, owner.AddComponent<FlightComparison>());
+                mouseLock.On = steered;
+                foreach (var open in new[] { true, false, true })
+                {
+                    Press(keyboard.oKey);
+                    alone.Read();
+                    Release(keyboard.oKey);
+                    Assert.That(alone.IsOpen, Is.EqualTo(open));
+                    Assert.That(mouseLock.On, Is.EqualTo(!open && steered));
+                }
+                alone.Close();
+                Assert.That(mouseLock.On, Is.EqualTo(steered));
+                alone.Close();
+                Assert.That(mouseLock.On, Is.EqualTo(steered), "It was closed already.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                controls.Dispose();
+            }
+        }
+
+        [Test]
         public void ItNeverShowsWithTheListOfControls()
         {
             WithFlight(() =>
@@ -213,6 +246,65 @@ namespace Afterburn.Sim.Tests
             });
         }
 
+        /// <summary>
+        /// 137 is between two steps, 160 beyond the end, and the shares are not exactly 15, 30 and 60 %.
+        /// </summary>
+        [TestCase(FlightSetting.DashSpeed, 137f, 135f)]
+        [TestCase(FlightSetting.CruiseSpeed, 160f, 150f)]
+        [TestCase(FlightSetting.DashKept, 0.15f, 15f)]
+        [TestCase(FlightSetting.DashKept, 0.3f, 30f)]
+        [TestCase(FlightSetting.DashKept, 0.6f, 60f)]
+        public void OriginalThatTheSliderCannotHaveIsWhereItIsNearest(FlightSetting setting, float original, float nearest)
+        {
+            WithFlight(() =>
+            {
+                var tuning = solo.Simulation.Originals;
+                if (setting == FlightSetting.DashSpeed)
+                    tuning.Dash.Speed = original;
+                else if (setting == FlightSetting.CruiseSpeed)
+                    tuning.GripDrift.MaxSpeed = original;
+                else
+                    tuning.GripDrift.DashKept = original;
+                Tap(keyboard.oKey);
+                Drag(setting, 90f);
+                Assert.That(InTheGame, Is.EqualTo(Only(setting, 90f)));
+                Drag(setting, nearest);
+                Assert.That(InTheGame, Is.EqualTo(FlightSettings.None));
+            });
+        }
+
+        /// <summary>The originals may become what the player had found.</summary>
+        [Test]
+        public void SavedValueThatIsTheOriginalNowIsForgotten()
+        {
+            PlayerPrefs.SetString(SavedSettings.Key, "1;Hover.DashKept=100;GripDrift.CruiseSpeed=80;GripDrift.Gravity=20");
+            WithFlight(() =>
+            {
+                Assert.That(InTheGame, Is.EqualTo(Only(FlightSetting.Gravity, 20f)));
+                Assert.That(PlayerPrefs.GetString(SavedSettings.Key), Is.EqualTo("1;GripDrift.Gravity=20"));
+            });
+        }
+
+        [Test]
+        public void ClickWithinOneFrameMovesTheSlider()
+        {
+            WithFlight(() =>
+            {
+                Tap(keyboard.oKey);
+                var layout = Layout;
+                Move(mouse.position, FromBottom(new Vector2(
+                    layout.PlaceOf(FlightSetting.CruiseSpeed, 110f), layout.Tracks[FlightSetting.CruiseSpeed].center.y)));
+                Press(mouse.leftButton, queueEventOnly: true);
+                Release(mouse.leftButton, queueEventOnly: true);
+                InputSystem.Update();
+                RunFrame();
+                Assert.That(InTheGame, Is.EqualTo(Only(FlightSetting.CruiseSpeed, 110f)));
+                Assert.That(SavedSettings.Load(), Is.EqualTo(InTheGame));
+                MoveTo(Vector2.zero);
+                Assert.That(InTheGame, Is.EqualTo(Only(FlightSetting.CruiseSpeed, 110f)), "It still follows the mouse.");
+            });
+        }
+
         [Test]
         public void ClickBesideTheSlidersChangesNothing()
         {
@@ -290,6 +382,11 @@ namespace Afterburn.Sim.Tests
                 panel.LayoutFor(screen);
                 Assert.That(() => { panel.LayoutFor(screen); }, new NotConstraint(new AllocatingGCMemoryConstraint()));
             });
+        }
+
+        private sealed class SimulatedMouseLock : MouseLock
+        {
+            public override bool On { get; set; }
         }
 
         private static FlightSettings Only(FlightSetting setting, float value) =>
