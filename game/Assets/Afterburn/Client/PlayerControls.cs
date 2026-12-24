@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Afterburn.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,6 +23,7 @@ namespace Afterburn.Client
         private readonly PressCounter nextModel;
         private readonly PressCounter previousModel;
         private readonly PressCounter toggleSpeedLimit;
+        private readonly PressCounter toggleControlsList;
 
         // The same devices as above, untouched, for flight models that use them in another way.
         private readonly InputAction stick;
@@ -33,6 +35,9 @@ namespace Afterburn.Client
         // Mouse movement waits here until the Ship can turn that far. Only a flick beyond
         // MouseCarrySeconds of full turning is cut, so the Ship never keeps turning for long.
         private Vector2 pendingMousePixels;
+
+        // From a click, until it is read.
+        private FlightModel? chosenModel;
 
         public PlayerControls(InputActionAsset source)
         {
@@ -52,6 +57,7 @@ namespace Afterburn.Client
             nextModel = new PressCounter(map.FindAction("NextModel", throwIfNotFound: true));
             previousModel = new PressCounter(map.FindAction("PreviousModel", throwIfNotFound: true));
             toggleSpeedLimit = new PressCounter(map.FindAction("ToggleSpeedLimit", throwIfNotFound: true));
+            toggleControlsList = new PressCounter(map.FindAction("ToggleControlsList", throwIfNotFound: true));
             stick = map.FindAction("Stick", throwIfNotFound: true);
             rightTrigger = map.FindAction("RightTrigger", throwIfNotFound: true);
             leftTrigger = map.FindAction("LeftTrigger", throwIfNotFound: true);
@@ -61,20 +67,23 @@ namespace Afterburn.Client
         }
 
         /// <summary>
-        /// Call once per frame. The mouse steers only after a click in the game, until Escape. A click on
-        /// one of the buttons counts as a press of its key instead.
+        /// Call once per frame. The mouse steers only after a click in the game, until Escape. A click on a
+        /// tab asks for its flight model instead, and one on the button counts as a press of its key.
         /// </summary>
-        /// <param name="modelButton">In pixels from the bottom left of the screen, like the mouse.</param>
+        /// <param name="modelTabs">
+        /// In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.
+        /// </param>
         /// <param name="speedLimitButton">In the same way.</param>
-        public void UpdateMouse(Rect modelButton, Rect speedLimitButton)
+        public void UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton)
         {
             if (captureMouse.WasPressedThisFrame())
             {
-                // A captured mouse has no pointer, so it cannot be on a button.
+                // A captured mouse has no pointer, so it cannot be on a tab or a button.
                 var free = Cursor.lockState != CursorLockMode.Locked;
                 var position = pointer.ReadValue<Vector2>();
-                if (free && modelButton.Contains(position))
-                    nextModel.Add();
+                var tab = free ? IndexAt(position, modelTabs) : -1;
+                if (tab >= 0)
+                    chosenModel = (FlightModel)tab;
                 else if (free && speedLimitButton.Contains(position))
                     toggleSpeedLimit.Add();
                 else
@@ -85,6 +94,12 @@ namespace Afterburn.Client
             else if (Cursor.lockState == CursorLockMode.Locked)
                 pendingMousePixels += mouseTurn.ReadValue<Vector2>();
         }
+
+        /// <summary>
+        /// True once for each press that shows or hides the list of controls. It is not in the ShipInput,
+        /// because it changes nothing in the game.
+        /// </summary>
+        public bool TakeControlsListToggle() => toggleControlsList.Take();
 
         /// <summary>
         /// Reads the input for the coming ticks, which together last <paramref name="seconds"/>.
@@ -101,6 +116,8 @@ namespace Afterburn.Client
             var pitchSide = tuning.Controls.InvertPitch ? -1f : 1f;
             var keys = moveKeys.ReadValue<Vector2>();
             var leftStick = stick.ReadValue<Vector2>();
+            var chosen = chosenModel;
+            chosenModel = null;
 
             wantedTurn.x += TakeMouseTurn(ref pendingMousePixels.x, turnSpeed.X, tuning.Controls, seconds);
             wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, turnSpeed.Y, tuning.Controls, seconds);
@@ -118,7 +135,19 @@ namespace Afterburn.Client
                 new System.Numerics.Vector2(leftStick.x, leftStick.y),
                 rightTrigger.ReadValue<float>(),
                 leftTrigger.ReadValue<float>(),
-                new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide));
+                new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide),
+                chosen);
+        }
+
+        /// <summary>-1 for none.</summary>
+        private static int IndexAt(Vector2 position, IReadOnlyList<Rect> places)
+        {
+            for (var i = 0; i < places.Count; i++)
+            {
+                if (places[i].Contains(position))
+                    return i;
+            }
+            return -1;
         }
 
         /// <summary>Uses what the Ship can turn in the given time, and keeps the rest for later.</summary>

@@ -114,6 +114,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ToggleControlsList",
+                    "type": "Button",
+                    "id": "f2be11ed-bdf0-5e47-a798-196a7cf97c7e",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Pointer",
                     "type": "PassThrough",
                     "id": "c9783ece-b138-575c-8831-444331074b3d",
@@ -474,6 +483,28 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "ToggleSpeedLimit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "6520a5bc-b82d-52fa-ab0a-567d3252a8b4",
+                    "path": "<Keyboard>/h",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleControlsList",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "14bd5cbb-c879-5460-ae12-d65ea9d8d571",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "ToggleControlsList",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

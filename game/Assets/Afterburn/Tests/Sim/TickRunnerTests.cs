@@ -1,3 +1,4 @@
+using System.Linq;
 using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
@@ -122,21 +123,30 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void ClicksOnBothButtonsReachTheSimulation()
+        public void ClicksOnTheTabsAndTheButtonReachTheSimulationOnce([Values(1, 2, 7)] int ticksPerFrame)
         {
             var mouse = InputSystem.AddDevice<Mouse>();
-            var (model, speedLimit) = FlightComparison.Buttons(new Vector2(1920f, 1080f), FlightWorld.Tuning.Display);
-            foreach (var button in new[] { model, speedLimit })
+            var tabs = new[] { 0f, 1f, 2f, 3f }.Select(i => new Rect(100f * i, 900f, 90f, 40f)).ToArray();
+            var speedLimit = new Rect(0f, 800f, 90f, 40f);
+            foreach (var model in new[] { FlightModel.GripDrift, FlightModel.SixAxis, FlightModel.SixAxis, FlightModel.Hover })
             {
-                Move(mouse.position, button.center);
-                Press(mouse.leftButton);
-                controls.UpdateMouse(model, speedLimit);
-                Release(mouse.leftButton);
-                RunFrame(2);
-                RunFrame(2);
+                Click(tabs[(int)model].center);
+                Assert.That(world.Simulation.Model, Is.EqualTo(model));
             }
-            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.SixAxis));
+            Click(speedLimit.center);
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.Hover));
             Assert.That(world.Simulation.SpeedLimitOn, Is.False);
+
+            void Click(Vector2 position)
+            {
+                Move(mouse.position, position);
+                Press(mouse.leftButton);
+                controls.UpdateMouse(tabs, speedLimit);
+                RunFrame(ticksPerFrame);
+                Release(mouse.leftButton);
+                controls.UpdateMouse(tabs, speedLimit);
+                RunFrame(ticksPerFrame);
+            }
         }
 
         [Test]

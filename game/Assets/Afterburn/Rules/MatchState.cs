@@ -26,8 +26,9 @@ namespace Afterburn.Rules
         public void Switch(in ShipInput input)
         {
             var models = FlightModels.All.Count;
+            var from = input.ChosenModel ?? Model;
             var step = (input.NextModel ? 1 : 0) - (input.PreviousModel ? 1 : 0);
-            Model = (FlightModel)(((int)Model + step + models) % models);
+            Model = (FlightModel)(((int)from + step + models) % models);
             if (input.ToggleSpeedLimit)
                 SpeedLimitOn = !SpeedLimitOn;
         }

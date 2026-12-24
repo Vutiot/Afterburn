@@ -48,6 +48,30 @@ namespace Afterburn.Sim.Tests
             Assert.That(drifting.Ship.Thrust, Is.EqualTo(Tuning.DriftThrust));
         }
 
+        [Test]
+        public void DriftIsShownExactlyWhileTheShipDrifts()
+        {
+            using var world = Coasting(45f);
+            Step(Trigger(Tuning.DriftTrigger * 0.9f), false);
+            Step(Trigger(DriftOnly), true);
+            Step(Trigger(1f), true);
+            Step(ShipInput.None, false);
+            Step(new ShipInput(new Numerics.Vector3(0f, -1f, 0f)), true);
+
+            // The trigger alone does not tell: neither cut Engines nor another flight model drift.
+            Step(new ShipInput(default, toggleEngines: true, leftTrigger: DriftOnly), false);
+            Step(Trigger(DriftOnly), false);
+            Step(new ShipInput(default, toggleEngines: true, leftTrigger: DriftOnly), true);
+            Step(new ShipInput(default, nextModel: true, leftTrigger: DriftOnly), false);
+            Assert.That(world.Simulation.Model, Is.EqualTo(FlightModel.Hover));
+
+            void Step(ShipInput input, bool drifts)
+            {
+                world.Step(input);
+                Assert.That(world.Ship.Drifting, Is.EqualTo(drifts));
+            }
+        }
+
         [TestCase(0f, 0.60f)]
         [TestCase(45f, 1f)]
         [TestCase(80f, 0.55f)]

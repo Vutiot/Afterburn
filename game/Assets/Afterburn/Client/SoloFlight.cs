@@ -46,7 +46,9 @@ namespace Afterburn.Client
 
         private void Update()
         {
-            controls.UpdateMouse(comparison.ModelButton, comparison.SpeedLimitButton);
+            controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton);
+            if (controls.TakeControlsListToggle())
+                comparison.ToggleControls();
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.
@@ -65,7 +67,8 @@ namespace Afterburn.Client
             shipView.ShowDash(dashing, values.DashEffect);
             followCamera.Follow(
                 shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model);
-            flightStatus.Show(ship.EnginesOn, dashSecondsLeft, values.Display);
+            var drifting = simulation.Model == FlightModel.GripDrift ? ship.Drifting : (bool?)null;
+            flightStatus.Show(ship.EnginesOn, dashSecondsLeft, drifting, values.Display);
             comparison.Show(values, Time.deltaTime);
             travelMarker.Show(followCamera.View, shipView.transform.position, ship.Velocity, values.Display);
         }

@@ -32,6 +32,11 @@ namespace Afterburn.Rules
         /// <summary>Asks for the previous flight model, for every player. True only in the tick of the press.</summary>
         public readonly bool PreviousModel;
 
+        /// <summary>
+        /// Asks for this flight model, for every player, whichever is active. Set only in the tick of the press.
+        /// </summary>
+        public readonly FlightModel? ChosenModel;
+
         /// <summary>Asks to switch the speed limit, for every player. True only in the tick of the press.</summary>
         public readonly bool ToggleSpeedLimit;
 
@@ -64,7 +69,7 @@ namespace Afterburn.Rules
             Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false,
             bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
             Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f,
-            Vector2? heldTurn = null)
+            Vector2? heldTurn = null, FlightModel? chosenModel = null)
         {
             // Limiting each axis first keeps the length computable for any finite value.
             var safe = SafeAxes(move);
@@ -82,6 +87,7 @@ namespace Afterburn.Rules
             LeftTrigger = MathF.Max(0f, SafeAxis(leftTrigger));
             var held = heldTurn ?? new Vector2(yaw, pitch);
             HeldTurn = new Vector2(SafeAxis(held.X), SafeAxis(held.Y));
+            ChosenModel = chosenModel >= 0 && (int)chosenModel < FlightModels.All.Count ? chosenModel : null;
         }
 
         /// <summary>
@@ -102,7 +108,7 @@ namespace Afterburn.Rules
             Move == other.Move && Yaw == other.Yaw && Pitch == other.Pitch
             && ToggleEngines == other.ToggleEngines && Dash == other.Dash
             && NextModel == other.NextModel && PreviousModel == other.PreviousModel
-            && ToggleSpeedLimit == other.ToggleSpeedLimit
+            && ToggleSpeedLimit == other.ToggleSpeedLimit && ChosenModel == other.ChosenModel
             && Keys == other.Keys && Stick == other.Stick
             && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger
             && HeldTurn == other.HeldTurn;
@@ -111,7 +117,7 @@ namespace Afterburn.Rules
 
         public override int GetHashCode() => HashCode.Combine(
             Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
-            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger));
+            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel));
 
         private static Vector3 SafeAxes(Vector3 value) =>
             new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Afterburn.Rules;
 using UnityEngine;
@@ -5,58 +7,74 @@ using UnityEngine;
 namespace Afterburn.Client
 {
     /// <summary>
-    /// What Al needs to compare flight models: a button for the model and one for the speed limit, the
-    /// speed, and for a few seconds the controls. It only draws. PlayerControls finds the clicks, because
-    /// Unity's own buttons do not work with the Input System.
+    /// What Al needs to compare flight models: a tab for each of them and a button for the speed limit, the
+    /// speed, how the active model flies, and the list of its controls. It only draws. PlayerControls finds
+    /// the clicks, because Unity's own buttons do not work with the Input System.
     /// </summary>
     public sealed class FlightComparison : MonoBehaviour
     {
-        // In heights of a line of text.
-        private const float ButtonHeight = 1.6f;
-        private const float ModelButtonWidth = 9f;
-        private const float SpeedLimitButtonWidth = 12f;
-        private const float Gap = 0.5f;
-        private const float LineSpacing = 1.35f;
-
-        private static readonly Color Background = new Color(0f, 0f, 0f, 0.6f);
-        private static readonly Color ButtonColor = new Color(0.1f, 0.35f, 0.6f, 0.9f);
-        private static readonly Color SwitchedOffColor = new Color(0.3f, 0.3f, 0.3f, 0.9f);
-
-        // Widths of the columns: action, gamepad, keyboard.
-        private static readonly float[] Columns = { 13f, 10.5f, 10f };
-
         private FlightModel? model;
         private bool speedLimitOn;
         private float speed;
         private float highestSpeed;
         private float controlsSecondsLeft;
+        private bool keepsControls;
         private DisplayTuning display;
         private float speedLimit;
-        private GUIStyle style;
+        private FlightComparisonLayout layout;
+
+        /// <summary>In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.</summary>
+        public IReadOnlyList<Rect> ModelTabs =>
+            Layout?.ModelTabs.Select(FromBottom).ToArray() ?? Array.Empty<Rect>();
 
         /// <summary>In pixels from the bottom left of the screen, like the mouse.</summary>
-        public Rect ModelButton => display == null ? default : Buttons(ScreenSize, display).model;
+        public Rect SpeedLimitButton => Layout == null ? default : FromBottom(Layout.SpeedLimitButton);
 
-        /// <summary>In pixels from the bottom left of the screen, like the mouse.</summary>
-        public Rect SpeedLimitButton => display == null ? default : Buttons(ScreenSize, display).speedLimit;
-
-        public bool ShowsControls => controlsSecondsLeft > 0f;
+        public bool ShowsControls => keepsControls || controlsSecondsLeft > 0f;
 
         /// <summary>Since the last switch of the flight model or the speed limit.</summary>
         public float HighestSpeed => highestSpeed;
 
-        private static Vector2 ScreenSize => new Vector2(Screen.width, Screen.height);
+        /// <summary>
+        /// Null before the first tick. Between two calls of Show it stays the same, so a click finds what was
+        /// last drawn.
+        /// </summary>
+        private FlightComparisonLayout Layout
+        {
+            get
+            {
+                if (model == null || display == null)
+                    return null;
+                var screen = new Vector2(Screen.width, Screen.height);
+                if (layout == null || layout.Screen != screen)
+                    layout = new FlightComparisonLayout(
+                        screen, display, model.Value, speedLimitOn, speedLimit, speed, highestSpeed, ShowsControls);
+                return layout;
+            }
+        }
 
         /// <summary>Call after every tick.</summary>
         public void Record(FlightModel newModel, bool newSpeedLimitOn, float newSpeed, DisplayTuning tuning)
         {
             var switched = newModel != model || newSpeedLimitOn != speedLimitOn;
             if (newModel != model)
+            {
                 controlsSecondsLeft = tuning.ControlsSeconds;
+                keepsControls = false;
+            }
             highestSpeed = switched ? newSpeed : Mathf.Max(highestSpeed, newSpeed);
             model = newModel;
             speedLimitOn = newSpeedLimitOn;
             speed = newSpeed;
+        }
+
+        /// <summary>
+        /// Hides the list of controls, or shows it until the next call or the next switch of the flight model.
+        /// </summary>
+        public void ToggleControls()
+        {
+            keepsControls = !ShowsControls;
+            controlsSecondsLeft = 0f;
         }
 
         /// <summary>Call once per frame.</summary>
@@ -65,6 +83,7 @@ namespace Afterburn.Client
             display = tuning.Display;
             speedLimit = tuning.SpeedLimit;
             controlsSecondsLeft = Mathf.Max(0f, controlsSecondsLeft - seconds);
+            layout = null;
         }
 
         public static string DescribeSpeedLimit(bool on, float limit) =>
@@ -73,81 +92,13 @@ namespace Afterburn.Client
         public static string DescribeSpeed(float speed, float highest) =>
             $"Vitesse {speed:0} m/s     Max {highest:0} m/s";
 
-        /// <summary>Side by side at the top, in the middle. Measured from the bottom left.</summary>
-        public static (Rect model, Rect speedLimit) Buttons(Vector2 screen, DisplayTuning tuning)
-        {
-            var unit = tuning.TextHeight * screen.y;
-            var left = (screen.x - (ModelButtonWidth + Gap + SpeedLimitButtonWidth) * unit) / 2f;
-            var bottom = screen.y - (Gap + ButtonHeight) * unit;
-            return (
-                new Rect(left, bottom, ModelButtonWidth * unit, ButtonHeight * unit),
-                new Rect(left + (ModelButtonWidth + Gap) * unit, bottom, SpeedLimitButtonWidth * unit, ButtonHeight * unit));
-        }
-
         private void OnGUI()
         {
-            if (model == null || display == null || Event.current.type != EventType.Repaint)
-                return;
-            style ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = false };
-            style.normal.textColor = Color.white;
-
-            var unit = display.TextHeight * Screen.height;
-            DrawButton(ModelButton, $"Vol : {FlightModelLook.Name(model.Value)}", ButtonColor);
-            DrawButton(SpeedLimitButton, DescribeSpeedLimit(speedLimitOn, speedLimit),
-                speedLimitOn ? ButtonColor : SwitchedOffColor);
-
-            var below = (2f * Gap + ButtonHeight) * unit;
-            DrawText(new Rect(0f, below, Screen.width, unit * LineSpacing),
-                DescribeSpeed(speed, highestSpeed), display.ControlsTextHeight, TextAnchor.UpperCenter);
-            if (ShowsControls)
-                DrawControls(new Vector2(Gap * unit, below + unit * LineSpacing));
+            if (Event.current.type == EventType.Repaint)
+                Layout?.Drawing.Draw();
         }
 
-        /// <summary>At the top left, away from the Ship in the middle.</summary>
-        private void DrawControls(Vector2 corner)
-        {
-            var controls = FlightModelLook.Controls(model.Value).ToArray();
-            var unit = display.ControlsTextHeight * Screen.height;
-            var line = unit * LineSpacing;
-            var margin = unit * Gap;
-            Fill(new Rect(corner.x, corner.y, Columns.Sum() * unit + 2f * margin, (controls.Length + 2) * line + 2f * margin),
-                Background);
-
-            corner += new Vector2(margin, margin);
-            DrawText(new Rect(corner.x, corner.y, Columns.Sum() * unit, line),
-                FlightModelLook.Hint(model.Value), display.ControlsTextHeight, TextAnchor.UpperLeft);
-            DrawLine(1, new FlightModelLook.Control("", "MANETTE", "CLAVIER"));
-            for (var i = 0; i < controls.Length; i++)
-                DrawLine(i + 2, controls[i]);
-
-            void DrawLine(int row, FlightModelLook.Control control)
-            {
-                var place = new Rect(corner.x, corner.y + row * line, 0f, line);
-                var texts = new[] { control.Action, control.Gamepad, control.Keyboard };
-                for (var column = 0; column < texts.Length; column++)
-                {
-                    place.width = Columns[column] * unit;
-                    DrawText(place, texts[column], display.ControlsTextHeight, TextAnchor.UpperLeft);
-                    place.x += place.width;
-                }
-            }
-        }
-
-        private void DrawButton(Rect fromBottom, string text, Color color)
-        {
-            var place = new Rect(fromBottom.x, Screen.height - fromBottom.yMax, fromBottom.width, fromBottom.height);
-            Fill(place, color);
-            DrawText(place, text, display.TextHeight, TextAnchor.MiddleCenter);
-        }
-
-        private void DrawText(Rect place, string text, float height, TextAnchor anchor)
-        {
-            style.alignment = anchor;
-            style.fontSize = Mathf.RoundToInt(height * Screen.height);
-            style.Draw(place, text, false, false, false, false);
-        }
-
-        private static void Fill(Rect place, Color color) =>
-            GUI.DrawTexture(place, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, 0f);
+        private static Rect FromBottom(Rect place) =>
+            new Rect(place.x, Screen.height - place.yMax, place.width, place.height);
     }
 }

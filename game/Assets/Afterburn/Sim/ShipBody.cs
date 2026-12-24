@@ -26,6 +26,9 @@ namespace Afterburn.Sim
         /// <summary>How hard the Engines push, from 0 to 1, to show it.</summary>
         public float Thrust => EnginesOn ? Memory.Thrust : 0f;
 
+        /// <summary>Whether the active flight model lets the Ship drift now, to show it.</summary>
+        public bool Drifting => EnginesOn && Memory.Drifting;
+
         /// <summary>What the active flight model remembers about this Ship.</summary>
         internal FlightMemory Memory { get; set; }
 

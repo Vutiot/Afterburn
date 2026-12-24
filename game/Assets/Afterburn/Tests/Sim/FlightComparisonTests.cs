@@ -29,7 +29,8 @@ namespace Afterburn.Sim.Tests
         {
             var others = Enum.GetValues(typeof(FlightModel)).Cast<FlightModel>().Where(other => other != model);
             Assert.That(others.Select(FlightModelLook.Name), Has.None.EqualTo(FlightModelLook.Name(model)));
-            Assert.That(FlightModelLook.Hint(model), Is.Not.Empty);
+            Assert.That(others.Select(FlightModelLook.Subtitle), Has.None.EqualTo(FlightModelLook.Subtitle(model)));
+            Assert.That(FlightModelLook.Subtitle(model), Is.Not.Empty);
             foreach (var control in FlightModelLook.Controls(model))
             {
                 Assert.That(control.Action, Is.Not.Empty);
@@ -38,16 +39,37 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        [TestCase(1920f, 1080f)]
-        [TestCase(1280f, 960f)]
-        public void ButtonsFitSideBySideAtTheTop(float width, float height)
+        [TestCase(FlightModel.Hover, "1 Actuel", "MODE 1/4 : ACTUEL")]
+        [TestCase(FlightModel.SixAxis, "2 Six-Axis", "MODE 2/4 : SIX-AXIS")]
+        [TestCase(FlightModel.Rocket, "3 Rocket", "MODE 3/4 : ROCKET")]
+        [TestCase(FlightModel.GripDrift, "4 Grip + Drift", "MODE 4/4 : GRIP + DRIFT")]
+        public void ModelsAreNumberedInTheTabsAndInTheTitle(FlightModel model, string tab, string title)
         {
-            var (model, speedLimit) = FlightComparison.Buttons(new Vector2(width, height), Tuning.Display);
-            Assert.That(model.xMin, Is.GreaterThan(0f));
-            Assert.That(speedLimit.xMin, Is.GreaterThan(model.xMax));
-            Assert.That(speedLimit.xMax, Is.LessThan(width));
-            Assert.That(model.yMin, Is.GreaterThan(height * 0.9f));
-            Assert.That(model.yMax, Is.LessThan(height));
+            Assert.That(FlightModelLook.TabName(model), Is.EqualTo(tab));
+            Assert.That(FlightModelLook.Title(model), Is.EqualTo(title));
+        }
+
+        [Test]
+        public void ClicksAreMeasuredFromTheBottomOfWhatIsDrawn()
+        {
+            WithComparison(comparison =>
+            {
+                Assert.That(comparison.ModelTabs, Is.Empty, "Nothing is drawn yet.");
+                Record(comparison, FlightModel.Rocket, true, 80f);
+                var layout = new FlightComparisonLayout(
+                    new Vector2(Screen.width, Screen.height), Tuning.Display, FlightModel.Rocket, true,
+                    Tuning.SpeedLimit, 80f, 80f, true);
+                for (var i = 0; i < layout.ModelTabs.Count; i++)
+                    AssertSame(comparison.ModelTabs[i], layout.ModelTabs[i]);
+                AssertSame(comparison.SpeedLimitButton, layout.SpeedLimitButton);
+            });
+
+            static void AssertSame(Rect fromBottom, Rect drawn)
+            {
+                Assert.That(Vector2.Distance(fromBottom.size, drawn.size), Is.LessThan(0.01f));
+                Assert.That(fromBottom.center.x, Is.EqualTo(drawn.center.x).Within(0.01f));
+                Assert.That(fromBottom.center.y, Is.EqualTo(Screen.height - drawn.center.y).Within(0.01f));
+            }
         }
 
         [Test]
@@ -60,6 +82,27 @@ namespace Afterburn.Sim.Tests
                 Record(comparison, FlightModel.Hover, false, 0f);
                 Assert.That(comparison.ShowsControls, Is.False);
                 Record(comparison, FlightModel.SixAxis, false, 0f);
+                AssertShownFor(comparison, Tuning.Display.ControlsSeconds);
+            });
+        }
+
+        [Test]
+        public void ControlsShownByThePlayerStayUntilHiddenOrTheNextModel()
+        {
+            WithComparison(comparison =>
+            {
+                Record(comparison, FlightModel.Hover, true, 0f);
+                comparison.ToggleControls();
+                Assert.That(comparison.ShowsControls, Is.False, "It hides the list that shows by itself.");
+                comparison.ToggleControls();
+                comparison.Show(Tuning, 1000f);
+                Record(comparison, FlightModel.Hover, false, 0f);
+                Assert.That(comparison.ShowsControls, Is.True);
+                comparison.ToggleControls();
+                Assert.That(comparison.ShowsControls, Is.False);
+
+                comparison.ToggleControls();
+                Record(comparison, FlightModel.Rocket, false, 0f);
                 AssertShownFor(comparison, Tuning.Display.ControlsSeconds);
             });
         }

@@ -66,13 +66,22 @@ namespace Afterburn.Rules.Tests
             Assert.That(invalid, Is.EqualTo(ShipInput.None));
         }
 
+        [TestCase((FlightModel)(-1))]
+        [TestCase((FlightModel)4)]
+        public void UnknownFlightModelIsNoRequest(FlightModel unknown) =>
+            Assert.That(new ShipInput(default, chosenModel: unknown), Is.EqualTo(ShipInput.None));
+
+        [Test]
+        public void ChoosingTheFirstFlightModelIsARequest() =>
+            Assert.That(new ShipInput(default, chosenModel: FlightModel.Hover), Is.Not.EqualTo(ShipInput.None));
+
         [Test]
         public void RepeatingAnInputKeepsTheRawControlsButNoRequest()
         {
             var pressed = new ShipInput(
                 default, 0f, 0f, nextModel: true, previousModel: true, toggleSpeedLimit: true,
                 keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f,
-                heldTurn: new Vector2(0.5f, 0.6f));
+                heldTurn: new Vector2(0.5f, 0.6f), chosenModel: FlightModel.Rocket);
             Assert.That(pressed.WithoutPresses(), Is.EqualTo(new ShipInput(
                 default, keys: Vector3.One, stick: new Vector2(0.1f, 0.2f), rightTrigger: 0.3f, leftTrigger: 0.4f,
                 heldTurn: new Vector2(0.5f, 0.6f))));

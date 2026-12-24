@@ -170,33 +170,50 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        [Test]
+        public void HAndTheDirectionalPadShowOrHideTheControlsWithoutTouchingTheGame()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            foreach (var button in new[] { gamepad.dpad.down, keyboard.hKey })
+            {
+                Assert.That(controls.TakeControlsListToggle(), Is.False);
+                Assert.That(ReadWhilePressing(button), Is.EqualTo(ShipInput.None), button.name);
+                Assert.That(controls.TakeControlsListToggle(), Is.True, button.name);
+                Assert.That(controls.TakeControlsListToggle(), Is.False, button.name);
+            }
+        }
+
         // Unity without a window never captures the mouse, so a test cannot check that part.
         [Test]
-        public void ClickOnAButtonIsOnePressOfItsKey()
+        public void ClickOnATabOrAButtonActsOnce()
         {
-            var model = new Rect(100f, 900f, 200f, 50f);
-            var speedLimit = new Rect(310f, 900f, 200f, 50f);
+            var tabs = new[] { new Rect(100f, 900f, 100f, 50f), new Rect(210f, 900f, 100f, 50f) };
+            var speedLimit = new Rect(320f, 900f, 200f, 50f);
             var mouse = InputSystem.AddDevice<Mouse>();
 
-            Click(mouse, model.center, model, speedLimit);
-            Assert.That(Read(), Is.EqualTo(new ShipInput(default, nextModel: true)));
-            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            foreach (var model in new[] { FlightModel.Hover, FlightModel.SixAxis })
+            {
+                Click(mouse, tabs[(int)model].center, tabs, speedLimit);
+                Assert.That(Read(), Is.EqualTo(new ShipInput(default, chosenModel: model)));
+                Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            }
 
-            Click(mouse, speedLimit.center, model, speedLimit);
+            Click(mouse, speedLimit.center, tabs, speedLimit);
             Assert.That(Read(), Is.EqualTo(new ShipInput(default, toggleSpeedLimit: true)));
             Assert.That(Read(), Is.EqualTo(ShipInput.None));
 
-            Click(mouse, model.min - Vector2.one, model, speedLimit);
+            Click(mouse, tabs[0].min - Vector2.one, tabs, speedLimit);
             Assert.That(Read(), Is.EqualTo(ShipInput.None));
         }
 
-        private void Click(Mouse mouse, Vector2 position, Rect model, Rect speedLimit)
+        private void Click(Mouse mouse, Vector2 position, Rect[] tabs, Rect speedLimit)
         {
             Move(mouse.position, position);
             Press(mouse.leftButton);
-            controls.UpdateMouse(model, speedLimit);
+            controls.UpdateMouse(tabs, speedLimit);
             Release(mouse.leftButton);
-            controls.UpdateMouse(model, speedLimit);
+            controls.UpdateMouse(tabs, speedLimit);
         }
 
         private ShipInput Read() => controls.Read(FlightWorld.Tuning, FrameSeconds);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Afterburn.Rules;
 using UnityEngine;
 
@@ -20,6 +21,9 @@ namespace Afterburn.Client
             public readonly string Action;
             public readonly string Gamepad;
             public readonly string Keyboard;
+
+            /// <summary>One for each column of the list.</summary>
+            public string[] Texts => new[] { Action, Gamepad, Keyboard };
 
             public Control(string action, string gamepad, string keyboard)
             {
@@ -60,9 +64,16 @@ namespace Afterburn.Client
         private static readonly Control[] Shared =
         {
             new Control("Moteurs ON / OFF", "LB", "A"),
-            new Control("Changer de vol", "Croix ← →", "Tab ou clic"),
+            new Control("Changer de mode", "Croix ← →", "Tab ou clic"),
             new Control("Plafond de vitesse", "Croix ↑", "P ou clic"),
+            new Control("Commandes ON / OFF", "Croix ↓", "H"),
         };
+
+        /// <summary>The keys to know while the list of controls is hidden.</summary>
+        public const string Reminder = "Tab / croix ← → : mode     H / croix ↓ : commandes";
+
+        /// <summary>Explains the colour of the controls that DiffersFromHover finds.</summary>
+        public const string DifferenceNote = "Différent d'Actuel";
 
         public static string Name(FlightModel model) => model switch
         {
@@ -73,13 +84,18 @@ namespace Afterburn.Client
             _ => throw new ArgumentOutOfRangeException(nameof(model)),
         };
 
-        /// <summary>What to know before anything else.</summary>
-        public static string Hint(FlightModel model) => model switch
+        public static string TabName(FlightModel model) => $"{Number(model)} {Name(model)}";
+
+        public static string Title(FlightModel model) =>
+            $"MODE {Number(model)}/{FlightModels.All.Count} : {Name(model).ToUpperInvariant()}";
+
+        /// <summary>How the Ship flies, in a few words. What to know before anything else.</summary>
+        public static string Subtitle(FlightModel model) => model switch
         {
-            FlightModel.Hover => "Vif : le vaisseau s'arrête dès qu'on lâche.",
-            FlightModel.SixAxis => "Inertie : le vaisseau glisse et dérive.",
-            FlightModel.Rocket => "Sans poussée, il tombe. Vise le haut pour monter.",
-            FlightModel.GripDrift => "Le vaisseau suit son nez, sauf en drift.",
+            FlightModel.Hover => "Vif : il s'arrête dès qu'on lâche",
+            FlightModel.SixAxis => "Inertie : il glisse et dérive",
+            FlightModel.Rocket => "Il avance vers son nez et tombe sans poussée",
+            FlightModel.GripDrift => "Il suit son nez, drift avec LT / Maj",
             _ => throw new ArgumentOutOfRangeException(nameof(model)),
         };
 
@@ -95,6 +111,9 @@ namespace Afterburn.Client
             foreach (var control in Shared)
                 yield return control;
         }
+
+        /// <summary>Whether a player who knows Hover, the game's own model, has to learn this control.</summary>
+        public static bool DiffersFromHover(Control control) => !Controls(FlightModel.Hover).Contains(control);
 
         /// <summary>How far the visible Ship leans to the right, in degrees. Its real rotation is not affected.</summary>
         /// <param name="turnSpeed">To the right, in degrees per second.</param>
@@ -119,6 +138,9 @@ namespace Afterburn.Client
                     return LimitLean(turn, strafeSpeed / tuning.Flight.MaxSpeed, tuning.Lean);
             }
         }
+
+        /// <summary>As the player counts them, from 1.</summary>
+        private static int Number(FlightModel model) => (int)model + 1;
 
         private static float LimitLean(float turn, float strafe, LeanTuning tuning)
         {

@@ -66,6 +66,20 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void ChosenFlightModelIsActiveAtOnceWhateverWasBefore(
+            [Values] FlightModel before, [Values] FlightModel chosen)
+        {
+            match.Switch(new ShipInput(default, chosenModel: before));
+            var click = new ShipInput(default, chosenModel: chosen);
+            match.Switch(click);
+            Assert.That(match.Model, Is.EqualTo(chosen));
+            match.Switch(new ShipInput(default, nextModel: true));
+            var next = match.Model;
+            match.Switch(click.WithoutPresses());
+            Assert.That(match.Model, Is.EqualTo(next));
+        }
+
+        [Test]
         public void SpeedLimitIsOnAtTheStartAndKeepsItsStateWhenTheModelChanges()
         {
             Assert.That(match.SpeedLimitOn, Is.True);

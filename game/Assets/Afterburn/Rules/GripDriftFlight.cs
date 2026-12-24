@@ -41,6 +41,7 @@ namespace Afterburn.Rules
             var thrust = MathF.Max(input.RightTrigger, MathF.Max(input.Keys.Z, input.Keys.Y))
                 * (drifting ? tuning.DriftThrust : 1f);
             memory.Thrust = thrust;
+            memory.Drifting = drifting;
 
             // A Dash slides as well, or grip would turn it towards the nose before it is felt.
             if (drifting || ship.Dashed)

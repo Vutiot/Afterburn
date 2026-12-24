@@ -65,5 +65,8 @@ namespace Afterburn.Rules
 
         /// <summary>How hard the Engines pushed in the last tick, from 0 to 1. Only shown, never used to fly.</summary>
         public float Thrust;
+
+        /// <summary>For GripDrift: whether the Ship drifted in the last tick. Only shown, never used to fly.</summary>
+        public bool Drifting;
     }
 }

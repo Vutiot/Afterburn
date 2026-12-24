@@ -47,6 +47,8 @@ namespace Afterburn.Client
                 return;
             if (ring == null)
                 ring = CreateRing();
+            // Behind the list of controls, which has to stay readable.
+            GUI.depth = 1;
             var pixels = size * Screen.height;
             GUI.DrawTexture(new Rect(
                 position.Value.x * Screen.width - pixels / 2f,
