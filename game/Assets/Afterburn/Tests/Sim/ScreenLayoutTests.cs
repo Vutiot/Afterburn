@@ -223,7 +223,7 @@ namespace Afterburn.Sim.Tests
             Layout(model, new Vector2(1920f, 1080f), showsControls).Drawing.Texts.Select(text => text.Words).ToArray();
 
         /// <summary>Where a level Ship is in the picture. The camera shows the same height in any window.</summary>
-        private static Rect Ship(Vector2 screen) => Rect.MinMaxRect(
+        internal static Rect Ship(Vector2 screen) => Rect.MinMaxRect(
             screen.x / 2f - 0.11f * screen.y, 0.52f * screen.y, screen.x / 2f + 0.11f * screen.y, 0.68f * screen.y);
 
         /// <summary>The part of its place that a text really covers.</summary>

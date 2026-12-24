@@ -8,4 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Afterburn/Client/TestRoom.unity
     guid: 4531400bbbe441e489c5278a94079ced
+  - enabled: 1
+    path: Assets/Afterburn/Client/Mine.unity
+    guid: b22a1d0f70687bb40b01d02daac80baa
   m_configObjects: {}
