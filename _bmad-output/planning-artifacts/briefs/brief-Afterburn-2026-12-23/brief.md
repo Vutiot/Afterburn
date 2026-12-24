@@ -21,7 +21,7 @@ Rocket League is loved here for three things: everyone starts equal, nothing is 
 
 ## The Experience
 
-1. Both teams race to point A for the one cargo.
+1. Both teams search for the one cargo, hidden at point A.
 2. Whoever takes it becomes the prey, visible to everyone through walls.
 3. Everyone else hunts the carrier and tries to push or drop them to steal the cargo.
 4. A destroyed ship returns after 3 seconds. A destroyed carrier drops the cargo, and a carrier can also drop it on purpose, for instance to pass it to a teammate as a diversion.
@@ -59,7 +59,7 @@ Al and friends first: players who enjoy Rocket League and want short, skill-base
 - Damage from walls and floor based on impact speed
 - One power, the short-range force field
 - One large, roughly round arena with open space and a few tight passages for losing a pursuer
-- One cargo from A to B, visible through walls, with a camera that can lock onto it
+- One cargo from A to B, hidden until someone picks it up, then visible through walls, with a camera that can lock onto it
 - 1v1 over a local network, each player on their own PC
 
 **Next:** the cushion for every ship; EMP and grappling hook, with the power draw at the start of each round; clouds for ambushes; 2v2 and 3v3.
