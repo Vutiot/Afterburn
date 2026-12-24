@@ -64,17 +64,19 @@ namespace Afterburn.Sim.Tests
         public void EveryVisibleWallStopsAShip()
         {
             var arena = Load();
-            // The edge of the arena is invisible.
-            var solid = Corners(arena.GetComponentsInChildren<MeshCollider>()
-                .Where(part => part.name != "Collider_Limit").Select(part => part.sharedMesh));
+            // The round edge of an arena is invisible, and nobody gets to what lies behind it.
+            var walls = arena.GetComponentsInChildren<MeshCollider>().ToLookup(part => part.name == "Collider_Limit", part => part.sharedMesh);
+            var edge = walls[true].Select(mesh => mesh.bounds.extents.x * 1000f).DefaultIfEmpty(float.PositiveInfinity).Single();
+            var solid = Corners(walls[false]);
             // The thin lights sit on the walls, and a Ship passes through them, as through clouds.
             var visible = Corners(arena.GetComponentsInChildren<MeshFilter>()
                 .Where(part => !part.name.StartsWith("Neon") && !part.name.StartsWith("Cloud")).Select(part => part.sharedMesh));
             Assert.That(visible, Is.Not.Empty);
             Assert.That(visible.SetEquals(solid));
 
-            static HashSet<Vector3Int> Corners(IEnumerable<Mesh> meshes) =>
-                new HashSet<Vector3Int>(ArenaWorld.Faces(meshes).SelectMany(face => new[] { face.a, face.b, face.c }));
+            HashSet<Vector3Int> Corners(IEnumerable<Mesh> meshes) =>
+                new HashSet<Vector3Int>(ArenaWorld.Faces(meshes).SelectMany(face => new[] { face.a, face.b, face.c })
+                    .Where(corner => new Vector2(corner.x, corner.z).magnitude < edge));
         }
 
         [Test]
