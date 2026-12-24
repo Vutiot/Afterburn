@@ -66,10 +66,12 @@ namespace Afterburn.Client
             shipView.Show(runner.Blend);
             shipView.ShowFlames(dashing, values.Flames, Time.deltaTime);
             shipView.ShowDash(dashing, values.DashEffect);
+            var supersonic = simulation.IsSupersonic(0);
+            shipView.ShowSupersonic(supersonic, values.SupersonicEffect);
             followCamera.Follow(
-                shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model);
+                shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model, supersonic);
             var drifting = simulation.Model == FlightModel.GripDrift ? ship.Drifting : (bool?)null;
-            flightStatus.Show(ship.EnginesOn, dashSecondsLeft, drifting, values.Display);
+            flightStatus.Show(ship.EnginesOn, dashSecondsLeft, drifting, supersonic, values.Display);
             comparison.Show(values, Time.deltaTime, controls.MouseCaptured);
             travelMarker.Show(followCamera.View, shipView.transform.position, ship.Velocity, values.Display);
         }

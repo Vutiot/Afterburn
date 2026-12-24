@@ -172,7 +172,11 @@ namespace Afterburn.Sim.Tests
             Assert.That(words, Has.Exactly(1).EqualTo("Tab / croix ← → : mode     H / croix ↓ : commandes"));
             Assert.That(words, Has.Exactly(1).EqualTo("Échap : libérer la souris"));
             Assert.That(Layout(model, screen, false).Drawing.Boxes.Max(box => box.place.yMax), Is.LessThan(0.22f * screen.y));
-            Assert.That(Status(model, screen).Boxes.Min(box => box.place.yMin), Is.GreaterThan(0.9f * screen.y));
+            Assert.That(Top(supersonic: false), Is.GreaterThan(0.9f * screen.y));
+            // Its line comes above the others.
+            Assert.That(Top(supersonic: true), Is.GreaterThan(0.87f * screen.y));
+
+            float Top(bool supersonic) => Status(model, screen, supersonic).Boxes.Min(box => box.place.yMin);
         }
 
         // A captured mouse has no pointer to click with.
@@ -206,7 +210,7 @@ namespace Afterburn.Sim.Tests
             Assert.That(StandingOut(true, true), Is.EqualTo(new[] { "Drift ON" }));
 
             static IEnumerable<string> StandingOut(bool enginesOn, bool? drifting) =>
-                FlightStatus.Draw(new Vector2(1920f, 1080f), enginesOn, 0f, drifting, Tuning).Texts
+                FlightStatus.Draw(new Vector2(1920f, 1080f), enginesOn, 0f, drifting, false, Tuning).Texts
                     .Where(text => text.Color == ScreenDrawing.OnAccent).Select(text => text.Words);
         }
 
@@ -221,8 +225,9 @@ namespace Afterburn.Sim.Tests
             return layout;
         }
 
-        private static ScreenDrawing Status(FlightModel model, Vector2 screen) =>
-            FlightStatus.Draw(screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, Tuning);
+        private static ScreenDrawing Status(FlightModel model, Vector2 screen, bool supersonic = true) =>
+            FlightStatus.Draw(
+                screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, supersonic, Tuning);
 
         private static IEnumerable<ScreenDrawing> Drawings(FlightModel model, Vector2 screen, bool showsControls) =>
             new[] { Layout(model, screen, showsControls).Drawing, Status(model, screen) };

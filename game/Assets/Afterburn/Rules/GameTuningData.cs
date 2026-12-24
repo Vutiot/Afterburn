@@ -26,9 +26,11 @@ namespace Afterburn.Rules
         public GripDriftTuning GripDrift = new GripDriftTuning();
         public DashTuning Dash = new DashTuning();
         public KeptSpeedTuning KeptSpeed = new KeptSpeedTuning();
+        public SupersonicTuning Supersonic = new SupersonicTuning();
         public LeanTuning Lean = new LeanTuning();
         public CameraTuning Camera = new CameraTuning();
         public DashEffectTuning DashEffect = new DashEffectTuning();
+        public SupersonicEffectTuning SupersonicEffect = new SupersonicEffectTuning();
         public FlameTuning Flames = new FlameTuning();
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
@@ -47,7 +49,8 @@ namespace Afterburn.Rules
             var topSpeed = FlightModels.All.Max(model => model.Tuning(this).MaxSpeed);
             if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
-            return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Camera.FindProblem();
+            return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
+                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem();
         }
     }
 
@@ -246,6 +249,27 @@ namespace Afterburn.Rules
         /// <summary>In degrees, added to the camera's own.</summary>
         public float FieldOfView;
         public float Response;
+    }
+
+    /// <summary>Presentation only: the signs of a supersonic Ship, which stay for as long as it is.</summary>
+    [Serializable]
+    public sealed class SupersonicEffectTuning
+    {
+        public float TrailSeconds;
+        public float TrailWidth;
+
+        /// <summary>In degrees, added to the camera's own. The one of a Dash comes first.</summary>
+        public float FieldOfView;
+
+        /// <summary>Explains the first value that would break the effect, or returns null.</summary>
+        public string FindProblem()
+        {
+            if (!(TrailSeconds >= 0f && TrailWidth >= 0f && float.IsFinite(TrailSeconds) && float.IsFinite(TrailWidth)))
+                return "SupersonicEffect's TrailSeconds and TrailWidth must be at least 0.";
+            if (!(FieldOfView >= 0f && float.IsFinite(FieldOfView)))
+                return "SupersonicEffect's FieldOfView must be at least 0.";
+            return null;
+        }
     }
 
     /// <summary>Presentation only: how long the flames of the Engines are, in metres.</summary>

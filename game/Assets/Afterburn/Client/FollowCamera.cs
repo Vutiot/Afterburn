@@ -32,17 +32,18 @@ namespace Afterburn.Client
         }
 
         /// <param name="dashing">Widens the view for as long as this is true.</param>
+        /// <param name="supersonic">Widens it as well, but less.</param>
         /// <param name="velocity">Of the Ship, for the flight models that look where it goes.</param>
         public void Follow(
             Transform target, GameTuningData tuning, float seconds, bool dashing,
-            Vector3 velocity = default, FlightModel model = FlightModel.Hover)
+            Vector3 velocity = default, FlightModel model = FlightModel.Hover, bool supersonic = false)
         {
             // Exponential smoothing gives the same movement at any frame rate.
             var blend = 1f - Mathf.Exp(-tuning.Camera.FollowResponse * seconds);
             var wanted = FlightModelLook.ViewDirection(model, target.forward, velocity, tuning.Camera);
             Turn(Vector3.Slerp(heading, wanted, blend).normalized, model == FlightModel.Rocket, tuning.Camera, seconds);
-            widening = Mathf.Lerp(
-                dashing ? tuning.DashEffect.FieldOfView : 0f, widening, Mathf.Exp(-tuning.DashEffect.Response * seconds));
+            var wider = dashing ? tuning.DashEffect.FieldOfView : supersonic ? tuning.SupersonicEffect.FieldOfView : 0f;
+            widening = Mathf.Lerp(wider, widening, Mathf.Exp(-tuning.DashEffect.Response * seconds));
             Apply(target, tuning.Camera);
         }
 

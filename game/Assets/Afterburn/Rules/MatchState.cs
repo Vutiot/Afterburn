@@ -10,6 +10,7 @@ namespace Afterburn.Rules
     {
         private readonly GameTuningData tuning;
         private readonly int[] dashTicksLeft;
+        private readonly int[] supersonicTicksLeft;
 
         /// <param name="model">How every Ship flies at first.</param>
         public MatchState(int players, GameTuningData tuning, FlightModel model)
@@ -17,6 +18,7 @@ namespace Afterburn.Rules
             Model = model;
             this.tuning = tuning;
             dashTicksLeft = new int[players];
+            supersonicTicksLeft = new int[players];
         }
 
         public FlightModel Model { get; private set; }
@@ -46,6 +48,19 @@ namespace Afterburn.Rules
                 return false;
             dashTicksLeft[player] = (int)MathF.Round(tuning.Dash.Cooldown * tuning.TicksPerSecond);
             return true;
+        }
+
+        /// <summary>Whether the Ship of this player is, or was a moment ago, as fast as only a Dash makes it.</summary>
+        public bool IsSupersonic(int player) => supersonicTicksLeft[player] > 0;
+
+        /// <summary>Call once in every tick for every player, with the speed that physics gave the Ship.</summary>
+        public void UpdateSupersonic(int player, float speed)
+        {
+            var supersonic = tuning.Supersonic;
+            if (speed >= supersonic.From)
+                supersonicTicksLeft[player] = Math.Max(1, (int)MathF.Round(supersonic.HoldSeconds * tuning.TicksPerSecond));
+            else
+                supersonicTicksLeft[player] = speed < supersonic.Until ? 0 : Math.Max(0, supersonicTicksLeft[player] - 1);
         }
 
         /// <summary>Call once at the end of every tick.</summary>

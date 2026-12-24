@@ -94,6 +94,10 @@ MonoBehaviour:
     KeptSpeed:
       LettingGo: 90
       Turning: 0.12
+    Supersonic:
+      From: 165
+      Until: 155
+      HoldSeconds: 1
     Lean:
       TurnAngle: 45
       StrafeAngle: 35
@@ -113,6 +117,10 @@ MonoBehaviour:
       TrailWidth: 0.35
       FieldOfView: 16
       Response: 14
+    SupersonicEffect:
+      TrailSeconds: 0.7
+      TrailWidth: 0.14
+      FieldOfView: 6
     Flames:
       IdleLength: 0.28
       ThrustLength: 1.1

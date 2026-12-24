@@ -158,6 +158,7 @@ namespace Afterburn.Sim.Tests
                 Check(false, 1.84f, null);
                 Check(false, 1.84f, false);
                 Check(false, 1.84f, true);
+                Check(false, 1.84f, true, supersonic: true);
                 screen = new Vector2(600f, 800f);
                 Check(false, 1.84f, true);
                 tuning.TextHeight *= 0.8f;
@@ -168,11 +169,12 @@ namespace Afterburn.Sim.Tests
                 Object.DestroyImmediate(status.gameObject);
             }
 
-            void Check(bool enginesOn, float dashSecondsLeft, bool? drifting)
+            void Check(bool enginesOn, float dashSecondsLeft, bool? drifting, bool supersonic = false)
             {
-                status.Show(enginesOn, dashSecondsLeft, drifting, tuning);
+                status.Show(enginesOn, dashSecondsLeft, drifting, supersonic, tuning);
                 AssertSame(status.DrawingFor(screen),
-                    FlightStatus.Draw(screen, enginesOn, dashSecondsLeft, drifting, tuning), $"{enginesOn} {dashSecondsLeft}");
+                    FlightStatus.Draw(screen, enginesOn, dashSecondsLeft, drifting, supersonic, tuning),
+                    $"{enginesOn} {dashSecondsLeft} {supersonic}");
             }
         }
 
@@ -196,7 +198,7 @@ namespace Afterburn.Sim.Tests
                         comparison.Record(FlightModel.GripDrift, true, 80f, tuning.Display);
                         comparison.Show(tuning, 0.001f);
                         comparison.LayoutFor(screen);
-                        status.Show(true, 0f, false, tuning.Display);
+                        status.Show(true, 0f, false, true, tuning.Display);
                         status.DrawingFor(screen);
                     }
                 });

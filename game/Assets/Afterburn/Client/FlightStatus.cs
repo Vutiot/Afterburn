@@ -7,14 +7,18 @@ namespace Afterburn.Client
     /// <summary>What the Ship can do now, at the bottom of the screen, until the game has a real display.</summary>
     public sealed class FlightStatus : MonoBehaviour
     {
+        public const string Supersonic = "SUPERSONIC";
+
         private bool enginesOn;
         private float dashSecondsLeft;
         private bool? drifting;
+        private bool supersonic;
         private DisplayTuning display;
         private ScreenDrawing drawing;
 
         // Everything the drawing was made for.
-        private (Vector2 screen, float textHeight, bool enginesOn, int dashTenthsLeft, bool? drifting) drawn;
+        private (Vector2 screen, float textHeight, bool enginesOn, int dashTenthsLeft, bool? drifting, bool supersonic)
+            drawn;
 
         public static string DescribeEngines(bool on) => $"Moteurs {(on ? "ON" : "OFF")}";
 
@@ -28,11 +32,13 @@ namespace Afterburn.Client
 
         /// <summary>Call once per frame.</summary>
         /// <param name="newDrifting">Null for a flight model that has no drift.</param>
-        public void Show(bool newEnginesOn, float newDashSecondsLeft, bool? newDrifting, DisplayTuning tuning)
+        public void Show(
+            bool newEnginesOn, float newDashSecondsLeft, bool? newDrifting, bool newSupersonic, DisplayTuning tuning)
         {
             enginesOn = newEnginesOn;
             dashSecondsLeft = newDashSecondsLeft;
             drifting = newDrifting;
+            supersonic = newSupersonic;
             display = tuning;
         }
 
@@ -41,18 +47,21 @@ namespace Afterburn.Client
         {
             if (display == null)
                 return null;
-            var wanted = (screen, display.TextHeight, enginesOn, Tenths(dashSecondsLeft), drifting);
+            var wanted = (screen, display.TextHeight, enginesOn, Tenths(dashSecondsLeft), drifting, supersonic);
             if (drawing == null || !wanted.Equals(drawn))
             {
                 drawn = wanted;
-                drawing = Draw(screen, enginesOn, dashSecondsLeft, drifting, display);
+                drawing = Draw(screen, enginesOn, dashSecondsLeft, drifting, supersonic, display);
             }
             return drawing;
         }
 
-        /// <summary>Cut Engines and a drift stand out, because the Ship then flies in another way.</summary>
+        /// <summary>
+        /// Cut Engines and a drift stand out, because the Ship then flies in another way. A supersonic Ship has
+        /// a line of its own above, so that nothing moves when it comes and goes.
+        /// </summary>
         public static ScreenDrawing Draw(
-            Vector2 screen, bool enginesOn, float dashSecondsLeft, bool? drifting, DisplayTuning tuning)
+            Vector2 screen, bool enginesOn, float dashSecondsLeft, bool? drifting, bool supersonic, DisplayTuning tuning)
         {
             var longest = new List<string> { DescribeEngines(false), DescribeDash(8.8f) };
             if (drifting != null)
@@ -67,6 +76,12 @@ namespace Afterburn.Client
             drawing.AddLabel(places[1], DescribeDash(dashSecondsLeft), fontSize, false, ScreenDrawing.Background);
             if (drifting is bool drifts)
                 drawing.AddLabel(places[2], DescribeDrift(drifts), fontSize, drifts, ScreenDrawing.Background);
+            if (supersonic)
+            {
+                var (above, size) = ScreenDrawing.Row(
+                    screen.x, unit / 2f, places[0].y - Mathf.Round(unit / 2f) - places[0].height, fontSize, Supersonic);
+                drawing.AddLabel(above[0], Supersonic, size, ScreenDrawing.Supersonic, ScreenDrawing.OnAccent);
+            }
             return drawing;
         }
 

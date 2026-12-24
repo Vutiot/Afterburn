@@ -52,6 +52,9 @@ namespace Afterburn.Sim
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
 
+        /// <summary>For the player to see. Nothing in the game depends on it.</summary>
+        public bool IsSupersonic(int player) => match.IsSupersonic(player);
+
         /// <summary>Advances the game by one tick, with one input per player.</summary>
         public void Step(IReadOnlyList<ShipInput> inputs)
         {
@@ -63,6 +66,8 @@ namespace Afterburn.Sim
                 ApplyFlight(player, inputs[player]);
 
             physics.Simulate(TickSeconds);
+            for (var player = 0; player < ships.Length; player++)
+                match.UpdateSupersonic(player, ships[player].Velocity.magnitude);
             match.EndTick();
             Tick++;
         }

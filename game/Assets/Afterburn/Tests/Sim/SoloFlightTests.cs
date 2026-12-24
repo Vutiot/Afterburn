@@ -80,6 +80,33 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void DashShowsThatTheShipIsSupersonic()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            WithFlight((solo, _, status) =>
+            {
+                var camera = Object.FindAnyObjectByType<FollowCamera>().View;
+                Assert.That(Words(), Has.None.EqualTo("SUPERSONIC"));
+                Set(gamepad.rightTrigger, 1f);
+                for (var frame = 0; frame < 200 && solo.Simulation.Ships[0].Velocity.magnitude < 75f; frame++)
+                    RunFrame(solo);
+                var usual = camera.fieldOfView;
+                PressAndRelease(gamepad.rightShoulder);
+                Assert.That(Words(), Has.Exactly(1).EqualTo("SUPERSONIC"));
+                for (var tick = solo.Simulation.Tick; solo.Simulation.Tick < tick + 120;)
+                    RunFrame(solo);
+                Assert.That(Words(), Has.Exactly(1).EqualTo("SUPERSONIC"), "It stays while the player pushes.");
+                Assert.That(camera.fieldOfView, Is.GreaterThan(usual + 1f));
+
+                string[] Words()
+                {
+                    RunFrame(solo);
+                    return status.DrawingFor(new Vector2(1920f, 1080f)).Texts.Select(text => text.Words).ToArray();
+                }
+            });
+        }
+
+        [Test]
         public void RefusedTuningIsExplainedOnceAndStopsTheFlight()
         {
             var tuning = ScriptableObject.CreateInstance<GameTuning>();
