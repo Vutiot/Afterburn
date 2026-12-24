@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -13,17 +14,26 @@ namespace Afterburn.Net
         /// </summary>
         public static string Find()
         {
-            var candidates =
-                from network in NetworkInterface.GetAllNetworkInterfaces()
-                where network.OperationalStatus == OperationalStatus.Up
-                    && network.NetworkInterfaceType != NetworkInterfaceType.Loopback
-                let properties = network.GetIPProperties()
-                from address in properties.UnicastAddresses
-                where address.Address.AddressFamily == AddressFamily.InterNetwork
-                orderby properties.GatewayAddresses.Any(gateway =>
-                    gateway.Address.AddressFamily == AddressFamily.InterNetwork) descending
-                select address.Address.ToString();
-            return candidates.FirstOrDefault();
+            try
+            {
+                return Addresses().FirstOrDefault();
+            }
+            catch (NetworkInformationException)
+            {
+                // For instance when a network goes away at this very moment.
+                return null;
+            }
         }
+
+        private static IEnumerable<string> Addresses() =>
+            from network in NetworkInterface.GetAllNetworkInterfaces()
+            where network.OperationalStatus == OperationalStatus.Up
+                && network.NetworkInterfaceType != NetworkInterfaceType.Loopback
+            let properties = network.GetIPProperties()
+            from address in properties.UnicastAddresses
+            where address.Address.AddressFamily == AddressFamily.InterNetwork
+            orderby properties.GatewayAddresses.Any(gateway =>
+                gateway.Address.AddressFamily == AddressFamily.InterNetwork) descending
+            select address.Address.ToString();
     }
 }

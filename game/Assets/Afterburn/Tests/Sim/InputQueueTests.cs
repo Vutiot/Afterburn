@@ -32,12 +32,55 @@ namespace Afterburn.Sim.Tests
             queue.Add(Steer(0.4f));
             queue.Shorten(2);
             Assert.That(queue.Count, Is.EqualTo(2));
-            var first = queue.Take();
-            Assert.That((first.Dash, first.Flip, first.Yaw), Is.EqualTo((true, true, 0.3f)));
-            Assert.That(queue.Take(), Is.EqualTo(Steer(0.4f)));
+            Assert.That(queue.Take(), Is.EqualTo(Dash));
+            Assert.That(queue.Take(), Is.EqualTo(new ShipInput(default, flip: true)));
             queue.Add(Dash);
             queue.Shorten(100);
             Assert.That(queue.Take(), Is.EqualTo(Dash), "The last one always stays.");
+        }
+
+        [Test]
+        public void DashGoesWhereItsOwnInputSteers()
+        {
+            var together = InputQueue.Together(Dash, Steer(0.3f));
+            Assert.That(together, Is.EqualTo(Dash));
+            together = InputQueue.Together(Steer(0.3f), Dash);
+            Assert.That(together, Is.EqualTo(Dash));
+        }
+
+        [Test]
+        public void DashAndTheEnginesAfterItKeepTheirOwnTicks()
+        {
+            var engines = new ShipInput(default, toggleEngines: true);
+            var queue = new InputQueue();
+            foreach (var input in new[] { Steer(0.1f), Dash, engines, Steer(0.2f) })
+                queue.Add(input);
+            queue.Shorten(100);
+            Assert.That(queue.Take(), Is.EqualTo(Dash));
+            Assert.That(queue.Take(), Is.EqualTo(InputQueue.Together(engines, Steer(0.2f))));
+            Assert.That(queue.Count, Is.Zero);
+        }
+
+        [Test]
+        public void PressOlderThanTheMessageStillCountsOnce()
+        {
+            var pilot = new RemotePilot(1, 120);
+            var message = Message(50, Steer(0.1f));
+            message.Older = new[] { (3L, Dash) };
+            pilot.Receive(message);
+            pilot.Receive(message);
+            var taken = Enumerable.Range(0, 5).Select(tick => pilot.Take(tick)).ToArray();
+            Assert.That(taken.Count(input => input.Dash), Is.EqualTo(1));
+            Assert.That(pilot.Newest, Is.EqualTo(50));
+        }
+
+        [Test]
+        public void PressInEveryTickDoesNotFillTheHost()
+        {
+            var pilot = new RemotePilot(1, 120);
+            for (var i = 0; i < 100; i++)
+                pilot.Receive(Message(1 + 10 * i, Enumerable.Repeat(Dash, 10).ToArray()));
+            Assert.That(Enumerable.Range(0, 500).Count(tick => pilot.Take(tick).Dash), Is.LessThanOrEqualTo(120));
         }
 
         [Test]

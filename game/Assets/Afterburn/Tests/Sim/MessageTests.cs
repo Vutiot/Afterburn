@@ -45,6 +45,7 @@ namespace Afterburn.Sim.Tests
             var message = new InputMessage
             {
                 First = 1, Inputs = Enumerable.Repeat(Everything, InputMessage.MostInputs).ToArray(),
+                Older = Enumerable.Repeat((1L, Everything), InputMessage.MostOlder).ToArray(),
             };
             Assert.That(message.Write().Length, Is.LessThan(LargestPacket));
         }
@@ -96,6 +97,8 @@ namespace Afterburn.Sim.Tests
             Assert.That(JsonUtility.ToJson(read.Tuning), Is.EqualTo(JsonUtility.ToJson(tuning)));
             tuning.TicksPerSecond = 0;
             Assert.That(MatchSetup.Read(sent.Write()), Is.Null, "Values that break the game are refused.");
+            tuning.TicksPerSecond = int.MaxValue;
+            Assert.That(MatchSetup.Read(sent.Write()), Is.Null, "So is a value that would keep this PC busy forever.");
         }
 
         /// <summary>Every program on the network can send something to the port of the game.</summary>

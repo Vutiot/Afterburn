@@ -41,6 +41,9 @@ namespace Afterburn.Net
         /// <summary>To one PC that joined, from the host.</summary>
         void SendTo(ulong other, MessageKind kind, byte[] message, bool reliable);
 
+        /// <summary>On the host: ends the connection to one PC. Its Closed gives this reason.</summary>
+        void Remove(ulong other, string reason);
+
         void SendToHost(MessageKind kind, byte[] message, bool reliable);
 
         /// <summary>Call once per frame.</summary>

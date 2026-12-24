@@ -38,7 +38,7 @@ namespace Afterburn.Client
 
         // Everything the layout was made for.
         private (Vector2 screen, float textHeight, bool open, SessionState state, bool host, SessionEnd? problem,
-            string address) laidOut;
+            string address, string ownAddress) laidOut;
 
         public bool IsOpen { get; private set; }
 
@@ -110,6 +110,8 @@ namespace Afterburn.Client
             IsOpen = !IsOpen;
             if (IsOpen)
             {
+                // The PC may have changed its network since the arena opened.
+                ownAddress = LocalAddress.Find();
                 mouseSteered = controls.MouseCaptured;
                 controls.MouseCaptured = false;
                 typing = Keyboard.current;
@@ -132,7 +134,7 @@ namespace Afterburn.Client
         {
             var session = multiplayer.Session;
             var wanted = (screen, tuning.Display.ControlsTextHeight, IsOpen, session.State, session.IsHost,
-                multiplayer.Problem, address);
+                multiplayer.Problem, address, ownAddress);
             if (layout == null || !wanted.Equals(laidOut))
             {
                 laidOut = wanted;

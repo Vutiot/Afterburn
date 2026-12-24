@@ -147,7 +147,7 @@ MonoBehaviour:
     Network:
       Port: 7777
       Players: 2
-      SnapshotDelay: 0.035
+      SnapshotDelay: 0.025
       SpareInputs: 1
       MostHostDelay: 0.06
       GiveUpSeconds: 10

@@ -112,15 +112,29 @@ namespace Afterburn.Sim.Tests
             var late = new Session(() => new FakeLink(hosts, "late"));
             host.Host(Arena, FlightWorld.Tuning);
             guest.Join("host", FlightWorld.Tuning.Network);
+            SessionEnd? end = null;
+            late.Ended += why => end = why;
             late.Join("host", FlightWorld.Tuning.Network);
             PollAll();
+            late.Poll();
+            Assert.That(end, Is.EqualTo(SessionEnd.MatchIsFull));
             Assert.That(guest.State, Is.EqualTo(SessionState.Playing));
             host.ChangeArena("Wrecks");
             PollAll();
             Assert.That(guest.Setup.Teams, Has.Length.EqualTo(2));
-            late.Leave();
-            PollAll();
             Assert.That((host.State, guest.State), Is.EqualTo((SessionState.Playing, SessionState.Playing)));
+        }
+
+        [Test]
+        public void MatchThatThisVersionCannotFlyEndsForBoth()
+        {
+            var ends = new List<(Session, SessionEnd)>();
+            host.Ended += why => ends.Add((host, why));
+            guest.Ended += why => ends.Add((guest, why));
+            host.Host(Arena, FlightWorld.TuningWith(tuning => tuning.Dash.Cooldown = -1f));
+            guest.Join("host", FlightWorld.Tuning.Network);
+            PollAll();
+            Assert.That(ends, Is.EqualTo(new[] { (guest, SessionEnd.OtherVersion), (host, SessionEnd.OtherLeft) }));
         }
 
         [Test]
@@ -240,6 +254,12 @@ namespace Afterburn.Sim.Tests
             {
                 if (guests.TryGetValue(other, out var guest))
                     guest.events.Enqueue(() => guest.Received?.Invoke(HostId, kind, message));
+            }
+
+            public void Remove(ulong other, string reason)
+            {
+                if (guests.Remove(other, out var guest))
+                    guest.events.Enqueue(() => guest.Closed?.Invoke(reason));
             }
 
             public void SendToHost(MessageKind kind, byte[] message, bool reliable)

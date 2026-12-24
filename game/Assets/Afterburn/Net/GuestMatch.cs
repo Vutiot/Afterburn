@@ -20,11 +20,14 @@ namespace Afterburn.Net
         private readonly MatchSetup setup;
         private readonly List<Snapshot> snapshots = new List<Snapshot>();
         private readonly List<ShipInput> unconfirmed = new List<ShipInput>();
+        private readonly List<(long number, ShipInput input)> olderPresses = new List<(long, ShipInput)>();
         private long firstUnconfirmed = 1;
 
         // In ticks: the time on this PC, and what to add for the time of the host.
         private double clock;
         private double? toHost;
+        private bool newestArrived;
+        private long measuredTick;
         private double shown;
         private (FlightModel model, FlightSettings settings)? tunedFor;
 
@@ -55,7 +58,15 @@ namespace Afterburn.Net
             unconfirmed.Add(input);
             if (unconfirmed.Count <= InputMessage.MostInputs)
                 return;
-            // The host has not answered for a third of a second. It will go on without the oldest ones.
+            // The host has not answered for almost a third of a second. It will go on without the oldest steering,
+            // but not without the presses. They keep their numbers, because the host may know them already.
+            var oldest = unconfirmed[0];
+            if (!oldest.Equals(oldest.WithoutPresses()))
+            {
+                olderPresses.Add((firstUnconfirmed, oldest));
+                if (olderPresses.Count > InputMessage.MostOlder)
+                    olderPresses.RemoveAt(0);
+            }
             unconfirmed.RemoveAt(0);
             firstUnconfirmed++;
         }
@@ -66,6 +77,7 @@ namespace Afterburn.Net
             Match = setup.Match,
             First = firstUnconfirmed,
             ShownTick = ShownTick,
+            Older = olderPresses.ToArray(),
             Inputs = unconfirmed.ToArray(),
         };
 
@@ -75,15 +87,7 @@ namespace Afterburn.Net
                 return;
             Confirm(snapshot.NewestInputs[setup.Player]);
 
-            var measured = snapshot.Tick - clock;
-            var error = toHost is double known ? measured - known : 0d;
-            // Before everyone is here, the host sends the first tick again and again.
-            var stands = HasBegun && snapshots[snapshots.Count - 1].Tick == snapshot.Tick;
-            if (toHost == null || stands || Math.Abs(error) * TickSeconds > LongestCatchUp)
-                toHost = measured;
-            else
-                toHost += error * ClockBlend;
-
+            newestArrived |= !HasBegun || snapshot.Tick >= snapshots[snapshots.Count - 1].Tick;
             // They can arrive in another order than they were sent.
             var place = snapshots.Count;
             while (place > 0 && snapshots[place - 1].Tick > snapshot.Tick)
@@ -101,6 +105,8 @@ namespace Afterburn.Net
             clock += seconds / TickSeconds;
             if (!HasBegun)
                 return;
+            if (newestArrived)
+                FollowHost(snapshots[snapshots.Count - 1].Tick);
             // Never back in time, only slower.
             shown = Math.Max(shown, WantedTick);
             Forget();
@@ -115,6 +121,24 @@ namespace Afterburn.Net
             var (earlier, later) = (snapshots[0], snapshots[1]);
             var blend = (float)((shown - earlier.Tick) / (later.Tick - earlier.Tick));
             return ShipState.Between(earlier.Ships[player], later.Ships[player], Mathf.Clamp01(blend));
+        }
+
+        /// <summary>
+        /// Once per frame at most, and only for the newest snapshot. After a pause of the network many arrive
+        /// together, and all but the last one are from the past.
+        /// </summary>
+        private void FollowHost(long newest)
+        {
+            var measured = newest - clock;
+            var error = toHost is double known ? measured - known : 0d;
+            // Before everyone is here, the host sends the first tick again and again.
+            var stands = newest == measuredTick;
+            if (toHost == null || stands || Math.Abs(error) * TickSeconds > LongestCatchUp)
+                toHost = measured;
+            else
+                toHost += error * ClockBlend;
+            measuredTick = newest;
+            newestArrived = false;
         }
 
         private double WantedTick =>
@@ -133,6 +157,7 @@ namespace Afterburn.Net
             var confirmed = (int)Math.Clamp(newest - firstUnconfirmed + 1, 0L, unconfirmed.Count);
             unconfirmed.RemoveRange(0, confirmed);
             firstUnconfirmed += confirmed;
+            olderPresses.RemoveAll(press => press.number <= newest);
         }
 
         /// <summary>The camera, the controls and the display of this PC follow what the host adjusts.</summary>

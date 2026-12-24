@@ -156,6 +156,32 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void PictureStaysInThePresentWhenHeldBackMessagesArriveTogether()
+        {
+            using var match = new Match();
+            match.Run(1f, Ahead, Ahead);
+            match.Held = true;
+            match.Run(0.3f, Ahead, Ahead);
+            match.Held = false;
+            match.Frame(Ahead, Ahead);
+            match.Run(0.05f, Ahead, Ahead,
+                () => Assert.That(match.Host.Simulation.Tick - match.Guest.ShownTick, Is.InRange(1, 12)));
+        }
+
+        [Test]
+        public void PressDuringAPauseOfTheNetworkIsNotLost()
+        {
+            using var match = new Match();
+            match.Run(0.5f, ShipInput.None, ShipInput.None);
+            match.Cut = true;
+            match.Frame(ShipInput.None, new ShipInput(default, toggleEngines: true));
+            match.Run(1f, ShipInput.None, ShipInput.None);
+            match.Cut = false;
+            match.Run(1f, ShipInput.None, ShipInput.None);
+            Assert.That(match.Host.Simulation.Ships[1].EnginesOn, Is.False);
+        }
+
+        [Test]
         public void ShipsPushEachOther()
         {
             using var world = new FlightWorld(ships: 2);
@@ -197,6 +223,9 @@ namespace Afterburn.Sim.Tests
             public GuestMatch Guest { get; }
             public bool Cut { get; set; }
 
+            /// <summary>Nothing arrives, and everything at once afterwards.</summary>
+            public bool Held { get; set; }
+
             public void Run(float seconds, ShipInput host, ShipInput guest, Action afterEachFrame = null)
             {
                 for (var i = Mathf.RoundToInt(seconds / FrameSeconds); i > 0; i--)
@@ -209,9 +238,12 @@ namespace Afterburn.Sim.Tests
             public void Frame(ShipInput host, ShipInput guest)
             {
                 frame++;
-                foreach (var (_, arrive) in travelling.Where(message => message.frame <= frame).ToArray())
-                    arrive();
-                travelling.RemoveAll(message => message.frame <= frame);
+                if (!Held)
+                {
+                    foreach (var (_, arrive) in travelling.Where(message => message.frame <= frame).ToArray())
+                        arrive();
+                    travelling.RemoveAll(message => message.frame <= frame);
+                }
 
                 for (var tick = 0; tick < 2; tick++)
                 {

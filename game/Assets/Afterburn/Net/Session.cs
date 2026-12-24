@@ -154,7 +154,10 @@ namespace Afterburn.Net
         {
             // Two PCs can be let in at the same moment, and the match began with the first one.
             if (State != SessionState.Waiting)
+            {
+                link.Remove(guest, nameof(SessionEnd.MatchIsFull));
                 return;
+            }
             guests.Add(guest);
             if (guests.Count + 1 == tuning.Network.Players)
                 Begin();
@@ -203,8 +206,14 @@ namespace Afterburn.Net
             }
             else if (kind == MessageKind.Snapshot && Snapshot.Read(message) is Snapshot snapshot)
                 SnapshotArrived?.Invoke(snapshot);
-            else if (kind == MessageKind.Setup && MatchSetup.Read(message) is MatchSetup setup)
+            else if (kind == MessageKind.Setup)
             {
+                if (MatchSetup.Read(message) is not MatchSetup setup)
+                {
+                    // Without a match, both players would wait for each other forever.
+                    End(SessionEnd.OtherVersion);
+                    return;
+                }
                 Setup = setup;
                 State = SessionState.Playing;
                 MatchBegins?.Invoke();

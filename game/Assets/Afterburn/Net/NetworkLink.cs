@@ -95,6 +95,12 @@ namespace Afterburn.Net
                 reliable ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.Unreliable);
         }
 
+        public void Remove(ulong other, string reason)
+        {
+            if (!closed && manager.IsListening && manager.ConnectedClients.ContainsKey(other))
+                manager.DisconnectClient(other, reason);
+        }
+
         public void SendToHost(MessageKind kind, byte[] message, bool reliable)
         {
             if (manager.IsConnectedClient)

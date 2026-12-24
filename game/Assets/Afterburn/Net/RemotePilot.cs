@@ -38,16 +38,22 @@ namespace Afterburn.Net
         {
             // Unreliable messages may overtake each other, and an old one says nothing new.
             shownTick = Math.Max(shownTick, message.ShownTick);
+            foreach (var (number, input) in message.Older)
+                Add(number, input);
             for (var i = 0; i < message.Inputs.Count; i++)
-            {
-                var number = message.First + i;
-                if (number <= Newest)
-                    continue;
-                inputs.Add(message.Inputs[i]);
-                Newest = number;
-            }
-            // Nobody can make the host remember more than one second.
+                Add(message.First + i, message.Inputs[i]);
+            // Nobody can make the host remember more than one second, not even with a press in every tick.
             inputs.Shorten(inputs.Count - ticksPerSecond);
+            while (inputs.Count > ticksPerSecond)
+                inputs.Take();
+        }
+
+        private void Add(long number, in ShipInput input)
+        {
+            if (number <= Newest)
+                return;
+            inputs.Add(input);
+            Newest = number;
         }
 
         /// <summary>Forgets what the player did while the game did not run yet.</summary>

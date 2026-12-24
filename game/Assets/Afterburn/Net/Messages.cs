@@ -14,13 +14,22 @@ namespace Afterburn.Net
     /// </summary>
     public sealed class InputMessage
     {
-        /// <summary>More would not fit in one packet. It is a third of a second.</summary>
-        public const int MostInputs = 40;
+        /// <summary>More would not fit in one packet. It is almost a third of a second.</summary>
+        public const int MostInputs = 35;
+
+        /// <summary>Nobody presses more than this while the network pauses.</summary>
+        public const int MostOlder = 4;
 
         private const float AxisSteps = short.MaxValue;
 
         /// <summary>Messages of an earlier match mean nothing in this one.</summary>
         public int Match;
+
+        /// <summary>
+        /// Inputs from before First that hold a press, with their numbers. After a long pause of the network their
+        /// steering does not matter any more, but every press does.
+        /// </summary>
+        public IReadOnlyList<(long number, ShipInput input)> Older = Array.Empty<(long, ShipInput)>();
 
         /// <summary>The number of the first input. The first one of a match is 1.</summary>
         public long First;
@@ -34,6 +43,12 @@ namespace Afterburn.Net
             writer.Write(Match);
             writer.Write(First);
             writer.Write(ShownTick);
+            writer.Write((byte)Older.Count);
+            foreach (var (number, input) in Older)
+            {
+                writer.Write(number);
+                Write(writer, input);
+            }
             writer.Write((byte)Inputs.Count);
             foreach (var input in Inputs)
                 Write(writer, input);
@@ -48,6 +63,12 @@ namespace Afterburn.Net
                 First = reader.ReadInt64(),
                 ShownTick = reader.ReadInt64(),
             };
+            var older = new (long, ShipInput)[reader.ReadByte()];
+            if (older.Length > MostOlder)
+                throw new InvalidDataException();
+            for (var i = 0; i < older.Length; i++)
+                older[i] = (reader.ReadInt64(), ReadInput(reader));
+            message.Older = older;
             var inputs = new ShipInput[reader.ReadByte()];
             if (inputs.Length > MostInputs || message.First < 1)
                 throw new InvalidDataException();
@@ -261,6 +282,10 @@ namespace Afterburn.Net
     /// <summary>How a match begins. The host sends it once to every other player, reliably.</summary>
     public sealed class MatchSetup
     {
+        // A PC that got more than this from another one would do nothing else any more.
+        private const int MostTicksPerSecond = 1000;
+        private const float LargestText = 0.2f;
+
         /// <summary>Different for every match of a session.</summary>
         public int Match;
 
@@ -296,10 +321,15 @@ namespace Afterburn.Net
                 setup.Teams[player] = reader.ReadByte();
             setup.Arena = reader.ReadString();
             JsonUtility.FromJsonOverwrite(reader.ReadString(), setup.Tuning);
-            if (setup.Player >= setup.Teams.Length || setup.Tuning.FindProblem() != null)
+            if (setup.Player >= setup.Teams.Length || setup.Tuning.FindProblem() != null
+                || setup.Tuning.TicksPerSecond > MostTicksPerSecond
+                || !IsTextHeight(setup.Tuning.Display.TextHeight)
+                || !IsTextHeight(setup.Tuning.Display.ControlsTextHeight))
                 throw new InvalidDataException();
             return setup;
         });
+
+        private static bool IsTextHeight(float height) => height > 0f && height <= LargestText;
     }
 
     internal static class Packet
