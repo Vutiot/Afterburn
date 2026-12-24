@@ -14,12 +14,17 @@ namespace Afterburn.Client
         // the view is. Only a loop gets there: a Ship that stays upright stops at HighestSafePitch.
         private const float LeastLevel = 0.02f;
 
+        // In degrees from the middle of the picture. A camera above or below the Ship turns to keep it there.
+        private const float ShipFromMiddle = 25f;
+
+        private readonly CameraClearance clearance = new CameraClearance();
         private Camera view;
         private Vector3 heading;
 
         // The camera's own up, at a right angle to the heading.
         private Vector3 up;
         private float widening;
+        private float turnToShip;
 
         public Camera View => view != null ? view : view = GetComponent<Camera>();
 
@@ -28,7 +33,9 @@ namespace Afterburn.Client
             heading = target.forward;
             up = Level(heading).normalized;
             widening = 0f;
-            Apply(target, tuning);
+            turnToShip = 0f;
+            clearance.Reset();
+            Apply(target, tuning, 0f);
         }
 
         /// <param name="dashing">Widens the view for as long as this is true.</param>
@@ -43,7 +50,7 @@ namespace Afterburn.Client
             Turn(Vector3.Slerp(heading, wanted, blend).normalized, model == FlightModel.Rocket, tuning.Camera, seconds);
             widening = Mathf.Lerp(
                 dashing ? tuning.DashEffect.FieldOfView : 0f, widening, Mathf.Exp(-tuning.DashEffect.Response * seconds));
-            Apply(target, tuning.Camera);
+            Apply(target, tuning.Camera, seconds);
         }
 
         private void Turn(Vector3 newHeading, bool loops, CameraTuning tuning, float seconds)
@@ -77,15 +84,23 @@ namespace Afterburn.Client
         private static float Tilt(Vector3 level, Vector3 up, Vector3 direction) =>
             Mathf.Atan2(Vector3.Dot(Vector3.Cross(level, up), direction), Vector3.Dot(level, up)) * Mathf.Rad2Deg;
 
-        private void Apply(Transform target, CameraTuning tuning)
+        private void Apply(Transform target, CameraTuning tuning, float seconds)
         {
             View.fieldOfView = tuning.FieldOfView + widening;
 
             // The world's up in a level view, and the same place in the picture in a tilted one.
             var above = heading * heading.y + up * Level(heading).magnitude;
-            var position = target.position - heading * tuning.Distance + above * tuning.Height;
-            var lookAt = target.position + heading * tuning.LookAhead;
-            transform.SetPositionAndRotation(position, Quaternion.LookRotation(lookAt - position, up));
+            var usual = above * tuning.Height - heading * tuning.Distance;
+            var offset = clearance.Offset(gameObject.scene.GetPhysicsScene(), target.position, usual, up, seconds);
+
+            // The usual view, even from closer: on the same line, the Ship then stays at its place in the picture.
+            var rotation = Quaternion.LookRotation(heading * tuning.LookAhead - usual, up);
+            var right = rotation * Vector3.right;
+            var below = Vector3.SignedAngle(rotation * Vector3.forward, -offset, right);
+            var wanted = below - Mathf.Clamp(below, -ShipFromMiddle, ShipFromMiddle);
+            turnToShip = Mathf.Lerp(wanted, turnToShip, Mathf.Exp(-tuning.FollowResponse * seconds));
+            transform.SetPositionAndRotation(
+                target.position + offset, Quaternion.AngleAxis(turnToShip, right) * rotation);
         }
     }
 }
