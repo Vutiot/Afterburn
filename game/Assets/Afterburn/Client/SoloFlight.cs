@@ -33,9 +33,6 @@ namespace Afterburn.Client
         private ArenaChoice arenaChoice;
         private MultiplayerPanel multiplayerPanel;
 
-        // From one arena to the next: only the place changes, not how the player chose to fly.
-        private static (FlightModel model, bool speedLimitOn, bool mouseSteers)? chosen;
-
         public MatchSimulation Simulation => simulation;
 
         /// <summary>What an arena scene holds for a flight, alone or in a match.</summary>
@@ -72,7 +69,7 @@ namespace Afterburn.Client
             // The same values as the game, so with what the player adjusted.
             values = simulation.Tuning;
             controls = new PlayerControls(controlsAsset);
-            ChooseAgain();
+            FlightChoices.GiveBack(simulation, controls);
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
@@ -86,25 +83,11 @@ namespace Afterburn.Client
             arenaChoice.Begin(controlsAsset, values.Display, gameObject.scene.path);
             multiplayerPanel = gameObject.AddComponent<MultiplayerPanel>();
             multiplayerPanel.Begin(
-                controlsAsset, controls, multiplayer, gameObject.scene.path, simulation.Originals);
+                controlsAsset, controls, multiplayer, gameObject.scene.path, simulation.Originals, settingsPanel);
             // The host can look for a good arena while waiting for the other player.
             multiplayer.Session.ChangeArena(gameObject.scene.path);
             multiplayer.FollowCommandLine(gameObject.scene.path, simulation.Originals);
             enabled = true;
-        }
-
-        /// <summary>Flies like before the change of arena, if there was one. SavedSettings keeps the sliders.</summary>
-        private void ChooseAgain()
-        {
-            if (chosen is var (model, speedLimitOn, mouseSteers))
-            {
-                simulation.Step(new[]
-                {
-                    new ShipInput(default, toggleSpeedLimit: simulation.SpeedLimitOn != speedLimitOn, chosenModel: model),
-                });
-                controls.MouseCaptured = mouseSteers;
-            }
-            chosen = null;
         }
 
         private void Update()
@@ -115,7 +98,8 @@ namespace Afterburn.Client
             var busy = multiplayerPanel.Read() | settingsPanel.Read();
             if (arenaChoice.Read(busy || controls.MouseCaptured, out var clicked) is string arena)
             {
-                chosen = (simulation.Model, simulation.SpeedLimitOn, controls.MouseCaptured);
+                multiplayerPanel.Close();
+                FlightChoices.Keep(simulation, controls, settingsPanel);
                 SceneManager.LoadScene(arena);
                 return;
             }

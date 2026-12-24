@@ -95,6 +95,29 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void OnlyOnePanelIsOpenAtATime()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            SoloFlightTests.WithFlight((solo, _, _) =>
+            {
+                var panel = solo.GetComponent<MultiplayerPanel>();
+                var settings = solo.GetComponent<SettingsPanel>();
+                // The settings have nothing to show before the first tick.
+                SoloFlightTests.RunFrame(solo);
+                settings.Toggle();
+                Assert.That(settings.IsOpen, Is.True);
+                PressAndRelease(keyboard.jKey);
+                SoloFlightTests.RunFrame(solo);
+                Assert.That((panel.IsOpen, settings.IsOpen), Is.EqualTo((true, false)));
+                settings.Toggle();
+                // Without this, the key would still count as just pressed.
+                InputSystem.Update();
+                SoloFlightTests.RunFrame(solo);
+                Assert.That((panel.IsOpen, settings.IsOpen), Is.EqualTo((false, true)));
+            });
+        }
+
+        [Test]
         public void NoOtherActionUsesTheKeysOfThisPanel()
         {
             var asset = FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions");

@@ -22,6 +22,7 @@ namespace Afterburn.Client
         private Multiplayer multiplayer;
         private PlayerControls controls;
         private GameTuningData tuning;
+        private SettingsPanel settingsPanel;
         private string arena;
         private InputAction toggle;
         private InputAction first;
@@ -43,10 +44,12 @@ namespace Afterburn.Client
 
         /// <param name="newArena">The scene of this flight, to host a match in.</param>
         /// <param name="newTuning">The values of the game, for a match on this PC.</param>
+        /// <param name="newSettingsPanel">Never open together with this one. Null for a player who has none.</param>
         public void Begin(
             InputActionAsset controlsAsset, PlayerControls newControls, Multiplayer newMultiplayer, string newArena,
-            GameTuningData newTuning)
+            GameTuningData newTuning, SettingsPanel newSettingsPanel)
         {
+            settingsPanel = newSettingsPanel;
             (controls, multiplayer, arena, tuning) = (newControls, newMultiplayer, newArena, newTuning);
             toggle = Copy("ToggleMultiplayer");
             first = Copy("MultiplayerFirst");
@@ -69,6 +72,12 @@ namespace Afterburn.Client
         /// <returns>Whether the mouse did something here, so that nothing else may use it.</returns>
         public bool Read()
         {
+            if (IsOpen && settingsPanel != null && settingsPanel.IsOpen)
+            {
+                // The settings have just opened, and need the mouse now.
+                Close();
+                controls.MouseCaptured = false;
+            }
             if (toggle.WasPressedThisFrame())
                 Toggle();
             var shown = LayoutFor(new Vector2(Screen.width, Screen.height));
@@ -95,6 +104,9 @@ namespace Afterburn.Client
         /// <summary>Frees the mouse to open, and afterwards gives it back to the flight if it had it.</summary>
         public void Toggle()
         {
+            // It gives the mouse back first.
+            if (!IsOpen && settingsPanel != null)
+                settingsPanel.Close();
             IsOpen = !IsOpen;
             if (IsOpen)
             {

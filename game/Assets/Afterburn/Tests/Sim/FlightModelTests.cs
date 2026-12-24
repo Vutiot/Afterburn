@@ -42,6 +42,53 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>Relit Engines carry a fall for a moment more, and thrust must not come on top of that.</summary>
+        [Test]
+        public void CuttingTheEnginesInADiveGivesNoMoreThanTheFall(
+            [Values] FlightModel model, [Values(30f, 45f, 60f, 90f)] float noseDown, [Values(0.3f, 0.5f)] float period)
+        {
+            const float cut = 0.1f;
+            var dive = Quaternion.Euler(noseDown, 0f, 0f);
+            var most = Tuning(model).MaxSpeed + Gravity * (cut + TickSeconds) + SpeedTolerance;
+            using var world = new FlightWorld(model: model);
+            world.Throw(Vector3.zero, dive, dive * Vector3.forward * Tuning(model).MaxSpeed);
+            for (var tick = 0; tick < FlightWorld.Ticks(8f); tick++)
+            {
+                var part = tick % FlightWorld.Ticks(period);
+                world.Step(new ShipInput(Forward, toggleEngines: part == 0 || part == FlightWorld.Ticks(cut)));
+                Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(most), $"Tick {tick}.");
+            }
+        }
+
+        /// <summary>A Ship that coasts for a minute is this slow, and rounding then hides the direction.</summary>
+        [Test]
+        public void ShipThatHardlyMovesFliesLikeOneThatStandsStill(
+            [Values] FlightModel model, [Values(4e-23f, 1e-22f, 1e-12f, 1e-7f)] float speed)
+        {
+            var random = new System.Random(1);
+            float Any() => (float)random.NextDouble() * 2f - 1f;
+            var wrong = 0;
+            // Only a few in 10,000 went wrong.
+            for (var time = 0; time < 20000; time++)
+            {
+                var rotation = Numerics.Quaternion.CreateFromYawPitchRoll(Any() * 3f, Any() * 3f, Any() * 3f);
+                var input = new ShipInput(new Numerics.Vector3(0f, 0f, time % 3 - 1f));
+                var moving = Next(new Numerics.Vector3(Any(), Any(), Any()) * speed);
+                // Whatever is not a number is wrong as well.
+                if (!((moving - Next(Numerics.Vector3.Zero)).Length() < 1e-6f))
+                    wrong++;
+
+                Numerics.Vector3 Next(Numerics.Vector3 velocity)
+                {
+                    var memory = new FlightMemory();
+                    var ship = new ShipMotion(rotation, velocity, Numerics.Vector3.Zero, false, 0f);
+                    return velocity + TickSeconds * FlightModels.Of(model).LinearAcceleration(
+                        input, ship, ref memory, FlightWorld.Tuning, TickSeconds);
+                }
+            }
+            Assert.That(wrong, Is.Zero);
+        }
+
         // Faster than any flight in this room can get, with or without the speed limit.
         [Test]
         public void NothingGoesThroughTheRoom(

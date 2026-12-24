@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using NUnit.Framework;
 
@@ -169,12 +170,12 @@ namespace Afterburn.Rules.Tests
         public void FlipLastsItsTimeAndTheNextOneWaitsForTheCooldown()
         {
             match = new MatchState(2, tuning, FlightModel.Rocket);
-            Assert.That(match.FlipRotation(0), Is.Null);
+            Assert.That(match.FlipRotation(0, Quaternion.Identity), Is.Null);
             Assert.That(TryFlip(0), Is.True);
             for (var tick = 0; tick < 120; tick++)
             {
                 Assert.That(match.IsFlipping(0), Is.EqualTo(tick < 60), $"Tick {tick}.");
-                Assert.That(match.FlipRotation(0).HasValue, Is.EqualTo(tick < 60));
+                Assert.That(match.FlipRotation(0, Quaternion.Identity).HasValue, Is.EqualTo(tick < 60));
                 Assert.That(TryFlip(0), Is.False);
                 Assert.That(match.IsFlipping(1), Is.False);
                 match.EndTick();
@@ -227,7 +228,34 @@ namespace Afterburn.Rules.Tests
             void Steady(ShipInput input, int ticks)
             {
                 for (; ticks > 0; ticks--)
-                    match.UpdateSteady(0, input);
+                    match.UpdateSteering(0, input, 0f);
+            }
+        }
+
+        [Test]
+        public void FlipTakesBackOnlyTheRollThatChoseItsSide()
+        {
+            tuning.Rocket.FlipChoiceSeconds = 0.25f;
+            const int choice = 30;
+            var side = new ShipInput(default, stick: Vector2.UnitX);
+            // The first tick only sees the stick leave the middle, and the Ship has not rolled yet.
+            Assert.That(RolledBack((side, 1)), Is.EqualTo(0f));
+            Assert.That(RolledBack((side, choice + 1)), Is.EqualTo(choice).Within(0.01f));
+            Assert.That(RolledBack((side, choice + 2)), Is.EqualTo(0f), "It was on purpose.");
+            Assert.That(RolledBack((side, 90), (ShipInput.None, 1), (side, 11)), Is.EqualTo(10f).Within(0.01f));
+            var other = new ShipInput(-Vector3.UnitX);
+            Assert.That(RolledBack((side, 90), (other, 11)), Is.EqualTo(10f).Within(0.01f));
+
+            // In ticks, for a Ship that rolls by one degree in each.
+            float RolledBack(params (ShipInput Input, int Ticks)[] parts)
+            {
+                const float degree = MathF.PI / 180f;
+                match = new MatchState(1, tuning, FlightModel.Rocket);
+                foreach (var (input, ticks) in parts)
+                    for (var tick = 0; tick < ticks; tick++)
+                        match.UpdateSteering(0, input, degree * tuning.TicksPerSecond);
+                TryFlip(0);
+                return -2f * MathF.Asin(match.FlipHome(0).Z) / degree;
             }
         }
 

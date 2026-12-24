@@ -45,6 +45,21 @@ namespace Afterburn.Rules.Tests
             Assert.That(turned, Is.EqualTo(2f * MathF.PI).Within(0.02f));
         }
 
+        [Test]
+        public void FlipTakesTheRollOfItsChoiceBackOnTheWay([Values(-1f, 1f)] float side, [Values(0.4f, 3f)] float rolled)
+        {
+            var before = Quaternion.CreateFromYawPitchRoll(1f, 0.5f, 0f);
+            var now = before * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -side * rolled);
+            var flip = new Flip(new ShipInput(new Vector3(side, 0f, 0f)), now, LeastSteering, -side * rolled);
+            Assert.That(Apart(flip.Home, before), Is.LessThan(1e-3f));
+            Assert.That(Apart(flip.At(0f), now), Is.LessThan(1e-3f), "It must not jump.");
+            Assert.That(Apart(flip.At(1f), before), Is.LessThan(1e-3f));
+            var turned = 0f;
+            for (var step = 1; step <= 100; step++)
+                turned += Apart(flip.At(step / 100f), flip.At((step - 1) / 100f));
+            Assert.That(turned, Is.EqualTo(2f * MathF.PI - rolled).Within(0.02f), "The roll is a part of the turn.");
+        }
+
         /// <summary>In radians.</summary>
         private static float Apart(Quaternion one, Quaternion other)
         {

@@ -35,6 +35,10 @@ namespace Afterburn.Client
         private static bool mouseSteers;
         private static (FlightModel model, bool speedLimitOn)? chosen;
 
+        /// <summary>The editor keeps static values from one Play to the next, and each starts without a choice.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Forget() => (mouseSteers, chosen) = (false, null);
+
         /// <summary>One per player, as they are shown now.</summary>
         public ShipState[] Ships => ships;
 
@@ -60,7 +64,7 @@ namespace Afterburn.Client
 
             clock = new TickClock(1f / setup.Tuning.TicksPerSecond);
             multiplayerPanel = gameObject.AddComponent<MultiplayerPanel>();
-            multiplayerPanel.Begin(parts.ControlsAsset, controls, multiplayer, setup.Arena, setup.Tuning);
+            multiplayerPanel.Begin(parts.ControlsAsset, controls, multiplayer, setup.Arena, setup.Tuning, settingsPanel);
             ships = starts.Select(start => new ShipState
             {
                 Position = start.position, Rotation = start.rotation, EnginesOn = true,
@@ -233,6 +237,9 @@ namespace Afterburn.Client
                 session.InputArrived -= host.Receive;
             if (session != null && guest != null)
                 session.SnapshotArrived -= guest.Receive;
+            // An open panel has the mouse, and gives it back first. Both are null when Begin did not get that far.
+            multiplayerPanel?.Close();
+            settingsPanel?.Close();
             // Another match of the same session comes next, or none.
             var goesOn = session != null && session.Setup != null;
             mouseSteers = goesOn && controls != null && controls.MouseCaptured;

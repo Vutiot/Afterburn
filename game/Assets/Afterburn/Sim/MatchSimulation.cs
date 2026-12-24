@@ -177,14 +177,14 @@ namespace Afterburn.Sim
 
             var velocity = ship.Velocity.ToNumerics();
             var rotation = ship.Rotation.ToNumerics();
+            match.UpdateSteering(player, input, Vector3.Dot(ship.AngularVelocity, ship.Rotation * Vector3.forward));
             // Only the Engines can start a flip, but it ends without them too.
             if (input.Flip && enginesOn)
                 match.TryFlip(player, flight.DashSteering(input), rotation);
-            match.UpdateSteady(player, input);
             var push = System.Numerics.Vector3.Zero;
             if (dashes)
             {
-                // During a flip the player still sees the Ship from where it began.
+                // During a flip the view stays, so the player sees the Ship as if it was at home already.
                 push = Dash.Push(
                     flight.DashSteering(input), match.IsFlipping(player) ? match.FlipHome(player) : rotation, tuning.Dash);
                 match.AddDashSpeed(player, (velocity + push).Length(), flight.Tuning(tuning).MaxSpeed);
@@ -192,7 +192,8 @@ namespace Afterburn.Sim
             // Physics adds the push later in this tick, but thrust must already take it into account.
             var motion = new ShipMotion(
                 rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes, match.DashSpeedLeft(player),
-                match.FlipRotation(player), match.SteadyTicks(player) * TickSeconds);
+                match.FlipRotation(player, rotation), match.SteadyTicks(player) * TickSeconds,
+                match.FlipSeconds(player));
 
             var acceleration = new System.Numerics.Vector3(0f, -tuning.Flight.Gravity, 0f);
             if (enginesOn)

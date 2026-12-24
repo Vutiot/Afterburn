@@ -11,4 +11,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Afterburn/Client/Mine.unity
     guid: b22a1d0f70687bb40b01d02daac80baa
+  - enabled: 1
+    path: Assets/Afterburn/Client/Wrecks.unity
+    guid: 139504015a2680f4684d857167d81628
   m_configObjects: {}

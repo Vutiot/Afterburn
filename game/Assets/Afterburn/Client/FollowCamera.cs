@@ -14,8 +14,10 @@ namespace Afterburn.Client
         // the view is. Only a loop gets there: a Ship that stays upright stops at HighestSafePitch.
         private const float LeastLevel = 0.02f;
 
-        // In degrees from the middle of the picture. A camera above or below the Ship turns to keep it there.
+        // In degrees from the middle of the picture. A camera above or below the Ship turns to keep it there,
+        // smoothly up to the second one, which is still in the picture, and at once beyond it.
         private const float ShipFromMiddle = 25f;
+        private const float FurthestFromMiddle = 30f;
 
         private readonly CameraClearance clearance = new CameraClearance();
         private Camera view;
@@ -40,7 +42,7 @@ namespace Afterburn.Client
 
         /// <param name="dashing">Widens the view for as long as this is true.</param>
         /// <param name="supersonic">Widens it as well, but less.</param>
-        /// <param name="flipping">Keeps the view still while the Ship turns once around itself.</param>
+        /// <param name="flipping">Keeps the view as it is, even tilted, while the Ship turns once around itself.</param>
         /// <param name="velocity">Of the Ship, for the flight models that look where it goes.</param>
         public void Follow(
             Transform target, GameTuningData tuning, float seconds, bool dashing,
@@ -49,9 +51,9 @@ namespace Afterburn.Client
         {
             // Exponential smoothing gives the same movement at any frame rate.
             var blend = 1f - Mathf.Exp(-tuning.Camera.FollowResponse * seconds);
-            var wanted = flipping
-                ? heading : FlightModelLook.ViewDirection(model, target.forward, velocity, tuning.Camera);
-            Turn(Vector3.Slerp(heading, wanted, blend).normalized, model == FlightModel.Rocket, tuning.Camera, seconds);
+            var wanted = FlightModelLook.ViewDirection(model, target.forward, velocity, tuning.Camera);
+            if (!flipping)
+                Turn(Vector3.Slerp(heading, wanted, blend).normalized, model == FlightModel.Rocket, tuning.Camera, seconds);
             var wider = dashing ? tuning.DashEffect.FieldOfView : supersonic ? tuning.SupersonicEffect.FieldOfView : 0f;
             widening = Mathf.Lerp(wider, widening, Mathf.Exp(-tuning.DashEffect.Response * seconds));
             Apply(target, tuning.Camera, seconds);
@@ -103,6 +105,7 @@ namespace Afterburn.Client
             var below = Vector3.SignedAngle(rotation * Vector3.forward, -offset, right);
             var wanted = below - Mathf.Clamp(below, -ShipFromMiddle, ShipFromMiddle);
             turnToShip = Mathf.Lerp(wanted, turnToShip, Mathf.Exp(-tuning.FollowResponse * seconds));
+            turnToShip = Mathf.Clamp(turnToShip, below - FurthestFromMiddle, below + FurthestFromMiddle);
             transform.SetPositionAndRotation(
                 target.position + offset, Quaternion.AngleAxis(turnToShip, right) * rotation);
         }

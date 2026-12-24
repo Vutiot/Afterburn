@@ -53,24 +53,48 @@ namespace Afterburn.Sim
 
         /// <summary>
         /// Call after every physics step. The surfaces of an arena are thin, and a Ship that turns while it is
-        /// pressed against one can slip through its edge, slowly, where continuous collision does not look. It
-        /// then goes back to where it was. A step that crosses nothing stays as it is.
+        /// pressed against one can slip through its edge, slowly, where continuous collision does not look. Only
+        /// the part of its step along the wall then counts, or along both walls of a crevice. A step that crosses
+        /// nothing stays as it is.
         /// </summary>
         /// <param name="before">The position before the step, which is always inside the arena.</param>
         internal void UndoStepThroughWall(PhysicsScene physics, Vector3 before)
         {
             var step = Position - before;
+            if (!FindWall(physics, before, step, out var wall))
+                return;
+            // Without this, a Ship that keeps pushing against the wall would stay where it is.
+            var along = Vector3.ProjectOnPlane(step, wall);
+            if (FindWall(physics, before, along, out var second))
+            {
+                // Between two walls, only the way along both is left.
+                along = Vector3.Project(along, Vector3.Cross(wall, second));
+                if (FindWall(physics, before, along, out _))
+                    along = Vector3.zero;
+                StopTowards(second);
+            }
+            Body.position = before + along;
+            StopTowards(wall);
+        }
+
+        /// <summary>A push would only count in the next step, after the game has read the speed.</summary>
+        private void StopTowards(Vector3 wall) =>
+            Body.linearVelocity -= wall * Mathf.Min(0f, Vector3.Dot(Velocity, wall));
+
+        private bool FindWall(PhysicsScene physics, Vector3 from, Vector3 step, out Vector3 normal)
+        {
             var count = physics.Raycast(
-                before, step.normalized, hits, step.magnitude, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                from, step.normalized, hits, step.magnitude, Physics.AllLayers, QueryTriggerInteraction.Ignore);
             for (var i = 0; i < count; i++)
             {
                 // Only the arena has no body. A Ship finds itself too, when it moves by more than its height.
                 if (hits[i].rigidbody != null)
                     continue;
-                Body.position = before;
-                Push(-hits[i].normal * Mathf.Min(0f, Vector3.Dot(Velocity, hits[i].normal)));
-                return;
+                normal = hits[i].normal;
+                return true;
             }
+            normal = default;
+            return false;
         }
 
         /// <summary>In world space, in metres per second squared, for the next tick only.</summary>

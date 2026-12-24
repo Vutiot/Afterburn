@@ -133,6 +133,17 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        [Test]
+        public void StickAtItsEdgeTurnsAtFullSpeedInAnyDirection([Values(0f, 20f, 45f, 70f, 90f, 225f)] float angle)
+        {
+            var stick = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+            using var world = new FlightWorld(model: FlightModel.Rocket);
+            world.Run(new ShipInput(default, stick.x, stick.y), 0.5f);
+            var turning = Quaternion.Inverse(world.Ship.Rotation) * world.Ship.AngularVelocity * Mathf.Rad2Deg;
+            var full = new Vector2(turning.y / Tuning.YawSpeed, -turning.x / Tuning.PitchSpeed);
+            Assert.That(Vector2.Distance(full, stick), Is.LessThan(0.01f));
+        }
+
         /// <summary>The same movement of the mouse, from as fast as it can be used to slow.</summary>
         [Test]
         public void MouseTurnsAsFarHoweverFastItMoves([Values(0.7f, 1f, 3f)] float seconds, [Values] bool pitches)

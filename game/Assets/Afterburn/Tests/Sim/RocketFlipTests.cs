@@ -39,9 +39,9 @@ namespace Afterburn.Sim.Tests
             }
             turned += world.Ship.AngularVelocity.magnitude * Mathf.Rad2Deg * TickSeconds;
             Assert.That(turned, Is.EqualTo(360f).Within(2f));
-            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(1f));
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(0.1f));
             world.Run(ShipInput.None, 0.2f);
-            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(2f), "It turned on.");
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(0.1f), "It turned on.");
         }
 
         /// <summary>As seen from the Ship: the nose goes to the front or to the back over the Ship, or a wing goes down.</summary>
@@ -56,6 +56,108 @@ namespace Afterburn.Sim.Tests
             }
             Assert.That(wing.y * way.x, Is.LessThan(-0.3f));
             Assert.That(Vector3.Angle(nose, Vector3.forward), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void ManyFlipsInARowDoNotAddUp([ValueSource(nameof(Ways))] Vector2 way)
+        {
+            var rotation = Quaternion.Euler(-20f, 130f, 0f);
+            using var world = Flying(rotation);
+            for (var flip = 0; flip < 10; flip++)
+            {
+                world.Step(Chosen(way, false));
+                world.Run(ShipInput.None, Tuning.FlipCooldown);
+            }
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(0.1f));
+        }
+
+        /// <summary>
+        /// The stick that chooses the side also rolls the Ship, from the moment the thumb starts to move until the press.
+        /// </summary>
+        [Test]
+        public void StickThatChoosesTheSideDoesNotTiltTheShip(
+            [Values(-1f, 1f)] float side, [Values(0f, 0.1f, 0.2f)] float held, [Values(100f, 200f)] float sensitivity,
+            [Values(0f, 0.5f)] float yaw)
+        {
+            using var world = Flying();
+            var before = PressWithAThumb(world, side, held, sensitivity, yaw);
+            var level = Quaternion.LookRotation(before * Vector3.forward);
+            Assert.That(Quaternion.Angle(before, level), Is.GreaterThan(3f), "The stick rolls the Ship.");
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, level), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void FlipKeepsARollThatThePlayerMadeOnPurpose(
+            [Values(-1f, 1f)] float side, [Values(100f, 200f)] float sensitivity)
+        {
+            using var world = Flying();
+            var before = PressWithAThumb(world, side, 0.4f, sensitivity, 0f);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, before), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void KeyThatChoosesTheSideDoesNotTiltTheShip([Values(-1f, 1f)] float side)
+        {
+            using var world = Flying();
+            var key = new Numerics.Vector3(side, 0f, 1f);
+            world.Run(new ShipInput(key), 0.15f);
+            world.Step(new ShipInput(key, flip: true));
+            world.Run(ShipInput.None, Tuning.FlipSeconds);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, Quaternion.identity), Is.LessThan(1f));
+        }
+
+        /// <summary>
+        /// The thumb takes 0.1 s to the edge of the stick, holds it there, and goes back once the player sees the flip.
+        /// </summary>
+        /// <returns>The rotation at the press. The world stops at the end of the flip.</returns>
+        private static Quaternion PressWithAThumb(FlightWorld world, float side, float held, float sensitivity, float yaw)
+        {
+            const float thumb = 0.1f;
+            world.Step(new ShipInput(default, settings: FlightSettings.None
+                .With(FlightModel.Rocket, FlightSetting.TurnSensitivity, sensitivity)));
+            for (var tick = 1; tick <= FlightWorld.Ticks(thumb + held); tick++)
+                world.Step(With(Mathf.Min(1f, tick * TickSeconds / thumb)));
+            var before = world.Ship.Rotation;
+            world.Step(With(1f, true));
+            for (var tick = 1; world.Simulation.IsFlipping(0); tick++)
+                world.Step(With(Mathf.Clamp01(1f - (tick * TickSeconds - 0.2f) / thumb)));
+            return before;
+
+            ShipInput With(float stick, bool flip = false) =>
+                new ShipInput(default, yaw, stick: new Numerics.Vector2(side * stick, 0f), flip: flip);
+        }
+
+        [Test]
+        public void FlipKeepsItsTimeWhenTheTuningChanges([Values(0.3f, 0.9f, 2f)] float seconds)
+        {
+            var tuning = FlightWorld.TuningWith(changed => changed.Rocket.FlipCooldown = 2f);
+            using var world = new FlightWorld(model: FlightModel.Rocket, tuning: tuning);
+            world.Step(Press);
+            world.Run(ShipInput.None, 0.2f);
+            tuning.Rocket.FlipSeconds = seconds;
+            tuning.Changes++;
+            world.Run(ShipInput.None, Tuning.FlipSeconds - 0.2f);
+            Assert.That(world.Simulation.IsFlipping(0), Is.False);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, Quaternion.identity), Is.LessThan(0.1f));
+            world.Run(ShipInput.None, 0.2f);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, Quaternion.identity), Is.LessThan(0.1f), "It turned on.");
+        }
+
+        /// <summary>Between two rocks, for instance. The rest of the turn is lost.</summary>
+        [Test]
+        public void ShipThatIsStuckDoesNotSpinOnAfterItsFlip([ValueSource(nameof(Ways))] Vector2 way)
+        {
+            using var world = Flying();
+            world.Step(Chosen(way, false));
+            world.Run(ShipInput.None, Tuning.FlipSeconds / 3f);
+            var stuck = world.Ship.Rotation;
+            while (world.Simulation.IsFlipping(0))
+            {
+                world.Ship.GetComponent<Rigidbody>().rotation = stuck;
+                world.Step(ShipInput.None);
+            }
+            world.Run(ShipInput.None, 0.5f);
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, stuck), Is.LessThan(1f));
         }
 
         [Test]
@@ -151,7 +253,7 @@ namespace Afterburn.Sim.Tests
             world.SwitchTo(to);
             Assert.That(world.Simulation.IsFlipping(0), Is.False);
             Assert.That(Vector3.Distance(world.Ship.Velocity, velocity), Is.LessThan(6f));
-            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(8f));
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(9f), "It turns on for one tick.");
 
             world.Run(ShipInput.None, 3f);
             Assert.That(FlightTasks.OffLevel(world.Ship), Is.LessThan(1f));
@@ -199,8 +301,9 @@ namespace Afterburn.Sim.Tests
             }
             TestContext.WriteLine($"Speed {before:F1} > {world.Ship.Velocity.magnitude:F1}, "
                 + $"off by {Quaternion.Angle(world.Ship.Rotation, rotation):F1} degrees, x {world.Ship.Position.x - room.max.x:F1}");
-            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(5f));
-            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(before + 15f), "The wall threw it away.");
+            Assert.That(Quaternion.Angle(world.Ship.Rotation, rotation), Is.LessThan(0.5f));
+            // A slow one kicks itself off the wall with its nose, which moves this fast in a flip.
+            Assert.That(world.Ship.Velocity.magnitude, Is.LessThan(Mathf.Max(before + 1f, 40f)), "The wall threw it away.");
         }
 
         [Test]
