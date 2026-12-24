@@ -139,6 +139,8 @@ MonoBehaviour:
       MarkerDistance: 60
       MarkerHeight: 0.035
       MarkerLeastSpeed: 4
+      CargoSightDistance: 250
+      NewsSeconds: 2.5
     Controls:
       MouseDegreesPerPixel: 0.12
       MouseCarrySeconds: 0.1
@@ -156,6 +158,22 @@ MonoBehaviour:
       DropSeconds: 1
       RoundsToWin: 3
       PauseSeconds: 4
+    ForceField:
+      Range: 45
+      Speed: 150
+      LooseSeconds: 0.6
+      LooseEngines: 0.1
+      Cooldown: 5
+    Grapple:
+      Range: 180
+      AimAngle: 12
+      Seconds: 1.5
+      Pull: 300
+      Speed: 110
+      HeldEngines: 0.1
+      LetGoDistance: 14
+      Cooldown: 6
+      MissCooldown: 1.5
     Network:
       Port: 7777
       Players: 2

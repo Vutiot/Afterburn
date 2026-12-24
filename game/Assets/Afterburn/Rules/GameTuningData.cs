@@ -36,6 +36,8 @@ namespace Afterburn.Rules
         public ControlsTuning Controls = new ControlsTuning();
         public HullTuning Hull = new HullTuning();
         public RoundTuning Round = new RoundTuning();
+        public ForceFieldTuning ForceField = new ForceFieldTuning();
+        public GrappleTuning Grapple = new GrappleTuning();
         public NetworkTuning Network = new NetworkTuning();
 
         /// <summary>
@@ -60,7 +62,8 @@ namespace Afterburn.Rules
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
             return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
                 ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem() ?? Controls.FindProblem()
-                ?? Hull.FindProblem() ?? Round.FindProblem() ?? Network.FindProblem();
+                ?? Hull.FindProblem() ?? Round.FindProblem() ?? ForceField.FindProblem()
+                ?? Grapple.FindProblem() ?? Network.FindProblem();
         }
     }
 
@@ -311,6 +314,15 @@ namespace Afterburn.Rules
 
         /// <summary>Slower than this, the marker is hidden.</summary>
         public float MarkerLeastSpeed;
+
+        /// <summary>
+        /// In metres. A hidden Cargo gets its name on the screen when the player sees it from this near. Never
+        /// through walls: it still has to be found.
+        /// </summary>
+        public float CargoSightDistance;
+
+        /// <summary>How long the screen says who took or lost the Cargo.</summary>
+        public float NewsSeconds;
     }
 
     /// <summary>Presentation only: how devices become a ShipInput.</summary>

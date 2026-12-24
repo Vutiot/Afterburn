@@ -34,6 +34,7 @@ namespace Afterburn.Rules
         public MatchState(int players, GameTuningData tuning, FlightModel model, MatchPlan plan = null)
         {
             Rounds = plan == null ? null : new RoundState(plan, tuning);
+            Powers = plan == null ? null : new PowerState(plan.Teams, tuning);
             Model = model;
             this.tuning = tuning;
             dashTicksLeft = new int[players];
@@ -52,6 +53,9 @@ namespace Afterburn.Rules
 
         /// <summary>The Cargo, the score and the Hulls. Null without a MatchPlan.</summary>
         public RoundState Rounds { get; }
+
+        /// <summary>The Force Fields and the hooks. Null without a MatchPlan, because there are no opponents.</summary>
+        public PowerState Powers { get; }
 
         public FlightModel Model { get; private set; }
 
@@ -87,6 +91,7 @@ namespace Afterburn.Rules
             flipTicksLeft[player] = flipCooldownTicksLeft[player] = 0;
             steadyTicks[player] = rollSides[player] = rollTicks[player] = 0;
             rolled[player] = 0f;
+            Powers?.Restart(player);
         }
 
         /// <summary>0 when the Dash is ready.</summary>
@@ -209,6 +214,7 @@ namespace Afterburn.Rules
         /// <summary>Call once at the end of every tick.</summary>
         public void EndTick()
         {
+            Powers?.EndTick();
             for (var player = 0; player < dashTicksLeft.Length; player++)
             {
                 dashTicksLeft[player] = Math.Max(0, dashTicksLeft[player] - 1);

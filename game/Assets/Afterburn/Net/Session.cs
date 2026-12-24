@@ -39,7 +39,7 @@ namespace Afterburn.Net
     public sealed class Session : IDisposable
     {
         /// <summary>Raise it with every change to a message, so that two versions never play together.</summary>
-        private const string Ticket = "Afterburn 2";
+        private const string Ticket = "Afterburn 3";
 
         private const int Teams = 2;
 

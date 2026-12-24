@@ -18,6 +18,7 @@ namespace Afterburn.Client
         // Shares of the screen. The Ship is in the middle, and the row of arenas below the headline. In a window that
         // is higher than wide, there is no room between the two, but there is above the Ship.
         private const float WidestColumn = 0.36f;
+        private const float ShipBottom = 0.69f;
         private const float HeadlineTop = 0.69f;
         private const float HeadlineTopWhenNarrow = 0.4f;
 
@@ -28,24 +29,47 @@ namespace Afterburn.Client
         private bool found;
         private float bottom;
         private DisplayTuning tuning;
+        private RoundView before;
+        private string news;
+        private float newsSecondsLeft;
 
         /// <summary>Call once per frame.</summary>
         /// <param name="round">Null shows nothing.</param>
         /// <param name="newBottom">Where the lines at the left end, as a share of the screen's height from the top.</param>
         public void Show(
             RoundView round, in ShipState own, int player, IReadOnlyList<int> teams, bool isHost, float newBottom,
-            DisplayTuning newTuning)
+            DisplayTuning newTuning, float seconds)
         {
             (bottom, tuning) = (newBottom, newTuning);
+            newsSecondsLeft -= seconds;
+            if (DescribeNews(before, round, player, teams) is string latest)
+                (news, newsSecondsLeft) = (latest, tuning.NewsSeconds);
+            before = round;
             if (round == null)
             {
                 column = null;
                 return;
             }
             found = round.Found && round.Phase == RoundPhase.Hunt;
-            column = new[] { DescribeGoal(round, player, teams), DescribeHull(own.Hull), DescribeScore(round.Score) }
-                .Where(words => words != null).ToArray();
+            column = new[]
+            {
+                DescribeGoal(round, player, teams), DescribePower("Champ de force", "X / G", own.ForceFieldSecondsLeft),
+                DescribePower("Grappin", "Y / V", own.GrappleSecondsLeft), DescribeHull(own.Hull),
+                DescribeScore(round.Score),
+            }.Where(words => words != null).ToArray();
             headline = DescribeEvent(round, own, teams[player], isHost);
+            if (headline.Length == 0 && newsSecondsLeft > 0f)
+                headline = new[] { news };
+        }
+
+        /// <summary>What happened to the Cargo from one frame to the next, or null.</summary>
+        public static string DescribeNews(RoundView before, RoundView now, int player, IReadOnlyList<int> teams)
+        {
+            if (before == null || now == null || now.Phase != RoundPhase.Hunt || before.Carrier == now.Carrier)
+                return null;
+            if (now.Carrier is not int carrier)
+                return before.Phase == RoundPhase.Hunt ? "La marchandise est libre !" : null;
+            return carrier == player ? "Tu as la marchandise !" : $"{NameOf(teams[carrier])} a la marchandise !";
         }
 
         public static string DescribeScore(IReadOnlyList<int> score) => score.Count == 2
@@ -54,6 +78,11 @@ namespace Afterburn.Client
 
         /// <summary>Rounded up, so it never shows 0 for a Ship that still flies.</summary>
         public static string DescribeHull(float hull) => $"Coque {Mathf.CeilToInt(hull * 100f)} %";
+
+        /// <summary>Rounded up, so it never shows 0 seconds before the power is ready.</summary>
+        /// <param name="buttons">On a gamepad and a keyboard.</param>
+        public static string DescribePower(string name, string buttons, float secondsLeft) => secondsLeft > 0f
+            ? $"{name} dans {Mathf.CeilToInt(secondsLeft)} s" : $"{name} prêt   ({buttons})";
 
         /// <summary>Null when there is nothing to do but wait.</summary>
         public static string DescribeGoal(RoundView round, int player, IReadOnlyList<int> teams)
@@ -101,9 +130,11 @@ namespace Afterburn.Client
         {
             var drawing = new ScreenDrawing();
             var fontSize = ScreenDrawing.LargestFontSize(tuning.ControlsTextHeight * screen.y,
-                size => column.Max(words => WidthOf(words, size)) + Mathf.Round(Margin * size) <= WidestColumn * screen.x);
+                size => column.Max(words => WidthOf(words, size)) + Mathf.Round(Margin * size) <= WidestColumn * screen.x
+                    // In a narrow window the column reaches below the Ship, and must not cover it.
+                    && (screen.x >= screen.y || bottom - column.Count * StepOf(size) >= ShipBottom * screen.y));
             var height = ScreenDrawing.HeightOfRow(fontSize);
-            var step = height + Mathf.Round(Gap * fontSize);
+            var step = StepOf(fontSize);
             var top = Mathf.Round(bottom - column.Count * step);
             for (var i = 0; i < column.Count; i++)
             {
@@ -123,6 +154,8 @@ namespace Afterburn.Client
             }
             return drawing;
         }
+
+        private static float StepOf(int fontSize) => ScreenDrawing.HeightOfRow(fontSize) + Mathf.Round(Gap * fontSize);
 
         private static float WidthOf(string words, int fontSize) =>
             ScreenDrawing.WidthOf(words, fontSize) + 2f * Mathf.Round(Margin * fontSize);

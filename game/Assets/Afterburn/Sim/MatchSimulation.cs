@@ -98,6 +98,15 @@ namespace Afterburn.Sim
         /// <summary>0 when the Dash of this player is ready.</summary>
         public float DashSecondsLeft(int player) => match.DashTicksLeft(player) * TickSeconds;
 
+        /// <summary>0 when the Force Field of this player is ready, or without opponents.</summary>
+        public float ForceFieldSecondsLeft(int player) => (match.Powers?.ForceFieldTicksLeft(player) ?? 0) * TickSeconds;
+
+        /// <summary>0 when the hook of this player is ready, or without opponents.</summary>
+        public float GrappleSecondsLeft(int player) => (match.Powers?.GrappleTicksLeft(player) ?? 0) * TickSeconds;
+
+        /// <summary>The opponent on the hook of this player, or null.</summary>
+        public int? Held(int player) => match.Powers?.Held(player);
+
         /// <summary>Whether the Ship of this player turns once around itself now.</summary>
         public bool IsFlipping(int player) => match.IsFlipping(player);
 
@@ -116,6 +125,8 @@ namespace Afterburn.Sim
                 if (!IsDestroyed(player))
                     ApplyFlight(player, inputs[player]);
             }
+            if (match.Powers != null)
+                ApplyPowers(inputs);
 
             for (var player = 0; player < ships.Length; player++)
                 before[player] = ships[player].Position;
@@ -135,6 +146,51 @@ namespace Afterburn.Sim
         }
 
         private bool IsDestroyed(int player) => match.Rounds != null && match.Rounds.IsDestroyed(player);
+
+        /// <summary>
+        /// All of them start from where the Ships are before physics, so the order of the players does not matter.
+        /// Walls stop them.
+        /// </summary>
+        private void ApplyPowers(IReadOnlyList<ShipInput> inputs)
+        {
+            var powers = match.Powers;
+            for (var player = 0; player < ships.Length; player++)
+                places[player] = ships[player].Position.ToNumerics();
+            for (var player = 0; player < ships.Length; player++)
+            {
+                if (IsDestroyed(player))
+                    continue;
+                if (inputs[player].ForceField && powers.TryForceField(player))
+                {
+                    for (var other = 0; other < ships.Length; other++)
+                    {
+                        if (!powers.AreOpponents(player, other) || !CanReach(player, other))
+                            continue;
+                        var push = powers.Push(places[player], places[other]).ToUnity();
+                        if (push == Vector3.zero)
+                            continue;
+                        ships[other].Push(push);
+                        powers.Loosen(other);
+                    }
+                }
+                if (inputs[player].Grapple)
+                {
+                    var from = player;
+                    var nose = (ships[player].Rotation * Vector3.forward).ToNumerics();
+                    powers.TryGrapple(player, nose, places, other => CanReach(from, other));
+                }
+            }
+            for (var player = 0; player < ships.Length; player++)
+            {
+                if (powers.Held(player) is not int held)
+                    continue;
+                var approach = (ships[held].Velocity - ships[player].Velocity).ToNumerics();
+                ships[held].Push(powers.Pull(player, places, approach, CanReach(player, held)).ToUnity());
+            }
+
+            bool CanReach(int player, int other) => !IsDestroyed(player) && !IsDestroyed(other)
+                && ships[player].HasWay(physics, ships[player].Position, ships[other].Position);
+        }
 
         /// <summary>Everything that happens after physics: damage, the Cargo and returns, in this order (AD-3).</summary>
         private void PlayRound(IReadOnlyList<ShipInput> inputs)
@@ -292,6 +348,7 @@ namespace Afterburn.Sim
                 var memory = ship.Memory;
                 acceleration = flight.LinearAcceleration(input, motion, ref memory, tuning, TickSeconds);
                 ship.Memory = memory;
+                acceleration *= match.Powers?.EngineShare(player) ?? 1f;
             }
 
             if (dashes)

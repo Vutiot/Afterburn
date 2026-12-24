@@ -22,6 +22,8 @@ namespace Afterburn.Client
         private readonly PressCounter dash;
         private readonly PressCounter flip;
         private readonly PressCounter dropCargo;
+        private readonly PressCounter forceField;
+        private readonly PressCounter grapple;
         private readonly PressCounter nextModel;
         private readonly PressCounter previousModel;
         private readonly PressCounter toggleSpeedLimit;
@@ -65,6 +67,8 @@ namespace Afterburn.Client
             dash = new PressCounter(map.FindAction("Dash", throwIfNotFound: true));
             flip = new PressCounter(map.FindAction("Flip", throwIfNotFound: true));
             dropCargo = new PressCounter(map.FindAction("DropCargo", throwIfNotFound: true));
+            forceField = new PressCounter(map.FindAction("ForceField", throwIfNotFound: true));
+            grapple = new PressCounter(map.FindAction("Grapple", throwIfNotFound: true));
             nextModel = new PressCounter(map.FindAction("NextModel", throwIfNotFound: true));
             previousModel = new PressCounter(map.FindAction("PreviousModel", throwIfNotFound: true));
             toggleSpeedLimit = new PressCounter(map.FindAction("ToggleSpeedLimit", throwIfNotFound: true));
@@ -176,7 +180,16 @@ namespace Afterburn.Client
                 chosen,
                 wantedSettings,
                 flip.Take(),
-                dropCargo.Take());
+                dropCargo.Take(),
+                forceField.Take(),
+                grapple.Take());
+        }
+
+        /// <summary>Call while a panel is open that uses the same buttons for something else.</summary>
+        public void ForgetPowers()
+        {
+            forceField.Clear();
+            grapple.Clear();
         }
 
         /// <summary>The right trigger is full a little before its end. A key is always full.</summary>

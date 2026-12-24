@@ -27,6 +27,15 @@ namespace Afterburn.Net
         public bool Supersonic;
         public bool Flipping;
 
+        /// <summary>0 when the Force Field is ready.</summary>
+        public float ForceFieldSecondsLeft;
+
+        /// <summary>0 when the hook is ready.</summary>
+        public float GrappleSecondsLeft;
+
+        /// <summary>The player on the hook of this one, or null.</summary>
+        public int? Held;
+
         /// <summary>From 1 for a full one down to 0 for a destroyed Ship. Always full in a free flight.</summary>
         public float Hull;
 
@@ -59,6 +68,9 @@ namespace Afterburn.Net
             state.DashSecondsLeft = simulation.DashSecondsLeft(player);
             state.Supersonic = simulation.IsSupersonic(player);
             state.Flipping = simulation.IsFlipping(player);
+            state.ForceFieldSecondsLeft = simulation.ForceFieldSecondsLeft(player);
+            state.GrappleSecondsLeft = simulation.GrappleSecondsLeft(player);
+            state.Held = simulation.Held(player);
             if (simulation.Rounds is IRounds rounds)
             {
                 state.Hull = rounds.Hull(player);

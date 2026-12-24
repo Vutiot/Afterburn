@@ -16,7 +16,8 @@ namespace Afterburn.Sim.Tests
         private static ShipInput Everything => new ShipInput(
             new Numerics.Vector3(0.1f, -0.2f, 0.3f), 0.4f, -0.5f, true, true,
             keys: new Numerics.Vector3(1f, 0f, -1f), stick: new Numerics.Vector2(0.6f, -0.7f), rightTrigger: 0.8f,
-            leftTrigger: 0.9f, heldTurn: new Numerics.Vector2(-0.25f, 0.75f), flip: true, dropCargo: true);
+            leftTrigger: 0.9f, heldTurn: new Numerics.Vector2(-0.25f, 0.75f), flip: true, dropCargo: true,
+            forceField: true, grapple: true);
 
         [Test]
         public void InputKeepsAllThatSteersAShip()
@@ -103,6 +104,9 @@ namespace Afterburn.Sim.Tests
             if (!somebody)
                 sent.Round.Carrier = sent.Round.LastWinner = null;
             sent.Ships[1].Hull = 0.4f;
+            sent.Ships[1].ForceFieldSecondsLeft = 3.5f;
+            sent.Ships[1].GrappleSecondsLeft = 4.5f;
+            sent.Ships[1].Held = 0;
             sent.Ships[1].ReturnSecondsLeft = 2.5f;
             sent.Ships[1].Returns = 7;
             var read = Snapshot.Read(sent.Write());
@@ -180,8 +184,8 @@ namespace Afterburn.Sim.Tests
             Assert.That(read.Pitch, Is.EqualTo(sent.Pitch).Within(close));
             Assert.That(read.RightTrigger, Is.EqualTo(sent.RightTrigger).Within(close));
             Assert.That(read.LeftTrigger, Is.EqualTo(sent.LeftTrigger).Within(close));
-            Assert.That((read.Dash, read.Flip, read.ToggleEngines, read.DropCargo),
-                Is.EqualTo((sent.Dash, sent.Flip, sent.ToggleEngines, sent.DropCargo)));
+            Assert.That((read.Dash, read.Flip, read.ToggleEngines, read.DropCargo, read.ForceField, read.Grapple),
+                Is.EqualTo((sent.Dash, sent.Flip, sent.ToggleEngines, sent.DropCargo, sent.ForceField, sent.Grapple)));
         }
     }
 }

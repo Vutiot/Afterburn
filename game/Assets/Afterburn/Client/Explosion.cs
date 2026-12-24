@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Afterburn.Client
 {
-    /// <summary>A ball of fire that grows and fades where a Ship was destroyed. A placeholder.</summary>
+    /// <summary>A ball of light that grows and fades: fire where a Ship was destroyed, or a Force Field.</summary>
     public sealed class Explosion : MonoBehaviour
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -14,6 +14,8 @@ namespace Afterburn.Client
         [SerializeField] private float width = 22f;
 
         private float age;
+
+        public float Width { set => width = value; }
 
         private void Update()
         {

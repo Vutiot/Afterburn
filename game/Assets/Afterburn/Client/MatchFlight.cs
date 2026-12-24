@@ -35,6 +35,7 @@ namespace Afterburn.Client
         private SettingsPanel settingsPanel;
         private ArenaChoice arenaChoice;
         private InputAction rematch;
+        private PowerEffects powerEffects;
 
         // From one arena of a session to the next: only the place changes, not how the players chose to fly.
         private static bool mouseSteers;
@@ -68,6 +69,7 @@ namespace Afterburn.Client
             cargoView = Instantiate(parts.CargoViewPrefab);
             roundDisplay = gameObject.AddComponent<RoundDisplay>();
             explosionPrefab = parts.ExplosionPrefab;
+            powerEffects = Instantiate(parts.PowerEffectsPrefab);
             if (session.IsHost)
                 Host(parts, starts);
             else
@@ -131,6 +133,8 @@ namespace Afterburn.Client
         private bool ReadPanels()
         {
             var busy = multiplayerPanel.Read();
+            if (multiplayerPanel.IsOpen)
+                controls.ForgetPowers();
             // The player may just have left.
             if (session.Setup != setup)
                 return false;
@@ -254,11 +258,13 @@ namespace Afterburn.Client
             var round = Round;
             var screen = new Vector2(Screen.width, Screen.height);
             cargoView.Show(
-                round, round?.Carrier is int carrier ? views[carrier].transform : null, values.Round, seconds);
+                round, round?.Carrier is int carrier ? views[carrier].transform : null, round?.Carrier == setup.Player,
+                followCamera.View.transform.position, values.Round, seconds);
+            powerEffects.Show(ships, views, values.ForceField.Range);
             roundDisplay.enabled = !multiplayerPanel.IsOpen;
             roundDisplay.Show(
                 round, ships[setup.Player], setup.Player, setup.Teams, host != null,
-                multiplayerPanel.LayoutFor(screen).Label.yMin / screen.y, values.Display);
+                multiplayerPanel.LayoutFor(screen).Label.yMin / screen.y, values.Display, seconds);
             Mark(round, own.transform.position);
         }
 
@@ -268,9 +274,17 @@ namespace Afterburn.Client
             var view = followCamera.View;
             if (round != null)
             {
-                // Until somebody finds the Cargo, nothing may help to find it.
-                if (!round.Found || round.Phase != RoundPhase.Hunt)
+                if (round.Phase != RoundPhase.Hunt)
                     return;
+                if (!round.Found)
+                {
+                    // Until somebody finds the Cargo, only the eyes of the player may help to find it.
+                    var camera = view.transform.position;
+                    if (PlayerMarkers.IsInPicture(view, round.Cargo) && CargoView.IsInSight(
+                            gameObject.scene.GetPhysicsScene(), camera, round.Cargo, values.Display.CargoSightDistance))
+                        playerMarkers.Add(view, own, round.Cargo, "Marchandise ", ScreenDrawing.Cargo);
+                    return;
+                }
                 playerMarkers.Add(view, own, round.PointB, "Livraison ", ScreenDrawing.Cargo);
                 if (round.Carrier is not int carrier)
                     playerMarkers.Add(view, own, round.Cargo, "Marchandise ", ScreenDrawing.Cargo);

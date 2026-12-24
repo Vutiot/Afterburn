@@ -139,6 +139,18 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void EveryPowerHasItsButtons()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            foreach (var button in new[] { gamepad.buttonWest, mouse.rightButton, keyboard.gKey })
+                Assert.That(ReadWhilePressing(button), Is.EqualTo(new ShipInput(default, forceField: true)), button.name);
+            foreach (var button in new[] { gamepad.buttonNorth, mouse.middleButton, keyboard.vKey })
+                Assert.That(ReadWhilePressing(button), Is.EqualTo(new ShipInput(default, grapple: true)), button.name);
+        }
+
+        [Test]
         public void RawControlsReachTheInputSeparately()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();

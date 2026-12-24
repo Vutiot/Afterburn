@@ -18,6 +18,7 @@ namespace Afterburn.Client
         public const string JoinButton = "Rejoindre   (X / Entrée / clic)";
         public const string CancelButton = "Annuler   (Y / Entrée / clic)";
         public const string LeaveButton = "Quitter la partie   (Y / Entrée / clic)";
+        public const string CloseButton = "Fermer ce menu   (J / Start / Échap / clic)";
 
         // In heights of a line of text.
         private const float LineHeight = 1.5f;
@@ -84,7 +85,7 @@ namespace Afterburn.Client
         /// <summary>Empty while it is closed.</summary>
         public Rect Panel { get; }
 
-        /// <summary>From top to bottom. The last one is what Enter does.</summary>
+        /// <summary>From top to bottom. The last one closes the panel, and the one before is what Enter does.</summary>
         public IReadOnlyList<Rect> Buttons => buttons;
 
         /// <summary>What the player reads about the end of a session.</summary>
@@ -121,9 +122,9 @@ namespace Afterburn.Client
 
         private static string[] ButtonNames(SessionState state) => state switch
         {
-            SessionState.Off => new[] { HostButton, JoinButton },
-            SessionState.Playing => new[] { LeaveButton },
-            _ => new[] { CancelButton },
+            SessionState.Off => new[] { HostButton, JoinButton, CloseButton },
+            SessionState.Playing => new[] { LeaveButton, CloseButton },
+            _ => new[] { CancelButton, CloseButton },
         };
     }
 }

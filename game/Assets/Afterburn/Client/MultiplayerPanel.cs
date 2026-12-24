@@ -28,6 +28,7 @@ namespace Afterburn.Client
         private InputAction first;
         private InputAction second;
         private InputAction confirm;
+        private InputAction escape;
         private InputAction click;
         private InputAction pointer;
         private Keyboard typing;
@@ -55,6 +56,7 @@ namespace Afterburn.Client
             first = Copy("MultiplayerFirst");
             second = Copy("MultiplayerSecond");
             confirm = Copy("MultiplayerConfirm");
+            escape = Copy("ReleaseMouse");
             click = Copy("CaptureMouse");
             pointer = Copy("Pointer");
             address = PlayerPrefs.GetString(AddressKey, "");
@@ -91,12 +93,21 @@ namespace Afterburn.Client
             }
             if (!IsOpen)
                 return false;
+            if (escape.WasPressedThisFrame())
+            {
+                Close();
+                // The mouse steers again if it did before, and this press must not free it.
+                return true;
+            }
 
+            var main = shown.Buttons.Count - 2;
             var pressed = first.WasPressedThisFrame() ? 0
-                : second.WasPressedThisFrame() ? 1
-                : confirm.WasPressedThisFrame() ? shown.Buttons.Count - 1
+                : second.WasPressedThisFrame() && main > 0 ? 1
+                : confirm.WasPressedThisFrame() ? main
                 : clicked ? shown.Buttons.ToList().FindIndex(button => button.Contains(position)) : -1;
-            if (pressed >= 0 && pressed < shown.Buttons.Count)
+            if (pressed > main)
+                Close();
+            else if (pressed >= 0)
                 Press(pressed);
             return clicked && shown.Panel.Contains(position);
         }
@@ -205,7 +216,7 @@ namespace Afterburn.Client
         private void OnDestroy()
         {
             StopTyping();
-            foreach (var action in new[] { toggle, first, second, confirm, click, pointer })
+            foreach (var action in new[] { toggle, first, second, confirm, escape, click, pointer })
                 action?.Dispose();
         }
     }

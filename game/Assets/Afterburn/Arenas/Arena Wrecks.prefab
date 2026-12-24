@@ -421,18 +421,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
   m_IsActive: 1
---- !u!114 &4815162342108151623
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 881500405537979567}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5d0c2f6e1b7a4938a6c4e2f09b81d735, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.ArenaLimit
 --- !u!4 &5663555813694336129
 Transform:
   m_ObjectHideFlags: 0
@@ -470,6 +458,18 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 8163512652269176857, guid: 8ee016e40a95e2548b7c19a5363645f4, type: 3}
+--- !u!114 &4815162342108151623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 881500405537979567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d0c2f6e1b7a4938a6c4e2f09b81d735, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.ArenaLimit
 --- !u!1 &1490124460931043408
 GameObject:
   m_ObjectHideFlags: 0

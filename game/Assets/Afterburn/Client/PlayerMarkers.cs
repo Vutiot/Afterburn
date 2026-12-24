@@ -21,19 +21,40 @@ namespace Afterburn.Client
         // of arenas, and next to what RoundDisplay writes at the left.
         private const float Highest = 0.24f;
         private const float Lowest = 0.79f;
-        private const float ColumnTop = 0.6f;
+        private const float ColumnTop = 0.5f;
         private const float ColumnWidth = 0.38f;
 
         /// <summary>Call once per frame after the camera has moved, and then Add or AddShip for each marker.</summary>
         public void Begin(DisplayTuning tuning)
         {
             markers.Clear();
-            textHeight = tuning.ControlsTextHeight;
+            textHeight = tuning.TextHeight;
         }
 
         /// <param name="name">Comes before the distance.</param>
-        public void Add(Camera view, Vector3 own, Vector3 place, string name, Color color) => markers.Add(
-            (TravelMarker.PlaceOf(view, place), $"{name}{Vector3.Distance(own, place):0} m", color));
+        public void Add(Camera view, Vector3 own, Vector3 place, string name, Color color)
+        {
+            var where = TravelMarker.PlaceOf(view, place);
+            var words = $"{name}{Vector3.Distance(own, place):0} m";
+            markers.Add((where, IsInPicture(view, place) ? words : Towards(where, words), color));
+        }
+
+        /// <summary>Whether the camera looks at it, with or without a wall in between.</summary>
+        public static bool IsInPicture(Camera view, Vector3 place)
+        {
+            var seen = view.WorldToViewportPoint(place);
+            return seen.z > 0f && seen.x > 0f && seen.x < 1f && seen.y > 0f && seen.y < 1f;
+        }
+
+        /// <summary>With an arrow to where the player has to turn.</summary>
+        /// <param name="where">At the edge of the screen, from (0, 0) at the bottom left to (1, 1).</param>
+        public static string Towards(Vector2 where, string words)
+        {
+            var side = where - new Vector2(0.5f, 0.5f);
+            if (Mathf.Abs(side.x) >= Mathf.Abs(side.y))
+                return side.x < 0f ? $"← {words}" : $"{words} →";
+            return side.y < 0f ? $"↓ {words}" : $"↑ {words}";
+        }
 
         public void AddShip(Camera view, Vector3 own, Vector3 ship, string name, int team) =>
             Add(view, own, ship, name, TeamColors[team % TeamColors.Length]);
@@ -51,11 +72,13 @@ namespace Afterburn.Client
             Vector2 screen, IReadOnlyList<(Vector2 place, string words, Color color)> markers, float textHeight)
         {
             var drawing = new ScreenDrawing();
-            var fontSize = Mathf.Max(1, Mathf.RoundToInt(textHeight * screen.y));
             foreach (var (place, words, color) in markers)
             {
                 // As wide for every number, so that it does not tremble.
                 var widest = new string(words.Select(letter => char.IsDigit(letter) ? '8' : letter).ToArray());
+                // In a narrow window it has to fit next to the column.
+                var fontSize = ScreenDrawing.LargestFontSize(textHeight * screen.y,
+                    size => ScreenDrawing.WidthOf(widest, size) + size <= (1f - ColumnWidth) * screen.x);
                 var size = new Vector2(
                     ScreenDrawing.WidthOf(widest, fontSize) + fontSize, ScreenDrawing.HeightOfRow(fontSize));
                 // Above it, so that it stays visible itself.

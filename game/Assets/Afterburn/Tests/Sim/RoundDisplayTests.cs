@@ -17,6 +17,12 @@ namespace Afterburn.Sim.Tests
 
         private static readonly int[] Teams = { 0, 1, 1 };
 
+        private static readonly string[] Column =
+        {
+            "Marchandise libre : prends-la !", "Champ de force prêt   (X / G)", "Grappin prêt   (Y / V)", "Coque 100 %",
+            "Orange 2 - 1 Bleu",
+        };
+
         [Test]
         public void ScoreAndHullAreEasyToRead()
         {
@@ -24,6 +30,8 @@ namespace Afterburn.Sim.Tests
             Assert.That(RoundDisplay.DescribeHull(1f), Is.EqualTo("Coque 100 %"));
             Assert.That(RoundDisplay.DescribeHull(0.001f), Is.EqualTo("Coque 1 %"));
             Assert.That(RoundDisplay.DescribeHull(0f), Is.EqualTo("Coque 0 %"));
+            Assert.That(RoundDisplay.DescribePower("Grappin", "Y / V", 0f), Is.EqualTo("Grappin prêt   (Y / V)"));
+            Assert.That(RoundDisplay.DescribePower("Grappin", "Y / V", 2.1f), Is.EqualTo("Grappin dans 3 s"));
         }
 
         [Test]
@@ -41,6 +49,45 @@ namespace Afterburn.Sim.Tests
             Assert.That(Goal(0), Is.Null);
 
             string Goal(int player) => RoundDisplay.DescribeGoal(round, player, Teams);
+        }
+
+        [Test]
+        public void EveryoneReadsWhoTookOrLostTheCargo()
+        {
+            var free = new RoundView { Found = true };
+            var taken = new RoundView { Found = true, Carrier = 1 };
+            Assert.That(News(free, taken, 1), Is.EqualTo("Tu as la marchandise !"));
+            Assert.That(News(free, taken, 0), Is.EqualTo("Bleu a la marchandise !"));
+            Assert.That(News(taken, free, 0), Is.EqualTo("La marchandise est libre !"));
+            Assert.That(News(taken, taken, 0), Is.Null);
+            Assert.That(News(null, taken, 0), Is.Null);
+            Assert.That(News(taken, new RoundView { Phase = RoundPhase.Delivered }, 0), Is.Null);
+
+            string News(RoundView before, RoundView now, int player) =>
+                RoundDisplay.DescribeNews(before, now, player, Teams);
+        }
+
+        [Test]
+        public void ArrowPointsToWhatIsOutsideThePicture()
+        {
+            Assert.That(PlayerMarkers.Towards(new Vector2(0.03f, 0.4f), "A"), Is.EqualTo("← A"));
+            Assert.That(PlayerMarkers.Towards(new Vector2(0.97f, 0.4f), "A"), Is.EqualTo("A →"));
+            Assert.That(PlayerMarkers.Towards(new Vector2(0.4f, 0.97f), "A"), Is.EqualTo("↑ A"));
+            Assert.That(PlayerMarkers.Towards(new Vector2(0.4f, 0.03f), "A"), Is.EqualTo("↓ A"));
+        }
+
+        [Test]
+        public void HiddenCargoIsOnlyInSightWithoutAWallInBetween()
+        {
+            using var world = new FlightWorld(inTestRoom: true);
+            var physics = world.Ship.gameObject.scene.GetPhysicsScene();
+            var place = new Vector3(-210f, 100f, 0f);
+            // The Ship itself may be in the way.
+            world.Throw(place + Vector3.up * 20f, Quaternion.identity, Vector3.zero);
+            Physics.SyncTransforms();
+            Assert.That(CargoView.IsInSight(physics, place + Vector3.up * 40f, place, 250f), Is.True);
+            Assert.That(CargoView.IsInSight(physics, place + Vector3.up * 40f, place, 30f), Is.False);
+            Assert.That(CargoView.IsInSight(physics, new Vector3(-300f, 100f, 0f), place, 250f), Is.False);
         }
 
         [Test]
@@ -67,7 +114,7 @@ namespace Afterburn.Sim.Tests
             var tuning = FlightWorld.Tuning.Display;
             var label = new MultiplayerLayout(screen, tuning, false, SessionState.Playing, true, null, "", null).Label;
             var texts = RoundDisplay.Draw(
-                    screen, new[] { "Marchandise libre : prends-la !", "Coque 100 %", "Orange 2 - 1 Bleu" },
+                    screen, Column,
                     new string[0], label.yMin, true, tuning).Boxes
                 .Concat(new FlightComparisonLayout(screen, tuning, FlightModel.GripDrift, true, 220f, false, true).Drawing.Boxes)
                 .Concat(ArenaChoice.Draw(screen, 0, tuning).drawing.Boxes)
@@ -79,11 +126,11 @@ namespace Afterburn.Sim.Tests
                 {
                     var place = new Vector2(x, y);
                     // A little lower or not at all.
-                    var other = place + Vector2.down * (tuning.ControlsTextHeight * 0.7f * (++tries % 3));
+                    var other = place + Vector2.down * (tuning.TextHeight * 0.7f * (++tries % 3));
                     var boxes = PlayerMarkers.Draw(screen, new[]
                     {
                         (place, "Livraison 1250 m", Color.white), (other, "Marchandise 1250 m", Color.white),
-                    }, tuning.ControlsTextHeight).Boxes.Select(box => box.place).ToArray();
+                    }, tuning.TextHeight).Boxes.Select(box => box.place).ToArray();
                     Assert.That(ScreenLayoutTests.Overlap(boxes[0], boxes[1]), Is.False, $"{place}");
                     foreach (var box in boxes)
                     {
@@ -100,7 +147,7 @@ namespace Afterburn.Sim.Tests
             var tuning = FlightWorld.Tuning.Display;
             var label = new MultiplayerLayout(screen, tuning, false, SessionState.Playing, true, null, "", null).Label;
             var drawing = RoundDisplay.Draw(
-                screen, new[] { "Marchandise libre : prends-la !", "Coque 100 %", "Orange 2 - 1 Bleu" },
+                screen, Column,
                 new[] { "Manche gagnée !", "L'hôte peut lancer la revanche" }, label.yMin, true, tuning);
             foreach (var text in drawing.Texts)
             {
@@ -117,7 +164,7 @@ namespace Afterburn.Sim.Tests
                 Assert.That(others.Any(other => ScreenLayoutTests.Overlap(places[i], other)), Is.False, $"Box {i}");
                 Assert.That(places.Take(i).Any(other => ScreenLayoutTests.Overlap(places[i], other)), Is.False, $"Box {i}");
             }
-            foreach (var place in places.Take(3))
+            foreach (var place in places.Take(Column.Length))
                 Assert.That(ScreenLayoutTests.Overlap(place, ScreenLayoutTests.Ship(screen)), Is.False);
         }
     }

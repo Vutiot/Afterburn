@@ -82,7 +82,7 @@ namespace Afterburn.Net
         private static void Write(BinaryWriter writer, in ShipInput input)
         {
             writer.Write((byte)((input.ToggleEngines ? 1 : 0) | (input.Dash ? 2 : 0) | (input.Flip ? 4 : 0)
-                | (input.DropCargo ? 8 : 0)));
+                | (input.DropCargo ? 8 : 0) | (input.ForceField ? 16 : 0) | (input.Grapple ? 32 : 0)));
             WriteAxes(writer, input.Move);
             WriteAxis(writer, input.Yaw);
             WriteAxis(writer, input.Pitch);
@@ -110,7 +110,8 @@ namespace Afterburn.Net
             return new ShipInput(
                 move, yaw, pitch, toggleEngines: (presses & 1) != 0, dash: (presses & 2) != 0, keys: keys,
                 stick: stick, rightTrigger: rightTrigger, leftTrigger: leftTrigger, heldTurn: heldTurn,
-                flip: (presses & 4) != 0, dropCargo: (presses & 8) != 0);
+                flip: (presses & 4) != 0, dropCargo: (presses & 8) != 0, forceField: (presses & 16) != 0,
+                grapple: (presses & 32) != 0);
         }
 
         private static void WriteAxes(BinaryWriter writer, Numerics.Vector3 axes)
@@ -191,7 +192,7 @@ namespace Afterburn.Net
             for (var player = 0; player < players; player++)
             {
                 snapshot.NewestInputs[player] = reader.ReadInt64();
-                snapshot.Ships[player] = ReadShip(reader);
+                snapshot.Ships[player] = ReadShip(reader, players);
             }
             if (reader.ReadBoolean())
                 snapshot.Round = ReadRound(reader, players);
@@ -253,12 +254,15 @@ namespace Afterburn.Net
                 | (ship.Flipping ? 8 : 0)));
             writer.Write(ship.Thrust);
             writer.Write(ship.DashSecondsLeft);
+            writer.Write(ship.ForceFieldSecondsLeft);
+            writer.Write(ship.GrappleSecondsLeft);
+            WriteId(writer, ship.Held);
             writer.Write(ship.Hull);
             writer.Write(ship.ReturnSecondsLeft);
             writer.Write(ship.Returns);
         }
 
-        private static ShipState ReadShip(BinaryReader reader)
+        private static ShipState ReadShip(BinaryReader reader, int players)
         {
             var ship = new ShipState
             {
@@ -274,6 +278,9 @@ namespace Afterburn.Net
             ship.Flipping = (signs & 8) != 0;
             ship.Thrust = ReadFinite(reader);
             ship.DashSecondsLeft = ReadFinite(reader);
+            ship.ForceFieldSecondsLeft = ReadFinite(reader);
+            ship.GrappleSecondsLeft = ReadFinite(reader);
+            ship.Held = ReadId(reader, players);
             ship.Hull = ReadFinite(reader);
             ship.ReturnSecondsLeft = ReadFinite(reader);
             ship.Returns = reader.ReadByte();

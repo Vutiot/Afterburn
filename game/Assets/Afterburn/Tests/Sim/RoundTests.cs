@@ -136,6 +136,54 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void ForceFieldThrowsACarrierIntoTheWall([Values] FlightModel model)
+        {
+            using var match = new Match(TestRoom, model);
+            match.Throw(1, match.Rounds.Cargo.ToUnity(), Vector3.zero);
+            match.Run(0.05f);
+            Assert.That(match.Rounds.Carrier, Is.EqualTo(1));
+            match.Throw(1, NearWestWall, Vector3.zero);
+            match.Throw(0, NearWestWall + Vector3.right * 8f, Vector3.zero);
+            match.Run(0.01f, new ShipInput(default, forceField: true), ShipInput.None);
+            Assert.That(match.Ships[1].Velocity.x, Is.LessThan(-100f));
+            Assert.That(match.Ships[0].Velocity.magnitude, Is.LessThan(2f), "It does not push its own Ship.");
+            match.Run(0.4f);
+            Assert.That(match.Rounds.Hull(1), Is.LessThan(0.6f));
+            Assert.That(match.Rounds.Hull(0), Is.EqualTo(1f));
+            Assert.That(match.Simulation.ForceFieldSecondsLeft(0), Is.EqualTo(FlightWorld.Tuning.ForceField.Cooldown - 0.4f).Within(0.05f));
+        }
+
+        [Test]
+        public void HookPullsAnOpponentNear([Values] FlightModel model)
+        {
+            using var match = new Match(TestRoom, model);
+            // Along the wall, where nothing is in between.
+            var place = new Vector3(-225f, 150f, -100f);
+            match.Throw(0, place, Vector3.zero);
+            match.Throw(1, place + Vector3.forward * 120f, Vector3.zero);
+            match.Run(0.01f, new ShipInput(default, grapple: true), ShipInput.None);
+            Assert.That(match.Simulation.Held(0), Is.EqualTo(1));
+            match.Run(FlightWorld.Tuning.Grapple.Seconds);
+            Assert.That(Vector3.Distance(match.Ships[0].Position, match.Ships[1].Position), Is.LessThan(40f));
+            Assert.That(match.Simulation.Held(0), Is.Null);
+        }
+
+        [Test]
+        public void WallsStopThePowers()
+        {
+            using var match = new Match(TestRoom);
+            var pillar = match.Room.GetComponentsInChildren<Collider>().First(part => part.name.StartsWith("Pillar")).bounds;
+            var middle = new Vector3(pillar.center.x, 100f, pillar.center.z);
+            var reach = Vector3.forward * (pillar.extents.z + 5f);
+            Assert.That(2f * reach.z, Is.LessThan(FlightWorld.Tuning.ForceField.Range), "They are near enough.");
+            match.Throw(0, middle - reach, Vector3.zero);
+            match.Throw(1, middle + reach, Vector3.zero);
+            match.Run(0.01f, new ShipInput(default, forceField: true, grapple: true), ShipInput.None);
+            Assert.That(match.Simulation.Held(0), Is.Null);
+            Assert.That(match.Ships[1].Velocity.magnitude, Is.LessThan(2f));
+        }
+
+        [Test]
         public void NobodyReturnsOnTopOfAnOpponent()
         {
             using var match = new Match(TestRoom);
@@ -223,14 +271,14 @@ namespace Afterburn.Sim.Tests
         {
             private readonly FlightWorld world;
 
-            public Match(string arena)
+            public Match(string arena, FlightModel model = FlightModel.Hover)
             {
                 world = new FlightWorld(ships: 2, arena: arena);
                 var starts = Room.GetComponentsInChildren<TeamStart>().OrderBy(start => start.TeamId).ToArray();
                 for (var player = 0; player < 2; player++)
                     Put(player, starts[player].transform.position, starts[player].transform.rotation, Vector3.zero);
                 Simulation = new MatchSimulation(
-                    Physics, FlightWorld.TuningWith(tuning => tuning.Flight.Braking = 1f), Ships, FlightModel.Hover,
+                    Physics, FlightWorld.TuningWith(tuning => tuning.Flight.Braking = 1f), Ships, model,
                     new MatchPlan(new[] { 0, 1 }, CargoRoutes.Of(
                         Room.GetComponentsInChildren<PointA>(), Room.GetComponentsInChildren<PointB>())));
             }

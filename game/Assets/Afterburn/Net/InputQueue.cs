@@ -74,6 +74,8 @@ namespace Afterburn.Net
             second.ChosenModel ?? first.ChosenModel,
             second.Settings ?? first.Settings,
             first.Flip || second.Flip,
-            first.DropCargo || second.DropCargo);
+            first.DropCargo || second.DropCargo,
+            first.ForceField || second.ForceField,
+            first.Grapple || second.Grapple);
     }
 }

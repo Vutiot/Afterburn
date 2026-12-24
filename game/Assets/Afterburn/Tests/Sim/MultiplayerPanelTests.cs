@@ -95,6 +95,31 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void EscapeClosesThePanel()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            SoloFlightTests.WithFlight((solo, _, _) =>
+            {
+                var panel = solo.GetComponent<MultiplayerPanel>();
+                PressAndRelease(keyboard.jKey);
+                SoloFlightTests.RunFrame(solo);
+                Assert.That(panel.IsOpen, Is.True);
+                PressAndRelease(keyboard.escapeKey);
+                SoloFlightTests.RunFrame(solo);
+                Assert.That(panel.IsOpen, Is.False);
+            });
+        }
+
+        [Test]
+        public void LastButtonOfEveryPanelClosesIt([NUnit.Framework.Range(0, 6)] int situation)
+        {
+            var layout = Layout(new Vector2(1920f, 1080f), situation, true);
+            Assert.That(layout.Drawing.Texts.Last().Words, Is.EqualTo(MultiplayerLayout.CloseButton));
+            Assert.That(layout.Drawing.Texts.Last().Place, Is.EqualTo(layout.Buttons.Last()));
+            Assert.That(layout.Buttons.Count, Is.GreaterThan(1));
+        }
+
+        [Test]
         public void OnlyOnePanelIsOpenAtATime()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -120,12 +145,15 @@ namespace Afterburn.Sim.Tests
         [Test]
         public void NoOtherActionUsesTheKeysOfThisPanel()
         {
+            // MatchFlight forgets these while the panel is open.
+            var forgotten = new[] { "ForceField", "Grapple" };
             var asset = FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions");
             foreach (var action in asset.actionMaps.Single().actions.Where(action => action.name.Contains("Multiplayer")))
             {
                 Assert.That(action.bindings, Is.Not.Empty);
                 foreach (var binding in action.bindings)
-                    Assert.That(asset.bindings.Count(other => other.path == binding.path), Is.EqualTo(1), binding.path);
+                    Assert.That(asset.bindings.Count(other =>
+                        other.path == binding.path && !forgotten.Contains(other.action)), Is.EqualTo(1), binding.path);
             }
         }
 
