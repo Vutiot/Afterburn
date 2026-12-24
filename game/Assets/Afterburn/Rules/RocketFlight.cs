@@ -61,11 +61,10 @@ namespace Afterburn.Rules
             var tuning = gameTuning.Rocket;
             var brake = MathF.Max(input.LeftTrigger, MathF.Max(-input.Keys.Z, -input.Keys.Y));
             var nose = Vector3.Transform(Vector3.UnitZ, ship.Rotation);
-            // To the nose, whatever side it drifts to. Only straight backwards there is no drift to correct, so a
-            // Dash to the back is not stopped at once. In between, one passes into the other.
-            var forward = velocity.Length() * MathF.Min(1f, 1f + 2f * FlightMath.Along(nose, velocity));
-            var next = Vector3.Lerp(velocity, nose * forward, FlightMath.ShareClosed(tickSeconds, tuning.GripSeconds));
-            next *= MathF.Exp(-tickSeconds / tuning.CoastSeconds);
+            // A roll does not move the nose.
+            var turning = Vector3.Cross(ship.AngularVelocity, nose).Length();
+            var turnGrip = FlightMath.TurnGrip(tuning.TurnGrip, turning, tuning.YawSpeed);
+            var next = Follow(velocity, nose, thrust, turnGrip, tuning, tickSeconds);
             next = FlightMath.Push(next, nose * (thrust * tuning.ForwardThrust * tickSeconds), tuning.MaxSpeed);
             // Against the movement and not against the nose, so it only stops the Ship and never sends it back.
             next = FlightMath.SlowTo(next, 0f, brake * tuning.Braking * tickSeconds);
@@ -73,7 +72,30 @@ namespace Afterburn.Rules
             var push = MathF.Max(-1f, FlightMath.Along(nose * thrust, velocity) - brake);
             return next + KeptSpeed.Correction(
                 velocity, next, push,
-                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds, turnGrip);
+        }
+
+        /// <summary>The movement turns to the nose, and slows down without thrust.</summary>
+        private static Vector3 Follow(
+            Vector3 velocity, Vector3 nose, float thrust, float turnGrip, RocketTuning tuning, float tickSeconds)
+        {
+            var speed = velocity.Length();
+            if (speed == 0f)
+                return velocity;
+            var along = FlightMath.Along(nose, velocity);
+            var share = FlightMath.ShareClosed(tickSeconds, tuning.GripSeconds / turnGrip);
+            // The further the Ship slides the stronger, or in a long turn the nose would overtake the movement and
+            // thrust would brake: 1 without a slide and 2 when the nose points aside. Further back it fades, so a
+            // Ship can also fly backwards, for instance after a Dash to the back.
+            var strength = 2f / MathF.Max(0.5f, 1f + along) * Math.Clamp(1f + 2f * along, 0f, 1f);
+            var turned = velocity + (nose * speed - velocity * along) * (strength * share);
+
+            // Thrust carries the Ship through a slide without a loss, but it does not go beyond MaxSpeed.
+            var coasting = MathF.Exp(-tickSeconds / tuning.CoastSeconds);
+            var sliding = speed * coasting * (1f - share * (1f - MathF.Abs(along)));
+            var carried = MathF.Min(speed, tuning.MaxSpeed);
+            carried = MathF.Max(sliding, MathF.Max(carried * coasting, carried - tuning.MostCoasting * tickSeconds));
+            return turned * ((sliding + (carried - sliding) * thrust) / turned.Length());
         }
 
         /// <summary>
@@ -145,8 +167,23 @@ namespace Afterburn.Rules
         /// <summary>About two thirds of the speed are gone after this time without thrust.</summary>
         public float CoastSeconds;
 
-        /// <summary>About two thirds of a drift are gone after this time without thrust.</summary>
+        /// <summary>
+        /// With full thrust coasting takes no more than this, per second squared. Or it would take so much from a
+        /// high MaxSpeed that no turn could keep it.
+        /// </summary>
+        public float MostCoasting;
+
+        /// <summary>
+        /// About two thirds of a small slide are gone after this time without thrust. The grip is stronger in a
+        /// larger one.
+        /// </summary>
         public float GripSeconds;
+
+        /// <summary>
+        /// How many times stronger the grip is in a full turn, which then costs as many times less of a Dash.
+        /// With 4 times as much, a Ship can turn twice as fast and loses no more speed.
+        /// </summary>
+        public float TurnGrip;
 
         /// <summary>
         /// How much of the speed of a Dash the player keeps by pushing forward. At 1 it stays, at 0 it fades by
@@ -193,8 +230,10 @@ namespace Afterburn.Rules
         {
             // Fewer, and a flip could turn halfway round in one tick, where no way back is the short one.
             const float leastFlipTicks = 8f;
-            if (!AllAboveZero(MaxSpeed, ForwardThrust, Braking, CoastSeconds, GripSeconds))
-                return "MaxSpeed, ForwardThrust, Braking, CoastSeconds and GripSeconds must be above 0.";
+            if (!AllAboveZero(MaxSpeed, ForwardThrust, Braking, CoastSeconds, MostCoasting, GripSeconds))
+                return "MaxSpeed, ForwardThrust, Braking, CoastSeconds, MostCoasting and GripSeconds must be above 0.";
+            if (!(TurnGrip >= 1f && float.IsFinite(TurnGrip)))
+                return "TurnGrip must be at least 1.";
             if (!AllAboveZero(PitchSpeed, YawSpeed, RollSpeed, TurnSeconds))
                 return "PitchSpeed, YawSpeed, RollSpeed and TurnSeconds must be above 0.";
             if (!(StickSoftness >= 0f && StickSoftness <= 1f))

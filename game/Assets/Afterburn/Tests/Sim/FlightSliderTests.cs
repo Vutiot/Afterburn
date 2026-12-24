@@ -25,6 +25,8 @@ namespace Afterburn.Sim.Tests
 
         private static float TickSeconds => 1f / FlightWorld.Tuning.TicksPerSecond;
 
+        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one };
+
         [Test]
         public void ForceOfTheDashIsTheSpeedItAdds(
             [ValueSource(nameof(Models))] FlightModel model, [Values(40f, 135f, 220f)] float force)
@@ -435,6 +437,26 @@ namespace Afterburn.Sim.Tests
             Assert.That(world.Ship.Velocity.magnitude, Is.GreaterThan(cruise * 0.95f));
         }
 
+        /// <summary>
+        /// It may slide further than GripDrift, but a player who pushes and turns goes on. The nose must never
+        /// overtake the movement so far that the thrust brakes.
+        /// </summary>
+        [Test]
+        public void FullTurnKeepsTheSpeedOfRocketAtAnySensitivity(
+            [ValueSource(nameof(FullTurns))] Vector2 turn, [Values(50f, 80f, 110f, 150f)] float cruise)
+        {
+            foreach (var percent in new[] { 50f, 100f, 125f, 150f, 175f, 200f })
+            {
+                using var world = Cruising(FlightModel.Rocket, cruise, percent);
+                var slowest = float.PositiveInfinity;
+                world.Run(new ShipInput(Push.Move, turn.x, turn.y), 4f,
+                    () => slowest = Mathf.Min(slowest, world.Ship.Velocity.magnitude));
+                TestContext.WriteLine($"{percent} %: {slowest:0} m/s");
+                // With both keys the nose turns 1.6 times as fast as with one.
+                Assert.That(slowest, Is.GreaterThan(cruise * (turn == Vector2.one ? 0.75f : 0.9f)), $"{percent} %");
+            }
+        }
+
         /// <summary>Its nose does not turn, so a slider for turns has nothing to say about it.</summary>
         [Test]
         public void DashToTheSideIsTheSameAtAnyTurnSensitivity(
@@ -461,6 +483,7 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        /// <summary>In the same time the movement turns further, most of all in Rocket, where it follows late.</summary>
         [Test]
         public void FasterTurnDoesNotUseUpADash(
             [ValueSource(nameof(Models))] FlightModel model, [Values(50f, 80f, 110f, 150f)] float cruise)
@@ -470,7 +493,7 @@ namespace Afterburn.Sim.Tests
             {
                 var speed = After(percent);
                 TestContext.WriteLine($"{percent} %: {speed:0} m/s of {original:0}");
-                Assert.That(speed, Is.GreaterThan(original * 0.85f));
+                Assert.That(speed, Is.GreaterThan(original * (model == FlightModel.Rocket ? 0.8f : 0.85f)));
             }
 
             float After(float percent)

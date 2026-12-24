@@ -45,7 +45,8 @@ namespace Afterburn.Rules
             (FlightModel.Rocket, FlightSetting.CruiseSpeed) => Cruise(tuning => ref tuning.Rocket.MaxSpeed),
             (FlightModel.GripDrift, FlightSetting.CruiseSpeed) => Cruise(tuning => ref tuning.GripDrift.MaxSpeed),
 
-            // At the least, Rocket and GripDrift still reach the highest cruise speed although they coast.
+            // At the least, Rocket and GripDrift still reach the highest cruise speed although they coast, and
+            // Rocket still flies turns with it.
             (FlightModel.Hover, FlightSetting.Acceleration) =>
                 FlightSlider.Value(150f, 1200f, 25f, tuning => ref tuning.Flight.Acceleration),
             (FlightModel.Rocket, FlightSetting.Acceleration) =>
@@ -67,11 +68,17 @@ namespace Afterburn.Rules
             (FlightModel.Hover, FlightSetting.TurnSensitivity) => Turning(
                 tuning => ref tuning.Flight.YawSpeed, tuning => ref tuning.Flight.PitchSpeed,
                 tuning => ref tuning.Flight.TurnAcceleration),
-            (FlightModel.Rocket, FlightSetting.TurnSensitivity) => Turning(
-                tuning => ref tuning.Rocket.YawSpeed, tuning => ref tuning.Rocket.PitchSpeed,
-                tuning => ref tuning.Rocket.RollSpeed),
             // A turn costs the square of its speed. With as much more grip, one that is faster than the original
             // costs no more. A slower one costs less anyway.
+            (FlightModel.Rocket, FlightSetting.TurnSensitivity) =>
+                FlightSlider.Sensitivity(50f, 200f, 5f, (tuning, factor) =>
+                {
+                    tuning.Rocket.YawSpeed *= factor;
+                    tuning.Rocket.PitchSpeed *= factor;
+                    tuning.Rocket.RollSpeed *= factor;
+                    tuning.Controls.MouseDegreesPerPixel *= factor;
+                    tuning.Rocket.TurnGrip *= MathF.Max(1f, factor * factor);
+                }),
             (FlightModel.GripDrift, FlightSetting.TurnSensitivity) =>
                 FlightSlider.Sensitivity(50f, 200f, 5f, (tuning, factor) =>
                 {

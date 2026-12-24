@@ -48,7 +48,9 @@ MonoBehaviour:
       ForwardThrust: 170
       Braking: 130
       CoastSeconds: 1.2
-      GripSeconds: 0.8
+      MostCoasting: 67
+      GripSeconds: 0.7
+      TurnGrip: 1.4
       DashKept: 1
       PitchSpeed: 180
       YawSpeed: 150

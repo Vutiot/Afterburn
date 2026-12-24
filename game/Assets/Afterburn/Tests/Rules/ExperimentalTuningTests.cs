@@ -22,7 +22,10 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.MaxSpeed = float.PositiveInfinity,
             tuning => tuning.Braking = 0f,
             tuning => tuning.CoastSeconds = 0f,
+            tuning => tuning.MostCoasting = 0f,
             tuning => tuning.GripSeconds = float.NaN,
+            tuning => tuning.TurnGrip = 0.9f,
+            tuning => tuning.TurnGrip = float.PositiveInfinity,
             tuning => tuning.PitchSpeed = 0f,
             tuning => tuning.RollSpeed = float.NaN,
             tuning => tuning.TurnSeconds = 0f,
@@ -62,7 +65,7 @@ namespace Afterburn.Rules.Tests
         public void SixAxisMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
 
         [Test]
-        public void RocketMistakesAreExplained([Range(0, 14)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+        public void RocketMistakesAreExplained([Range(0, 17)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
         public void GripDriftMistakesAreExplained([Range(0, 16)] int mistake) =>
@@ -94,7 +97,8 @@ namespace Afterburn.Rules.Tests
 
         private static RocketTuning Rocket() => new RocketTuning
         {
-            MaxSpeed = 10f, ForwardThrust = 20f, Braking = 20f, CoastSeconds = 1f, GripSeconds = 0.5f,
+            MaxSpeed = 10f, ForwardThrust = 20f, Braking = 20f, CoastSeconds = 1f,
+            MostCoasting = 10f, GripSeconds = 0.5f, TurnGrip = 1f,
             PitchSpeed = 90f, YawSpeed = 90f, RollSpeed = 180f, TurnSeconds = 0.1f, StickSoftness = 0.5f,
             LevelingSpeed = 60f, LevelingAfter = 1f, LevelingUpTo = 135f, FlipSeconds = 0.5f, FlipCooldown = 1f,
         };
