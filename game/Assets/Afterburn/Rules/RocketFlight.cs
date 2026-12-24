@@ -118,7 +118,7 @@ namespace Afterburn.Rules
         {
             var tuning = gameTuning.Rocket;
             if (ship.FlipRotation is Quaternion planned)
-                return (TurnTo(planned, ship.Rotation, tuning, tickSeconds) - ship.AngularVelocity) / tickSeconds;
+                return (TurnTo(planned, ship, tickSeconds) - ship.AngularVelocity) / tickSeconds;
 
             // The mouse is fine enough already, so the part that no stick holds stays as it is.
             var held = input.HeldTurn;
@@ -155,9 +155,9 @@ namespace Afterburn.Rules
         }
 
         /// <summary>The turning that leads to a rotation within this tick, or as far as a flip may turn.</summary>
-        private static Vector3 TurnTo(Quaternion planned, Quaternion rotation, RocketTuning tuning, float tickSeconds)
+        private static Vector3 TurnTo(Quaternion planned, in ShipMotion ship, float tickSeconds)
         {
-            var turn = planned * Quaternion.Conjugate(rotation);
+            var turn = planned * Quaternion.Conjugate(ship.Rotation);
             // The same rotation, the short way round.
             if (turn.W < 0f)
                 turn = Quaternion.Negate(turn);
@@ -166,7 +166,7 @@ namespace Afterburn.Rules
             if (length == 0f)
                 return Vector3.Zero;
             var turning = axis * (2f * MathF.Atan2(length, turn.W) / (length * tickSeconds));
-            return FlightMath.LimitLength(turning, FlipCatchUp * 2f * MathF.PI / tuning.FlipSeconds);
+            return FlightMath.LimitLength(turning, FlipCatchUp * 2f * MathF.PI / ship.FlipSeconds);
         }
     }
 
@@ -234,14 +234,22 @@ namespace Afterburn.Rules
         /// </summary>
         public float LevelingUpTo;
 
-        /// <summary>For a full turn.</summary>
+        /// <summary>For a full turn. A flip that has begun keeps its time.</summary>
         public float FlipSeconds;
 
         /// <summary>In seconds, from one flip to the next.</summary>
         public float FlipCooldown;
 
+        /// <summary>
+        /// The left stick also rolls the Ship while it goes to the side of a flip. If that began less than this before
+        /// the press, in seconds, the flip takes the roll back. A longer roll was made on purpose and stays.
+        /// </summary>
+        public float FlipChoiceSeconds;
+
         public override string FindProblem(float ticksPerSecond = float.PositiveInfinity)
         {
+            // Shorter, and it is a jump that no body can follow.
+            const float leastFlipSeconds = 0.25f;
             // Fewer, and a flip could turn halfway round in one tick, where no way back is the short one.
             const float leastFlipTicks = 8f;
             if (!AllAboveZero(MaxSpeed, ForwardThrust, Braking, CoastSeconds, MostCoasting, GripSeconds))
@@ -257,10 +265,13 @@ namespace Afterburn.Rules
             if (!(MathF.Min(1f / TurnSeconds, ticksPerSecond)
                 >= LowestSafeResponseRatio * LevelingSpeed * FlightMath.DegreesToRadians))
                 return "LevelingSpeed is too high for this TurnSeconds, so the wings would swing.";
-            if (!(FlipSeconds > 0f && float.IsFinite(FlipSeconds) && FlipSeconds * ticksPerSecond >= leastFlipTicks))
-                return $"FlipSeconds must be above 0, and last at least {leastFlipTicks} ticks.";
+            if (!(FlipSeconds >= leastFlipSeconds && float.IsFinite(FlipSeconds)
+                && FlipSeconds * ticksPerSecond >= leastFlipTicks))
+                return $"FlipSeconds must be at least {leastFlipSeconds}, and last at least {leastFlipTicks} ticks.";
             if (!(FlipCooldown >= FlipSeconds && float.IsFinite(FlipCooldown)))
                 return "FlipCooldown must be at least FlipSeconds.";
+            if (!(FlipChoiceSeconds >= 0f && float.IsFinite(FlipChoiceSeconds)))
+                return "FlipChoiceSeconds must be at least 0.";
             return FindDashKeptProblem(DashKept);
         }
     }

@@ -18,9 +18,16 @@ namespace Afterburn.Rules
         private readonly float[] dashedFrom;
 
         private readonly Flip[] flips;
+        private readonly int[] flipTicks;
         private readonly int[] flipTicksLeft;
         private readonly int[] flipCooldownTicksLeft;
         private readonly int[] steadyTicks;
+
+        // The side where the left stick or its keys are now, the time since they left the middle, and how far the Ship
+        // has rolled meanwhile.
+        private readonly int[] rollSides;
+        private readonly int[] rollTicks;
+        private readonly float[] rolled;
 
         /// <param name="model">How every Ship flies at first.</param>
         public MatchState(int players, GameTuningData tuning, FlightModel model)
@@ -32,9 +39,13 @@ namespace Afterburn.Rules
             dashSpeedLeft = new float[players];
             dashedFrom = new float[players];
             flips = new Flip[players];
+            flipTicks = new int[players];
             flipTicksLeft = new int[players];
             flipCooldownTicksLeft = new int[players];
             steadyTicks = new int[players];
+            rollSides = new int[players];
+            rollTicks = new int[players];
+            rolled = new float[players];
         }
 
         public FlightModel Model { get; private set; }
@@ -83,31 +94,50 @@ namespace Afterburn.Rules
         {
             if (Model != FlightModel.Rocket || flipCooldownTicksLeft[player] > 0)
                 return false;
-            flips[player] = new Flip(steering, rotation, tuning.Dash.LeastSteering);
-            flipTicksLeft[player] = FlipTicks;
-            flipCooldownTicksLeft[player] = (int)MathF.Round(tuning.Rocket.FlipCooldown * tuning.TicksPerSecond);
+            var choosing = rollTicks[player] <= Ticks(tuning.Rocket.FlipChoiceSeconds);
+            flips[player] = new Flip(steering, rotation, tuning.Dash.LeastSteering, choosing ? rolled[player] : 0f);
+            flipTicks[player] = flipTicksLeft[player] = Ticks(tuning.Rocket.FlipSeconds);
+            flipCooldownTicksLeft[player] = Ticks(tuning.Rocket.FlipCooldown);
             return true;
         }
 
         public bool IsFlipping(int player) => flipTicksLeft[player] > 0;
 
-        /// <summary>The rotation where the flip of this player began and ends. Only while it lasts.</summary>
+        /// <summary>The rotation where the flip of this player ends. Only while it lasts.</summary>
         public Quaternion FlipHome(int player) => flips[player].Home;
 
-        /// <summary>Where the flip of this player turns the Ship by the end of this tick. Null without one.</summary>
-        public Quaternion? FlipRotation(int player) =>
-            IsFlipping(player) ? flips[player].At(1f - (flipTicksLeft[player] - 1f) / FlipTicks) : (Quaternion?)null;
+        /// <summary>
+        /// Where the flip of this player turns the Ship by the end of this tick. Null without one. The turn is over one
+        /// tick early, and in the last one the Ship stops turning, wherever it is.
+        /// </summary>
+        /// <param name="rotation">Of the Ship now.</param>
+        public Quaternion? FlipRotation(int player, Quaternion rotation) => flipTicksLeft[player] switch
+        {
+            0 => null,
+            1 => rotation,
+            var left => flips[player].At(1f - (left - 2f) / (flipTicks[player] - 1f)),
+        };
 
-        private int FlipTicks => (int)MathF.Round(tuning.Rocket.FlipSeconds * tuning.TicksPerSecond);
+        /// <summary>How long the flip of this player takes, from its beginning.</summary>
+        public float FlipSeconds(int player) => (float)flipTicks[player] / tuning.TicksPerSecond;
+
+        private int Ticks(float seconds) => (int)MathF.Round(seconds * tuning.TicksPerSecond);
 
         /// <summary>For how long this player has not asked the Ship to turn.</summary>
         public int SteadyTicks(int player) => steadyTicks[player];
 
-        /// <summary>Call once in every tick for every player, before the Ship flies.</summary>
-        public void UpdateSteady(int player, in ShipInput input)
+        /// <summary>Call once in every tick for every player, before a flip starts and the Ship flies.</summary>
+        /// <param name="rolling">How fast the Ship turns around its nose, in radians per second.</param>
+        public void UpdateSteering(int player, in ShipInput input, float rolling)
         {
-            var turns = input.Yaw != 0f || input.Pitch != 0f || input.Stick.X != 0f || input.Keys.X != 0f;
+            var turns = input.Yaw != 0f || input.Pitch != 0f || input.Roll != 0f;
             steadyTicks[player] = turns || IsFlipping(player) ? 0 : steadyTicks[player] + 1;
+
+            var side = Math.Sign(input.Roll);
+            var goesOn = side == rollSides[player] && side != 0 && !IsFlipping(player);
+            rollSides[player] = side;
+            rollTicks[player] = goesOn ? rollTicks[player] + 1 : 0;
+            rolled[player] = goesOn ? rolled[player] + rolling / tuning.TicksPerSecond : 0f;
         }
 
         /// <summary>

@@ -54,9 +54,12 @@ namespace Afterburn.Rules
         /// <summary>For Rocket: since the player last asked the Ship to turn.</summary>
         public readonly float SteadySeconds;
 
+        /// <summary>For Rocket: how long the whole flip takes.</summary>
+        public readonly float FlipSeconds;
+
         public ShipMotion(
             Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, bool dashed, float dashSpeedLeft,
-            Quaternion? flipRotation = null, float steadySeconds = 0f)
+            Quaternion? flipRotation = null, float steadySeconds = 0f, float flipSeconds = 0f)
         {
             Rotation = rotation;
             Velocity = velocity;
@@ -65,6 +68,7 @@ namespace Afterburn.Rules
             DashSpeedLeft = dashSpeedLeft;
             FlipRotation = flipRotation;
             SteadySeconds = steadySeconds;
+            FlipSeconds = flipSeconds;
         }
     }
 

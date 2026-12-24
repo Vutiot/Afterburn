@@ -100,6 +100,24 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void ViewStaysAsItIsInAFlipThatStartsUpsideDown()
+        {
+            for (var frame = 0; frame <= 36; frame++)
+            {
+                target.rotation = Quaternion.Euler(-5f * frame, 0f, 0f);
+                Follow(FlightModel.Rocket);
+            }
+            var view = follow.transform.rotation;
+            Assert.That(follow.transform.up.y, Is.LessThan(-0.7f), "It did not stay with the loop.");
+            for (var frame = 0; frame < 36; frame++)
+            {
+                target.rotation = Quaternion.Euler(180f + 10f * frame, 0f, 0f);
+                follow.Follow(target, Tuning, FrameSeconds, false, model: FlightModel.Rocket, flipping: true);
+                Assert.That(Quaternion.Angle(view, follow.transform.rotation), Is.LessThan(0.1f), $"Frame {frame}.");
+            }
+        }
+
+        [Test]
         public void HorizonBecomesLevelAgainAfterHalfALoop([Values] FlightModel after)
         {
             for (var frame = 0; frame <= 36; frame++)

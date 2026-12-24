@@ -35,8 +35,9 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.LevelingSpeed = 400f,
             tuning => tuning.LevelingAfter = float.NaN,
             tuning => tuning.LevelingUpTo = 181f,
-            tuning => tuning.FlipSeconds = 0f,
+            tuning => tuning.FlipSeconds = 0.24f,
             tuning => tuning.FlipCooldown = tuning.FlipSeconds / 2f,
+            tuning => tuning.FlipChoiceSeconds = -0.1f,
             tuning => tuning.DashKept = -0.1f,
         };
 
@@ -65,7 +66,7 @@ namespace Afterburn.Rules.Tests
         public void SixAxisMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
 
         [Test]
-        public void RocketMistakesAreExplained([Range(0, 17)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+        public void RocketMistakesAreExplained([Range(0, 18)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
         public void GripDriftMistakesAreExplained([Range(0, 16)] int mistake) =>
