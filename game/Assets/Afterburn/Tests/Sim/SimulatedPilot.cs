@@ -75,13 +75,17 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>One tick towards this movement.</summary>
         /// <param name="way">The direction, with a length of 1.</param>
-        public void Fly(Vector3 way, float speed)
+        /// <param name="fullBrake">
+        /// How much too fast is worth the whole brake. With little the Ship nearly stands still before the player sees
+        /// that it is slow enough.
+        /// </param>
+        public void Fly(Vector3 way, float speed, float fullBrake = 10f)
         {
             var error = way * speed - Velocity;
             // The nose points a little against a drift.
             var push = way * habits.Thrust + Vector3.ProjectOnPlane(error, way) * habits.Lead;
             var thrust = (Vector3.Dot(error, Nose) / 10f + (speed > 0f ? 0.3f : 0f)) * habits.Trigger;
-            var brake = (Velocity.magnitude - speed) / 10f;
+            var brake = (Velocity.magnitude - speed) / fullBrake;
             Step(Aim(push.normalized), new Vector2(Roll(), 0f), brake > 0.1f ? 0f : thrust, brake);
         }
 

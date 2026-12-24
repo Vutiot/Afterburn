@@ -61,12 +61,14 @@ namespace Afterburn.Sim.Tests
         /// Through a corner of 90 degrees in a corridor, 40 m wide and high, and 200 m on.
         /// </summary>
         /// <param name="cornerSpeed">What the pilot slows down to.</param>
-        /// <param name="slowing">How hard the pilot plans to brake, per second squared.</param>
+        /// <param name="fullBrake">How much too fast is worth the whole brake.</param>
         /// <returns>Off: how far from the middle of the corridor. Speed: the slowest.</returns>
         public static Result Corner(
-            FlightModel model, SimulatedPilot.Habits habits, float cornerSpeed, float slowing,
+            FlightModel model, SimulatedPilot.Habits habits, float cornerSpeed, float fullBrake,
             FlightSettings settings = null)
         {
+            // How hard the pilot plans to brake, per second squared.
+            const float slowing = 45f;
             const float before = 250f;
             const float after = 200f;
             var top = TopSpeed(model, settings);
@@ -83,7 +85,7 @@ namespace Afterburn.Sim.Tests
                 var toCorner = Mathf.Max(0f, -here.z - CorridorWidth / 2f);
                 var speed = here.x > CorridorWidth / 2f
                     ? top : Mathf.Min(top, Mathf.Sqrt(cornerSpeed * cornerSpeed + 2f * slowing * toCorner));
-                pilot.Fly((target - here).normalized, speed);
+                pilot.Fly((target - here).normalized, speed, fullBrake);
 
                 var place = world.Ship.Position;
                 var fromMiddle = place.z < -CorridorWidth / 2f ? Mathf.Abs(place.x)

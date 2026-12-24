@@ -25,7 +25,8 @@ namespace Afterburn.Sim.Tests
 
         private static float TickSeconds => 1f / FlightWorld.Tuning.TicksPerSecond;
 
-        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one };
+        /// <summary>As far as a stick or two keys can go.</summary>
+        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one.normalized };
 
         [Test]
         public void ForceOfTheDashIsTheSpeedItAdds(
@@ -443,17 +444,17 @@ namespace Afterburn.Sim.Tests
         /// </summary>
         [Test]
         public void FullTurnKeepsTheSpeedOfRocketAtAnySensitivity(
-            [ValueSource(nameof(FullTurns))] Vector2 turn, [Values(50f, 80f, 110f, 150f)] float cruise)
+            [ValueSource(nameof(FullTurns))] Vector2 turn, [Values(50f, 80f, 110f, 150f)] float cruise,
+            [Values(130f, 170f)] float acceleration)
         {
             foreach (var percent in new[] { 50f, 100f, 125f, 150f, 175f, 200f })
             {
-                using var world = Cruising(FlightModel.Rocket, cruise, percent);
+                using var world = Cruising(FlightModel.Rocket, cruise, percent, acceleration);
                 var slowest = float.PositiveInfinity;
                 world.Run(new ShipInput(Push.Move, turn.x, turn.y), 4f,
                     () => slowest = Mathf.Min(slowest, world.Ship.Velocity.magnitude));
                 TestContext.WriteLine($"{percent} %: {slowest:0} m/s");
-                // With both keys the nose turns 1.6 times as fast as with one.
-                Assert.That(slowest, Is.GreaterThan(cruise * (turn == Vector2.one ? 0.75f : 0.9f)), $"{percent} %");
+                Assert.That(slowest, Is.GreaterThan(cruise * 0.9f), $"{percent} %");
             }
         }
 
@@ -631,12 +632,15 @@ namespace Afterburn.Sim.Tests
         }
 
         /// <summary>At this cruise speed, flying forward.</summary>
-        private static FlightWorld Cruising(FlightModel model, float cruise, float turnSensitivity)
+        private static FlightWorld Cruising(
+            FlightModel model, float cruise, float turnSensitivity, float acceleration = 0f)
         {
             var world = new FlightWorld(model: model);
-            world.Step(new ShipInput(default, settings: FlightSettings.None
+            var settings = FlightSettings.None
                 .With(model, FlightSetting.CruiseSpeed, cruise)
-                .With(model, FlightSetting.TurnSensitivity, turnSensitivity)));
+                .With(model, FlightSetting.TurnSensitivity, turnSensitivity);
+            world.Step(new ShipInput(default, settings: acceleration > 0f
+                ? settings.With(model, FlightSetting.Acceleration, acceleration) : settings));
             world.Run(Push, 4f);
             return world;
         }

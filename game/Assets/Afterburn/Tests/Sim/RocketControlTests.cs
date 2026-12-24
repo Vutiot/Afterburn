@@ -51,10 +51,11 @@ namespace Afterburn.Sim.Tests
         [TestCase(FlightModel.GripDrift, 60f)]
         public void ShipTurnsACornerOfACorridorWithoutTouchingIt(FlightModel model, float cornerSpeed)
         {
-            var result = Told(FlightTasks.Corner(model, Pilot(model), cornerSpeed, 60f));
+            var result = Told(FlightTasks.Corner(model, Pilot(model), cornerSpeed, 40f));
             Assert.That(result.Done);
             Assert.That(result.Off, Is.LessThan(MostOff));
             Assert.That(result.Seconds, Is.LessThan(8f));
+            Assert.That(result.Speed, Is.GreaterThan(cornerSpeed / 2f), "It almost stopped.");
         }
 
         // The gates are 24 m wide and high.
@@ -95,7 +96,7 @@ namespace Afterburn.Sim.Tests
         {
             var result = Told(FlightTasks.FlipAndTurn(Pilot(FlightModel.Rocket), way));
             Assert.That(result.Done);
-            Assert.That(result.Angle, Is.LessThan(8f), "The stick itself rolls the Ship a little before the flip.");
+            Assert.That(result.Angle, Is.LessThan(1f));
             Assert.That(result.Off, Is.LessThan(1f));
             Assert.That(result.Seconds, Is.LessThan(1.5f));
         }
@@ -134,13 +135,17 @@ namespace Afterburn.Sim.Tests
             var top = tuning.MaxSpeed;
             Check("hands off", FlightTasks.HandsOff(rocket, top, settings), 0.1f, 10f);
             Check("stop", FlightTasks.Stop(rocket, pilot, settings), top * 0.6f, 2f);
-            Check("corner", FlightTasks.Corner(rocket, pilot, sensitive ? 40f : 15f, 60f, settings), MostOff, 15f);
+            Check("corner", FlightTasks.Corner(rocket, pilot, sensitive ? 40f : 15f, 20f, settings), MostOff, 15f);
             foreach (var place in Places())
                 Check("place", FlightTasks.StopAt(rocket, pilot, place, 25f, settings), top * 0.1f, 10f);
             Check("upside down", FlightTasks.Recover(
                 rocket, pilot, Quaternion.Euler(0f, 0f, 180f), Vector3.zero, 50f, settings), 20f, 5f);
             foreach (var way in Ways())
-                Check("flip", FlightTasks.FlipAndTurn(pilot, way, settings), 1f, 2.5f);
+            {
+                var flip = FlightTasks.FlipAndTurn(pilot, way, settings);
+                Check("flip", flip, 1f, 2.5f);
+                Assert.That(flip.Angle, Is.LessThan(1f));
+            }
             Check("supersonic turn", FlightTasks.SupersonicTurn(rocket, pilot, 20f, settings), 10f, 10f);
 
             static float End(bool most) => most ? float.MaxValue : float.MinValue;
