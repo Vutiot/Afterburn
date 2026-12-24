@@ -26,6 +26,9 @@ namespace Afterburn.Rules
         /// <summary>Whether the tuned speed limit applies. It stays as it is when the flight model changes.</summary>
         public bool SpeedLimitOn { get; private set; } = true;
 
+        /// <summary>What the players adjusted, for every flight model.</summary>
+        public FlightSettings Settings { get; private set; } = FlightSettings.None;
+
         /// <summary>Does what one player asks for all of them.</summary>
         public void Switch(in ShipInput input)
         {
@@ -36,6 +39,8 @@ namespace Afterburn.Rules
                 Model = FlightModels.Further(Model, step);
             if (input.ToggleSpeedLimit)
                 SpeedLimitOn = !SpeedLimitOn;
+            if (input.Settings != null)
+                Settings = input.Settings;
         }
 
         /// <summary>0 when the Dash is ready.</summary>

@@ -46,6 +46,12 @@ namespace Afterburn.Rules
         /// <summary>Asks to switch the speed limit, for every player. True only in the tick of the press.</summary>
         public readonly bool ToggleSpeedLimit;
 
+        /// <summary>
+        /// Asks to fly with these settings from now on, for every player and every flight model. Null, as in most
+        /// ticks, leaves them as they are.
+        /// </summary>
+        public readonly FlightSettings Settings;
+
         // The same devices as Move, untouched, for flight models that do not steer like Move.
 
         /// <summary>
@@ -75,7 +81,7 @@ namespace Afterburn.Rules
             Vector3 move, float yaw = 0f, float pitch = 0f, bool toggleEngines = false, bool dash = false,
             bool nextModel = false, bool previousModel = false, bool toggleSpeedLimit = false,
             Vector3? keys = null, Vector2 stick = default, float rightTrigger = 0f, float leftTrigger = 0f,
-            Vector2? heldTurn = null, FlightModel? chosenModel = null)
+            Vector2? heldTurn = null, FlightModel? chosenModel = null, FlightSettings settings = null)
         {
             // Limiting each axis first keeps the length computable for any finite value.
             var safe = SafeAxes(move);
@@ -87,6 +93,7 @@ namespace Afterburn.Rules
             NextModel = nextModel;
             PreviousModel = previousModel;
             ToggleSpeedLimit = toggleSpeedLimit;
+            Settings = settings;
             Keys = SafeAxes(keys ?? move);
             Stick = new Vector2(SafeAxis(stick.X), SafeAxis(stick.Y));
             RightTrigger = MathF.Max(0f, SafeAxis(rightTrigger));
@@ -117,13 +124,13 @@ namespace Afterburn.Rules
             && ToggleSpeedLimit == other.ToggleSpeedLimit && ChosenModel == other.ChosenModel
             && Keys == other.Keys && Stick == other.Stick
             && RightTrigger == other.RightTrigger && LeftTrigger == other.LeftTrigger
-            && HeldTurn == other.HeldTurn;
+            && HeldTurn == other.HeldTurn && Equals(Settings, other.Settings);
 
         public override bool Equals(object obj) => obj is ShipInput other && Equals(other);
 
         public override int GetHashCode() => HashCode.Combine(
             Move, Yaw, Pitch, HashCode.Combine(ToggleEngines, Dash, NextModel, PreviousModel, ToggleSpeedLimit),
-            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel));
+            Keys, Stick, HeldTurn, HashCode.Combine(RightTrigger, LeftTrigger, ChosenModel, Settings));
 
         private static Vector3 SafeAxes(Vector3 value) =>
             new Vector3(SafeAxis(value.X), SafeAxis(value.Y), SafeAxis(value.Z));

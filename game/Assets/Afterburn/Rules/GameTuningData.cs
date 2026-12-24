@@ -35,6 +35,12 @@ namespace Afterburn.Rules
         public DisplayTuning Display = new DisplayTuning();
         public ControlsTuning Controls = new ControlsTuning();
 
+        /// <summary>
+        /// Goes up with every change in the Inspector while a game runs, because the game flies with a copy. It is
+        /// not a value of the game, so the asset does not have it.
+        /// </summary>
+        [NonSerialized] public int Changes;
+
         /// <summary>Explains the first value that would break the game, or returns null.</summary>
         public string FindProblem()
         {
