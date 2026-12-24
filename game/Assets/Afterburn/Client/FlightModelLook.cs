@@ -124,7 +124,8 @@ namespace Afterburn.Client
         public static float Lean(
             FlightModel model, float turnSpeed, float strafeSpeed, float speed, GameTuningData tuning)
         {
-            var turn = turnSpeed / FlightModels.Of(model).TurnSpeed(speed, tuning).X;
+            var fullTurn = FlightModels.Of(model).TurnSpeed(speed, tuning).X;
+            var turn = fullTurn > 0f ? turnSpeed / fullTurn : 0f;
             switch (model)
             {
                 // It really rolls.

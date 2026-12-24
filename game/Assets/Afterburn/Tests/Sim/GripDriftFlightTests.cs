@@ -97,7 +97,10 @@ namespace Afterburn.Sim.Tests
             // only pushes.
             static float ToTheSide(ShipInput input, float speed, float seconds)
             {
-                using var world = Coasting(speed);
+                using var world = Coasting(Mathf.Min(speed, Tuning.MaxSpeed));
+                if (speed > Tuning.MaxSpeed)
+                    world.Step(new ShipInput(new Numerics.Vector3(0f, 0f, 1f), dash: true));
+                Assert.That(world.Ship.Velocity.magnitude, Is.EqualTo(speed).Within(1f));
                 world.Run(input, seconds);
                 for (var ticks = FlightWorld.Ticks(5f); ticks > 0 && world.Ship.Velocity.z > 0f; ticks--)
                     world.Step(new ShipInput(default, 1f, rightTrigger: 1f));

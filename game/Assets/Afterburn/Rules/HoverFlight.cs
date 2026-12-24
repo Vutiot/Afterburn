@@ -52,7 +52,7 @@ namespace Afterburn.Rules
             // Steering along the movement keeps the speed whatever its direction, so a Dash to the side or up too.
             var kept = KeptSpeed.Correction(
                 velocity, velocity + acceleration * tickSeconds, FlightMath.Along(steered, velocity),
-                tuning.DashKept, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
+                tuning.DashKept, ship.DashSpeedLeft, tuning.MaxSpeed, gameTuning.KeptSpeed, tickSeconds);
             return acceleration + kept / tickSeconds + Vector3.UnitY * ((fall - fallSpeed) / tickSeconds);
         }
 

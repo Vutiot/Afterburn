@@ -105,6 +105,16 @@ namespace Afterburn.Sim.Tests
             Assert.That(lean, Is.InRange(least, most));
         }
 
+        /// <summary>A lean that is not a number would stay so for the whole flight.</summary>
+        [Test]
+        public void ShipThatCannotTurnDoesNotLean([Values] FlightModel model)
+        {
+            var tuning = FlightWorld.TuningWith(values => values.Flight.YawSpeed = values.SixAxis.YawSpeed
+                = values.Rocket.YawAcceleration = values.GripDrift.YawSpeed = 0f);
+            Assert.That(FlightModelLook.Lean(model, 0f, 0f, 80f, tuning), Is.EqualTo(0f));
+            Assert.That(FlightModelLook.Lean(model, 90f, 0f, 80f, tuning), Is.EqualTo(0f));
+        }
+
         private Bounds Flames()
         {
             var flames = view.GetComponentsInChildren<MeshRenderer>().Where(part => part.name.EndsWith("Flame")).ToArray();

@@ -11,6 +11,7 @@ namespace Afterburn.Rules
         private readonly GameTuningData tuning;
         private readonly int[] dashTicksLeft;
         private readonly int[] supersonicTicksLeft;
+        private readonly float[] dashSpeedLeft;
 
         /// <param name="model">How every Ship flies at first.</param>
         public MatchState(int players, GameTuningData tuning, FlightModel model)
@@ -19,6 +20,7 @@ namespace Afterburn.Rules
             this.tuning = tuning;
             dashTicksLeft = new int[players];
             supersonicTicksLeft = new int[players];
+            dashSpeedLeft = new float[players];
         }
 
         public FlightModel Model { get; private set; }
@@ -55,12 +57,27 @@ namespace Afterburn.Rules
             return true;
         }
 
-        /// <summary>Whether the Ship of this player is, or was a moment ago, as fast as only a Dash makes it.</summary>
+        /// <summary>
+        /// How fast its Dashes made the Ship of this player, less what it has lost since: speed that comes back
+        /// in a fall is not theirs. 0 before the first one.
+        /// </summary>
+        public float DashSpeedLeft(int player) => dashSpeedLeft[player];
+
+        /// <summary>Call in the tick of a Dash. What a fall gave the Ship before does not count.</summary>
+        /// <param name="speed">With the push of the Dash.</param>
+        /// <param name="maxSpeed">Of the flight model.</param>
+        public void AddDashSpeed(int player, float speed, float maxSpeed) =>
+            dashSpeedLeft[player] = MathF.Min(speed, MathF.Max(dashSpeedLeft[player], maxSpeed) + tuning.Dash.Speed);
+
+        /// <summary>
+        /// Whether the Ship of this player is, or was a moment ago, as fast as only a Dash or a long fall makes it.
+        /// </summary>
         public bool IsSupersonic(int player) => supersonicTicksLeft[player] > 0;
 
         /// <summary>Call once in every tick for every player, with the speed that physics gave the Ship.</summary>
-        public void UpdateSupersonic(int player, float speed)
+        public void UpdateSpeed(int player, float speed)
         {
+            dashSpeedLeft[player] = MathF.Min(dashSpeedLeft[player], speed);
             var supersonic = tuning.Supersonic;
             if (speed >= supersonic.From)
                 supersonicTicksLeft[player] = Math.Max(1, (int)MathF.Round(supersonic.HoldSeconds * tuning.TicksPerSecond));

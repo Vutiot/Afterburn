@@ -89,7 +89,7 @@ namespace Afterburn.Sim
 
             physics.Simulate(TickSeconds);
             for (var player = 0; player < ships.Length; player++)
-                match.UpdateSupersonic(player, ships[player].Velocity.magnitude);
+                match.UpdateSpeed(player, ships[player].Velocity.magnitude);
             match.EndTick();
             Tick++;
         }
@@ -155,9 +155,13 @@ namespace Afterburn.Sim
             var rotation = ship.Rotation.ToNumerics();
             var push = System.Numerics.Vector3.Zero;
             if (dashes)
+            {
                 push = Dash.Push(flight.DashSteering(input), rotation, tuning.Dash);
+                match.AddDashSpeed(player, (velocity + push).Length(), flight.Tuning(tuning).MaxSpeed);
+            }
             // Physics adds the push later in this tick, but thrust must already take it into account.
-            var motion = new ShipMotion(rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes);
+            var motion = new ShipMotion(
+                rotation, velocity + push, ship.AngularVelocity.ToNumerics(), dashes, match.DashSpeedLeft(player));
 
             var acceleration = new System.Numerics.Vector3(0f, -tuning.Flight.Gravity, 0f);
             if (enginesOn)

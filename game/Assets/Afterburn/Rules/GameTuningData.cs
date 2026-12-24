@@ -56,7 +56,7 @@ namespace Afterburn.Rules
             if (!(SpeedLimit == 0f || SpeedLimit >= topSpeed && float.IsFinite(SpeedLimit)))
                 return $"SpeedLimit must be 0 for no limit, or at least {topSpeed}, the highest MaxSpeed.";
             return Dash.FindProblem() ?? KeptSpeed.FindProblem() ?? Supersonic.FindProblem()
-                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem();
+                ?? Camera.FindProblem() ?? SupersonicEffect.FindProblem() ?? Controls.FindProblem();
         }
     }
 
@@ -316,5 +316,27 @@ namespace Afterburn.Rules
         public float MouseDegreesPerPixel;
         public float MouseCarrySeconds;
         public bool InvertPitch;
+
+        /// <summary>
+        /// Pulled this far, from 0 to 1, the right trigger counts as fully pulled. Without it, a finger that
+        /// stops just before the end slowly loses the speed of a Dash.
+        /// </summary>
+        public float RightTriggerFullFrom;
+
+        /// <summary>
+        /// Pulled less than this, the left trigger counts as released, because a finger often rests on it.
+        /// Beyond, it is read as it is, so a drift and a brake begin where their own values say.
+        /// </summary>
+        public float LeftTriggerFrom;
+
+        /// <summary>Explains the first value that would break the controls, or returns null.</summary>
+        public string FindProblem()
+        {
+            if (!(RightTriggerFullFrom > 0f && RightTriggerFullFrom <= 1f))
+                return "The Controls' RightTriggerFullFrom must be above 0 and at most 1.";
+            if (!(LeftTriggerFrom >= 0f && LeftTriggerFrom < 1f))
+                return "The Controls' LeftTriggerFrom must be from 0 to below 1.";
+            return null;
+        }
     }
 }

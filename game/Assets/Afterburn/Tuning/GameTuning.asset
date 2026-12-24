@@ -137,3 +137,5 @@ MonoBehaviour:
       MouseDegreesPerPixel: 0.12
       MouseCarrySeconds: 0.1
       InvertPitch: 0
+      RightTriggerFullFrom: 0.925
+      LeftTriggerFrom: 0.1

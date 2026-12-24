@@ -49,6 +49,30 @@ namespace Afterburn.Sim.Tests
             Assert.That(Read().Move.Y, Is.EqualTo(0.98f).Within(0.005f));
         }
 
+        /// <summary>Otherwise a finger that does not press quite to the end slowly loses the speed of a Dash.</summary>
+        [TestCase(1f, 1f)]
+        [TestCase(0.93f, 1f)]
+        [TestCase(0.4625f, 0.5f)]
+        [TestCase(0f, 0f)]
+        public void RightTriggerIsFullALittleBeforeItsEnd(float pull, float expected)
+        {
+            Set(InputSystem.AddDevice<Gamepad>().rightTrigger, pull);
+            var input = Read();
+            Assert.That(input.RightTrigger, Is.EqualTo(expected).Within(0.001f));
+            Assert.That(input.Move.Y, Is.EqualTo(expected).Within(0.001f), "It climbs in Actuel.");
+        }
+
+        /// <summary>The drift and the brake must begin where Al knows them, so nothing beyond a rest is changed.</summary>
+        [TestCase(0.09f, 0f)]
+        [TestCase(0.2f, 0.2f)]
+        [TestCase(0.5f, 0.5f)]
+        [TestCase(1f, 1f)]
+        public void FingerThatRestsOnTheLeftTriggerDoesNotBrake(float pull, float expected)
+        {
+            Set(InputSystem.AddDevice<Gamepad>().leftTrigger, pull);
+            Assert.That(Read().LeftTrigger, Is.EqualTo(expected).Within(0.001f));
+        }
+
         [Test]
         public void KeyboardSteersEveryAxis()
         {
@@ -99,7 +123,7 @@ namespace Afterburn.Sim.Tests
             Set(gamepad.leftTrigger, 0.3f);
             var input = Read();
             Assert.That(input.Stick.X, Is.EqualTo(1f).Within(0.01f));
-            Assert.That(input.RightTrigger, Is.EqualTo(0.8f).Within(0.01f));
+            Assert.That(input.RightTrigger, Is.EqualTo(0.8f / 0.925f).Within(0.01f));
             Assert.That(input.LeftTrigger, Is.EqualTo(0.3f).Within(0.01f));
             Assert.That(input.Keys, Is.EqualTo(System.Numerics.Vector3.Zero));
         }

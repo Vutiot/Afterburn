@@ -45,7 +45,7 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.BankAngle = float.NaN,
             tuning => tuning.DashKept = 1.1f,
             tuning => tuning.TurnFalloff = -1f,
-            tuning => tuning.TurnFalloff = float.PositiveInfinity,
+            tuning => tuning.TurnFalloff = 2.1f,
         };
 
         [Test]
