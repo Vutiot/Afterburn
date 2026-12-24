@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using System.Linq;
+using Afterburn.Rules;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Afterburn.Sim.Tests
+{
+    /// <summary>What only the wreck graveyard has: thin plates, clouds, and an edge that nobody sees.</summary>
+    public sealed class WreckTests
+    {
+        private const string Prefab = "Arenas/Arena Wrecks.prefab";
+
+        // In metres. The invisible edge is a cylinder under a dome.
+        private const float EdgeRadius = 660f;
+        private const float EdgeHeight = 300f;
+
+        /// <summary>
+        /// The open loop around the wrecks, one place every 15 degrees: 3.3 km, with 22 m of room and no turn
+        /// sharper than a radius of 137 m.
+        /// </summary>
+        private static readonly Vector3[] OpenLoop =
+        {
+            new Vector3(522f, 72f, 0f), new Vector3(509f, 68f, 136f), new Vector3(456f, 78f, 263f),
+            new Vector3(371f, 82f, 371f), new Vector3(260f, 74f, 450f), new Vector3(133f, 65f, 496f),
+            new Vector3(0f, 66f, 509f), new Vector3(-133f, 74f, 498f), new Vector3(-260f, 82f, 451f),
+            new Vector3(-372f, 90f, 372f), new Vector3(-456f, 87f, 263f), new Vector3(-506f, 80f, 136f),
+            new Vector3(-521f, 72f, 0f), new Vector3(-506f, 47f, -135f), new Vector3(-456f, 34f, -263f),
+            new Vector3(-372f, 83f, -372f), new Vector3(-263f, 97f, -456f), new Vector3(-136f, 88f, -506f),
+            new Vector3(0f, 79f, -522f), new Vector3(135f, 73f, -502f), new Vector3(255f, 54f, -441f),
+            new Vector3(364f, 35f, -364f), new Vector3(450f, 44f, -260f), new Vector3(507f, 52f, -136f),
+        };
+
+        /// <summary>The room that the arena has for speed: a pilot who follows the loop never has to slow down.</summary>
+        [Test]
+        public void ShipStaysSupersonicAroundTheOpenLoop()
+        {
+            const float DashBelow = 170f;
+            using var world = ArenaWorld.Create(Prefab, FlightModel.GripDrift, FlightWorld.Tuning.SpeedLimit);
+            var along = 0f;
+            var dashes = 0;
+            var before = OnLoop(0.2f) - OnLoop(0f);
+            world.Throw(OnLoop(0f), Quaternion.LookRotation(before), before.normalized * FlightWorld.Tuning.GripDrift.MaxSpeed);
+            for (var tick = 0; tick < FlightWorld.Ticks(30f) && along < OpenLoop.Length; tick++)
+            {
+                var ship = world.Ship;
+                while (Vector3.Distance(OnLoop(along + 0.02f), ship.Position) < Vector3.Distance(OnLoop(along), ship.Position))
+                    along += 0.02f;
+                var speed = ship.Velocity.magnitude;
+                // Looks about 0.4 s ahead, and steers as hard as the place is off.
+                var aim = Quaternion.Inverse(ship.Rotation) * (OnLoop(along + speed * 0.4f / 137f) - ship.Position);
+                var dash = speed < DashBelow && world.Simulation.DashSecondsLeft(0) <= 0f;
+                dashes += dash ? 1 : 0;
+                world.RunBetweenWalls(new ShipInput(
+                    default, 0f, Steer(aim.y, aim.z), dash: dash, rightTrigger: 1f,
+                    stick: new System.Numerics.Vector2(Steer(aim.x, aim.z), dash ? 1f : 0f)), 1f / FlightWorld.Tuning.TicksPerSecond);
+                Assert.That(world.Simulation.IsSupersonic(0), $"Too slow at {ship.Position}.");
+                Assert.That(world.Physics().OverlapSphere(
+                    ship.Position, 10f, new Collider[1], ArenaWorld.Walls, QueryTriggerInteraction.Ignore), Is.Zero, $"Too close to a wall at {ship.Position}.");
+            }
+            Assert.That(along, Is.GreaterThanOrEqualTo(OpenLoop.Length), "It did not get around.");
+            Assert.That(dashes, Is.InRange(1, 4), "A Dash lasts long here.");
+
+            static float Steer(float aside, float ahead) => Mathf.Clamp(Mathf.Atan2(aside, ahead) * Mathf.Rad2Deg / 12f, -1f, 1f);
+        }
+
+        /// <summary>A smooth line through the places. At 1 it is at the second one.</summary>
+        private static Vector3 OnLoop(float place)
+        {
+            var from = Mathf.FloorToInt(place);
+            var t = place - from;
+            var (a, b, c, d) = (At(from - 1), At(from), At(from + 1), At(from + 2));
+            return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
+
+            static Vector3 At(int index) => OpenLoop[(index % OpenLoop.Length + OpenLoop.Length) % OpenLoop.Length];
+        }
+
+        /// <summary>
+        /// A Dash straight at a plate, as fast as it gets with and without the speed limit. A Ship moves up to
+        /// 4 m per tick here, and many plates are thinner than that.
+        /// </summary>
+        [Test]
+        public void ThinPlateStopsADash([Values] FlightModel model, [Values(0f, 150f, 285f)] float speedBefore)
+        {
+            const float Run = 45f;
+            using var world = ArenaWorld.Create(Prefab, model);
+            var pilot = new ArenaWorld.Pilot(23);
+            var tested = 0;
+            foreach (var (middle, normal) in ThinPlates(world, Run + 10f).OrderBy(_ => pilot.Next(int.MaxValue)).Take(60))
+            {
+                var towards = Quaternion.LookRotation(-normal);
+                world.Throw(middle + normal * Run, towards, -normal * speedBefore);
+                // The Dash of the last flight has to be ready again.
+                while (world.Simulation.DashSecondsLeft(0) > 0f)
+                {
+                    world.Step(ShipInput.None);
+                    world.Throw(middle + normal * Run, towards, -normal * speedBefore);
+                }
+                var forward = new ShipInput(
+                    new System.Numerics.Vector3(0f, 0f, 1f), 0f, 0f, dash: true, rightTrigger: 1f,
+                    stick: new System.Numerics.Vector2(0f, 1f));
+                world.RunBetweenWalls(forward, 1f / 120f);
+                world.RunBetweenWalls(forward.WithoutPresses(), 0.6f);
+                Assert.That(world.IsOpen(world.Ship.Position), $"In the plate at {middle}.");
+                tested++;
+            }
+            Assert.That(tested, Is.EqualTo(60));
+        }
+
+        [Test]
+        public void NobodyLeavesThroughTheInvisibleEdge([Values] FlightModel model, [Values(215f, 500f)] float speed)
+        {
+            using var world = ArenaWorld.Create(Prefab, model);
+            var pilot = new ArenaWorld.Pilot(29);
+            var arrived = 0;
+            for (var flight = 0; flight < 60; flight++)
+            {
+                var around = Quaternion.Euler(0f, flight * 6f, 0f);
+                // Over the wrecks, then outwards, and every third time up into the dome.
+                var from = around * new Vector3(0f, 200f, 420f);
+                var towards = around * (flight % 3 == 0 ? new Vector3(0f, 1f, 0.4f) : new Vector3(0f, -0.1f, 1f)).normalized;
+                if (!world.IsOpen(from))
+                    continue;
+                world.Throw(from, around, towards * speed);
+                world.RunBetweenWalls(pilot.Input(dash: true), 1.5f, () =>
+                {
+                    var place = world.Ship.Position;
+                    Assert.That(new Vector2(place.x, place.z).magnitude, Is.LessThan(EdgeRadius));
+                    Assert.That(place.y, Is.LessThan(EdgeHeight));
+                });
+                if (Vector3.Distance(from, world.Ship.Position) > 60f)
+                    arrived++;
+            }
+            Assert.That(arrived, Is.GreaterThan(30));
+        }
+
+        [Test]
+        public void NobodySeesTheEdgeAndNothingStopsAShipInACloud()
+        {
+            var arena = FlightWorld.Load<GameObject>(Prefab);
+            var parts = arena.GetComponentsInChildren<Transform>();
+            Assert.That(parts.Single(part => part.name == "Collider_Limit").GetComponent<Renderer>(), Is.Null);
+            var cloud = parts.Single(part => part.name == "Cloud");
+            Assert.That(cloud.GetComponent<Renderer>(), Is.Not.Null);
+            Assert.That(cloud.GetComponent<Collider>(), Is.Null);
+        }
+
+        /// <summary>The middle of every plate that is at most 3 m thick, has some size, and room in front.</summary>
+        private static List<(Vector3 middle, Vector3 normal)> ThinPlates(FlightWorld world, float room)
+        {
+            var mesh = world.Room.GetComponentsInChildren<MeshCollider>().Single(part => part.name == "Collider_Walls").sharedMesh;
+            var corners = mesh.vertices;
+            var faces = mesh.triangles;
+            var plates = new List<(Vector3, Vector3)>();
+            for (var i = 0; i < faces.Length; i += 3)
+            {
+                var a = corners[faces[i]];
+                var cross = Vector3.Cross(corners[faces[i + 1]] - a, corners[faces[i + 2]] - a);
+                if (cross.magnitude < 20f)
+                    continue;
+                var normal = cross.normalized;
+                var middle = (a + corners[faces[i + 1]] + corners[faces[i + 2]]) / 3f;
+                if (!world.Physics().SphereCast(middle + normal * 4f, 3f, normal, out _, room, ArenaWorld.Walls)
+                    && world.IsOpen(middle + normal) && world.IsOpen(middle - normal * 3f))
+                    plates.Add((middle, normal));
+            }
+            return plates;
+        }
+    }
+}
