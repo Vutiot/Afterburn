@@ -38,6 +38,7 @@ namespace Afterburn.Rules.Tests
             tuning => tuning.FlipSeconds = 0.24f,
             tuning => tuning.FlipCooldown = tuning.FlipSeconds / 2f,
             tuning => tuning.FlipChoiceSeconds = -0.1f,
+            tuning => tuning.FlipChoiceFade = 0f,
             tuning => tuning.DashKept = -0.1f,
         };
 
@@ -66,7 +67,7 @@ namespace Afterburn.Rules.Tests
         public void SixAxisMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
 
         [Test]
-        public void RocketMistakesAreExplained([Range(0, 18)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+        public void RocketMistakesAreExplained([Range(0, 19)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
         public void GripDriftMistakesAreExplained([Range(0, 16)] int mistake) =>
@@ -102,6 +103,7 @@ namespace Afterburn.Rules.Tests
             MostCoasting = 10f, GripSeconds = 0.5f, TurnGrip = 1f,
             PitchSpeed = 90f, YawSpeed = 90f, RollSpeed = 180f, TurnSeconds = 0.1f, StickSoftness = 0.5f,
             LevelingSpeed = 60f, LevelingAfter = 1f, LevelingUpTo = 135f, FlipSeconds = 0.5f, FlipCooldown = 1f,
+            FlipChoiceFade = 0.1f,
         };
 
         private static GripDriftTuning GripDrift() => new GripDriftTuning

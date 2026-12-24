@@ -87,6 +87,27 @@ namespace Afterburn.Sim.Tests
             ShipIsSeenFromFarEnough();
         }
 
+        /// <summary>A Ship that rests next to a wall gives the camera no other way around a bar.</summary>
+        [Test]
+        public void CameraDoesNotWaitForGoodInFrontOfABar([Values(30f, 60f, 144f)] float framesPerSecond)
+        {
+            follow.Snap(ship, Tuning.Camera);
+            Wall(new Vector3(0f, 0f, -4f), new Vector3(100f, 100f, 1f));
+            // Between the place where the camera is and the first one with room.
+            Wall(new Vector3(0f, 1.15f, -1.6f), new Vector3(100f, 0.3f, 0.3f));
+
+            Follow(0.15f);
+            Assert.That(Distance, Is.LessThan(4f), "Most bars are gone sooner, and need no jump.");
+            Follow(1f);
+            ShipIsSeenFromFarEnough();
+
+            void Follow(float seconds)
+            {
+                for (var frame = Mathf.RoundToInt(seconds * framesPerSecond); frame > 0; frame--)
+                    follow.Follow(ship, Tuning, 1f / framesPerSecond, false, Vector3.zero, FlightModel.Hover);
+            }
+        }
+
         /// <summary>There is room above and below, and the camera must not go from one to the other.</summary>
         [Test]
         public void CameraStaysOnTheSideWhereItIs()

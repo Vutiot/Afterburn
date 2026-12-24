@@ -54,8 +54,8 @@ namespace Afterburn.Rules
             if (fall > 0f)
             {
                 // Thrust may add to the fall, but not beyond MaxSpeed, or cutting the Engines in a dive would pay
-                // off. It never helps to stop the fall.
-                if (next.Y < 0f)
+                // off. A Ship that a Dash made faster gets no thrust anyway. It never helps to stop the fall.
+                if (next.Y < 0f && velocity.Length() <= gameTuning.Rocket.MaxSpeed + KeptSpeed.Rounding)
                     next = FlightMath.LimitLength(
                         next + falling, MathF.Max(gameTuning.Rocket.MaxSpeed, (velocity + falling).Length())) - falling;
                 next.Y = MathF.Min(0f, next.Y);
@@ -242,9 +242,15 @@ namespace Afterburn.Rules
 
         /// <summary>
         /// The left stick also rolls the Ship while it goes to the side of a flip. If that began less than this before
-        /// the press, in seconds, the flip takes the roll back. A longer roll was made on purpose and stays.
+        /// the press, in seconds, the flip takes the roll back.
         /// </summary>
         public float FlipChoiceSeconds;
+
+        /// <summary>
+        /// The flip takes back less and less of a longer roll, and nothing after this many seconds more, because
+        /// that one was made on purpose.
+        /// </summary>
+        public float FlipChoiceFade;
 
         public override string FindProblem(float ticksPerSecond = float.PositiveInfinity)
         {
@@ -272,6 +278,8 @@ namespace Afterburn.Rules
                 return "FlipCooldown must be at least FlipSeconds.";
             if (!(FlipChoiceSeconds >= 0f && float.IsFinite(FlipChoiceSeconds)))
                 return "FlipChoiceSeconds must be at least 0.";
+            if (!AllAboveZero(FlipChoiceFade))
+                return "FlipChoiceFade must be above 0.";
             return FindDashKeptProblem(DashKept);
         }
     }

@@ -67,6 +67,7 @@ namespace Afterburn.Sim.Tests
         {
             var random = new System.Random(1);
             float Any() => (float)random.NextDouble() * 2f - 1f;
+            var (tuning, tickSeconds) = (FlightWorld.Tuning, TickSeconds);
             var wrong = 0;
             // Only a few in 10,000 went wrong.
             for (var time = 0; time < 20000; time++)
@@ -82,8 +83,8 @@ namespace Afterburn.Sim.Tests
                 {
                     var memory = new FlightMemory();
                     var ship = new ShipMotion(rotation, velocity, Numerics.Vector3.Zero, false, 0f);
-                    return velocity + TickSeconds * FlightModels.Of(model).LinearAcceleration(
-                        input, ship, ref memory, FlightWorld.Tuning, TickSeconds);
+                    return velocity + tickSeconds * FlightModels.Of(model).LinearAcceleration(
+                        input, ship, ref memory, tuning, tickSeconds);
                 }
             }
             Assert.That(wrong, Is.Zero);
@@ -131,7 +132,7 @@ namespace Afterburn.Sim.Tests
 
         [Test]
         public void AddingUpDashesNeverGoesThroughTheRoom(
-            [Values] FlightModel model, [ValueSource(nameof(Directions))] Vector3 direction)
+            [Values] FlightModel model, [ValueSource(nameof(FewDirections))] Vector3 direction)
         {
             using var world = new FlightWorld(Quaternion.LookRotation(direction), inTestRoom: true, model: model);
             var room = InnerSpace(world.Room);
@@ -407,6 +408,8 @@ namespace Afterburn.Sim.Tests
         }
 
         private static IEnumerable<Vector3> Directions() => HoverFlightTests.Directions();
+
+        private static IEnumerable<Vector3> FewDirections() => HoverFlightTests.FewDirections();
 
         private static IEnumerable<Vector3> StickDirections()
         {

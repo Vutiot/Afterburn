@@ -10,6 +10,9 @@ namespace Afterburn.Sim
     [RequireComponent(typeof(Rigidbody))]
     public sealed class ShipBody : MonoBehaviour
     {
+        // In metres. Rounding must not put a Ship behind the wall that it slides along.
+        private const float WallMargin = 0.001f;
+
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private Rigidbody body;
         private float spinResistance;
@@ -113,17 +116,20 @@ namespace Afterburn.Sim
             if (!FindWall(physics, before, step, out var wall))
                 return;
             // Without this, a Ship that keeps pushing against the wall would stay where it is.
-            var along = Vector3.ProjectOnPlane(step, wall);
+            var along = Vector3.ProjectOnPlane(step, wall) + wall * WallMargin;
             if (FindWall(physics, before, along, out var second))
             {
                 // Between two walls, only the way along both is left.
-                along = Vector3.Project(along, Vector3.Cross(wall, second));
+                along = Vector3.Project(along, Vector3.Cross(wall, second)) + (wall + second) * WallMargin;
                 if (FindWall(physics, before, along, out _))
                     along = Vector3.zero;
                 StopTowards(second);
             }
             Body.position = before + along;
             StopTowards(wall);
+            // In a narrow crevice, each wall only turns the Ship towards the other one.
+            if (Vector3.Dot(wall, second) < 0f)
+                Body.linearVelocity = Vector3.Project(Velocity, Vector3.Cross(wall, second));
         }
 
         /// <summary>A push would only count in the next step, after the game has read the speed.</summary>
