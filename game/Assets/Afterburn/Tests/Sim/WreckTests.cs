@@ -168,6 +168,29 @@ namespace Afterburn.Sim.Tests
             Assert.That(tested, Is.EqualTo(60));
         }
 
+        /// <summary>
+        /// Two wrecks lean against each other here and leave a crevice. A Ship that is pressed into it can go
+        /// through neither of them, but along both.
+        /// </summary>
+        [Test]
+        public void ShipSlidesAlongACrevice()
+        {
+            using var world = ArenaWorld.Create(Prefab, FlightModel.Hover);
+            var start = new Vector3(32.43f, 6.91f, 369.32f);
+            var body = world.Ship.GetComponent<Rigidbody>();
+            // Only the rule against steps through a wall is left.
+            body.detectCollisions = false;
+            world.Throw(start, Quaternion.identity, Vector3.zero);
+            for (var tick = 0; tick < 12; tick++)
+            {
+                body.linearVelocity = new Vector3(10f, 21f, 64f);
+                var before = world.Ship.Position;
+                world.Step(ShipInput.None);
+                Assert.That(world.Physics().Linecast(before, world.Ship.Position, ArenaWorld.Walls), Is.False);
+            }
+            Assert.That(Vector3.Distance(start, world.Ship.Position), Is.GreaterThan(4f));
+        }
+
         [Test]
         public void NobodyLeavesThroughTheInvisibleEdge([Values] FlightModel model, [Values(215f, 500f)] float speed)
         {
