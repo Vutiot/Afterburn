@@ -44,18 +44,21 @@ namespace Afterburn.Client
         private readonly FlightModel model;
         private readonly FlightSettings settings;
         private readonly GameTuningData originals;
+        private readonly FlightSettings leftOut;
 
         /// <param name="above">What is already on the screen. The list of controls must be hidden for an open panel.</param>
         /// <param name="model">The flight model that the sliders are for.</param>
+        /// <param name="leftOut">Those of the settings that the game does not use now.</param>
         /// <param name="copied">Whether to tell that the text is on the clipboard.</param>
         public SettingsPanelLayout(
             FlightComparisonLayout above, DisplayTuning display, bool open, FlightModel model, FlightSettings settings,
-            GameTuningData originals, bool copied)
+            GameTuningData originals, FlightSettings leftOut, bool copied)
         {
             Screen = above.Screen;
             this.model = model;
             this.settings = settings;
             this.originals = originals;
+            this.leftOut = leftOut;
             var unit = display.ControlsTextHeight * Screen.y;
             var gap = Mathf.Max(1f, Mathf.Round(Gap * unit));
             var fontSize = Mathf.Max(1, Mathf.RoundToInt(unit));
@@ -203,8 +206,13 @@ namespace Afterburn.Client
                 valuePlace, slider == null ? SettingsLook.Unused : SettingsLook.Describe(setting, value), fontSize,
                 slider == null ? QuietColor : touched == null ? Color.white : ScreenDrawing.Accent,
                 TextAnchor.MiddleRight);
+            var unusable = leftOut.Of(model, setting) != null;
             Drawing.AddText(
-                explanation, SettingsLook.Explanation(model, setting), fontSize, QuietColor, TextAnchor.MiddleLeft);
+                explanation,
+                unusable
+                    ? SettingsLook.LeftOut(setting, slider.Original(originals))
+                    : SettingsLook.Explanation(model, setting),
+                fontSize, unusable ? Color.white : QuietColor, TextAnchor.MiddleLeft);
             if (slider == null)
                 return;
 

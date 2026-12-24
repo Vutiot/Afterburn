@@ -10,6 +10,9 @@ namespace Afterburn.Rules
     /// </summary>
     public static class KeptSpeed
     {
+        /// <summary>Rounding alone can take a Ship under thrust this far above its maximum speed.</summary>
+        internal const float Rounding = 0.01f;
+
         /// <summary>
         /// The speed to give back to a Ship that its flight model slows down. It never adds to the speed at
         /// the start of the tick, and never takes any away, so it cannot stop a fall sooner either.
@@ -26,11 +29,9 @@ namespace Afterburn.Rules
             Vector3 velocity, Vector3 next, float push, float kept, float dashSpeedLeft, float maxSpeed,
             KeptSpeedTuning tuning, float tickSeconds)
         {
-            // Rounding alone can take a Ship under thrust this far above its maximum speed.
-            const float rounding = 0.01f;
             var speed = velocity.Length();
             var nextSpeed = next.Length();
-            if (MathF.Min(speed, dashSpeedLeft) <= maxSpeed + rounding || nextSpeed == 0f)
+            if (MathF.Min(speed, dashSpeedLeft) <= maxSpeed + Rounding || nextSpeed == 0f)
                 return Vector3.Zero;
 
             var direction = next / nextSpeed;

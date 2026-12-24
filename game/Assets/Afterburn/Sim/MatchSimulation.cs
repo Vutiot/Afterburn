@@ -60,6 +60,9 @@ namespace Afterburn.Sim
         /// <summary>What the players adjusted. They change it with their input.</summary>
         public FlightSettings Settings => match.Settings;
 
+        /// <summary>Those of them that the originals do not allow now, so the flight model in use flies without.</summary>
+        public FlightSettings LeftOut { get; private set; } = FlightSettings.None;
+
         /// <summary>How every Ship flies now. Players change it with their input.</summary>
         public FlightModel Model => match.Model;
 
@@ -107,7 +110,7 @@ namespace Afterburn.Sim
             {
                 Tune();
                 if (CruiseSpeed < cruise)
-                    match.LowerDashSpeed(cruise - CruiseSpeed);
+                    match.LowerMaxSpeed(cruise, CruiseSpeed);
             }
             if (match.Model != model)
                 StartToFly();
@@ -120,15 +123,34 @@ namespace Afterburn.Sim
         /// </summary>
         private void Tune()
         {
-            GameTuning.Copy(originals, tuning);
             changesSeen = originals.Changes;
-            match.Settings.ApplyTo(tuning, match.Model);
-            var problem = tuning.FindProblem();
-            if (problem == null)
+            LeftOut = FlightSettings.None;
+            if (FindProblemWith(match.Settings) == null)
                 return;
-            // The sliders allow for the originals of today, but those can change.
-            Debug.LogWarning($"The game leaves out the settings for {match.Model}. {problem}");
+            // The sliders allow for the originals of today, but those can change. One after the other shows which
+            // setting does not fit any more.
+            var (model, fitting) = (match.Model, FlightSettings.None);
+            foreach (var setting in FlightSliders.All)
+            {
+                var value = match.Settings.Of(model, setting);
+                var problem = FindProblemWith(fitting.With(model, setting, value));
+                if (problem == null)
+                {
+                    fitting = fitting.With(model, setting, value);
+                    continue;
+                }
+                LeftOut = LeftOut.With(model, setting, value);
+                Debug.LogWarning($"The game leaves out the {setting} for {model}. {problem}");
+            }
+            FindProblemWith(fitting);
+        }
+
+        /// <summary>Tunes the game with these settings, and tells what is wrong with that, or returns null.</summary>
+        private string FindProblemWith(FlightSettings settings)
+        {
             GameTuning.Copy(originals, tuning);
+            settings.ApplyTo(tuning, match.Model);
+            return tuning.FindProblem();
         }
 
         private void StartToFly()
@@ -176,10 +198,11 @@ namespace Afterburn.Sim
             ship.AccelerateTurn(flight.AngularAcceleration(input, motion, tuning, TickSeconds).ToUnity());
             if (SpeedLimitOn)
             {
-                // A Ship already above the limit slows down as fast as a fall would speed it up.
+                // A Ship already above the limit slows down as fast as a fall would speed it up, but a player who
+                // wants to fall slowly does not want a weaker limit.
                 ship.Push(SpeedLimit.Correction(
                     velocity, push + acceleration * TickSeconds, tuning.SpeedLimit,
-                    tuning.Flight.Gravity * TickSeconds).ToUnity());
+                    Mathf.Max(tuning.Flight.Gravity, originals.Flight.Gravity) * TickSeconds).ToUnity());
             }
         }
     }

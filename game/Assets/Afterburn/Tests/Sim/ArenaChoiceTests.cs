@@ -119,7 +119,8 @@ namespace Afterburn.Sim.Tests
 
             var above = new FlightComparisonLayout(screen, Tuning, model, true, 200f, true, !sliders);
             var panel = new SettingsPanelLayout(
-                above, Tuning, sliders, model, FlightSettings.None, FlightWorld.Tuning, copied: false);
+                above, Tuning, sliders, model, FlightSettings.None, FlightWorld.Tuning, FlightSettings.None,
+                copied: false);
             var others = above.Drawing.Boxes.Concat(panel.Drawing.Boxes)
                 .Concat(FlightStatus.Draw(screen, false, 1.98f, true, true, Tuning).Boxes).Select(box => box.place)
                 .Append(ScreenLayoutTests.Ship(screen)).ToArray();

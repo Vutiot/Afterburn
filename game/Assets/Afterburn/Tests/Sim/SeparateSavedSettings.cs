@@ -1,5 +1,6 @@
 using Afterburn.Client;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Afterburn.Sim.Tests
@@ -12,12 +13,10 @@ namespace Afterburn.Sim.Tests
     public sealed class SeparateSavedSettings
     {
         public const string Key = "Afterburn.Tests.FlightSettings";
-        private string playersOwn;
 
         [OneTimeSetUp]
         public void Separate()
         {
-            playersOwn = SavedSettings.Key;
             SavedSettings.Key = Key;
             PlayerPrefs.DeleteKey(Key);
         }
@@ -27,7 +26,18 @@ namespace Afterburn.Sim.Tests
         {
             PlayerPrefs.DeleteKey(Key);
             PlayerPrefs.Save();
-            SavedSettings.Key = playersOwn;
+            GiveBack();
+        }
+
+        /// <summary>
+        /// A cancelled run never cleans up, and the editor keeps static values until Play. Any other key is there on
+        /// purpose, for instance for a check in Play that must not touch what the player saved.
+        /// </summary>
+        [InitializeOnEnterPlayMode]
+        internal static void GiveBack()
+        {
+            if (SavedSettings.Key == Key)
+                SavedSettings.Key = SavedSettings.PlayersKey;
         }
     }
 }

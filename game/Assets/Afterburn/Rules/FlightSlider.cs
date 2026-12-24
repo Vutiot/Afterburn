@@ -34,6 +34,9 @@ namespace Afterburn.Rules
         /// <summary>Where the slider is when nobody touched it.</summary>
         public float Original(GameTuningData originals) => read(originals);
 
+        /// <summary>Whether this is as near to the original value as the slider can get.</summary>
+        public bool IsOriginal(float value, GameTuningData originals) => value == Fit(Original(originals));
+
         public bool Allows(float value) => value >= Least && value <= Most;
 
         /// <summary>The nearest value that the slider can have.</summary>

@@ -43,6 +43,10 @@ namespace Afterburn.Client
             _ => throw new ArgumentOutOfRangeException(nameof(setting)),
         };
 
+        /// <summary>Instead of the explanation, for a value that the game cannot use.</summary>
+        public static string LeftOut(FlightSetting setting, float original) =>
+            $"Impossible, reste à {Describe(setting, original)}";
+
         public static string Describe(FlightSetting setting, float value) => $"{value:0.#} {Unit(setting)}";
 
         /// <summary>Every value of every flight model on offer, to send to somebody.</summary>
