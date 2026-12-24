@@ -4,7 +4,7 @@ Copy these files into `Assets/Afterburn/Arenas/`, and `ArenaPrefabs.cs` into `As
 Then run **Afterburn > Arenas > Build prefabs**. It makes `Arena Mine.prefab` and `Arena Wrecks.prefab`.
 The same menu sets a scene's fog and sky.
 
-The mine and an earlier version of the wrecks have been flown in Unity. The wrecks were changed after those tests; that new version was only checked in Blender and in the web visit.
+Both arenas have been flown in Unity. Only the red plates on the lid of the wrecks were added after those tests.
 
 | File | Content |
 | --- | --- |
@@ -17,7 +17,7 @@ The mine and an earlier version of the wrecks have been flown in Unity. The wrec
 | Name | Use |
 | --- | --- |
 | `Static_*`, `Storm`, `Cloud` | What you see, with the light texture. Clouds have no collider: ships hide in them |
-| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall and bars above its lid |
+| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall, and plates all over its lid that only show from below |
 | `Collider_Walls` | Walls, rocks, wrecks |
 | `Collider_Floor` | The deadly floor: lava or storm. In the wrecks it stops a little behind the invisible edge |
 | `Collider_Limit` | Wrecks only: the invisible edge of the arena, 725 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m |
@@ -44,7 +44,7 @@ One of the two delivery points is always close to the cargo. Use the far one:
 
 ## Flying through the wrecks
 
-- The fast loop is a plain circle low over the storm: 616 m from the centre, 105 m below the middle height, 3.9 km long. The closest wall or floor is about 45 m away, so a dash can be held all the way round.
+- The fast loop is a plain circle low over the storm: 616 m from the centre, 105 m below the middle height, 3.9 km long. The closest wall or floor is about 37 m away, so a dash can be held all the way round.
 - The middle is dense: a giant wreck with ten rooms on two floors (teal doors upstairs, violet doors downstairs), two hollow rings, stacks of containers, open frames and two wide galleries.
 - The seven numbered ducts are for small, slow moves: 17 m wide, and open from end to end for a ball of 10 m across.
 
