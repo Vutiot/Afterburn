@@ -3,6 +3,7 @@ using Afterburn.Rules;
 using Afterburn.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace Afterburn.Client
 {
@@ -24,6 +25,10 @@ namespace Afterburn.Client
         private FlightComparison comparison;
         private TravelMarker travelMarker;
         private SettingsPanel settingsPanel;
+        private ArenaChoice arenaChoice;
+
+        // From one arena to the next: only the place changes, not how the player chose to fly.
+        private static (FlightModel model, bool speedLimitOn, bool mouseSteers)? chosen;
 
         public MatchSimulation Simulation => simulation;
 
@@ -38,6 +43,7 @@ namespace Afterburn.Client
             // The same values as the game, so with what the player adjusted.
             values = simulation.Tuning;
             controls = new PlayerControls(controlsAsset);
+            ChooseAgain();
             runner = new TickRunner(simulation, controls, values);
             shipView = Instantiate(shipViewPrefab);
             shipView.Place(ship);
@@ -46,12 +52,35 @@ namespace Afterburn.Client
             travelMarker = gameObject.AddComponent<TravelMarker>();
             settingsPanel = gameObject.AddComponent<SettingsPanel>();
             settingsPanel.Begin(controlsAsset, controls, simulation, comparison);
+            arenaChoice = gameObject.AddComponent<ArenaChoice>();
+            arenaChoice.Begin(controlsAsset, values.Display, gameObject.scene.path);
             enabled = true;
+        }
+
+        /// <summary>Flies like before the change of arena, if there was one. SavedSettings keeps the sliders.</summary>
+        private void ChooseAgain()
+        {
+            if (chosen is var (model, speedLimitOn, mouseSteers))
+            {
+                simulation.Step(new[]
+                {
+                    new ShipInput(default, toggleSpeedLimit: simulation.SpeedLimitOn != speedLimitOn, chosenModel: model),
+                });
+                controls.MouseCaptured = mouseSteers;
+            }
+            chosen = null;
         }
 
         private void Update()
         {
-            if (!settingsPanel.Read())
+            var busy = settingsPanel.Read();
+            if (arenaChoice.Read(busy || controls.MouseCaptured, out var clicked) is string arena)
+            {
+                chosen = (simulation.Model, simulation.SpeedLimitOn, controls.MouseCaptured);
+                SceneManager.LoadScene(arena);
+                return;
+            }
+            if (!busy && !clicked)
                 controls.UpdateMouse(comparison.ModelTabs, comparison.SpeedLimitButton, !settingsPanel.IsOpen);
             if (controls.TakeControlsListToggle())
             {

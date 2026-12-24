@@ -5,11 +5,12 @@ namespace Afterburn.Sim
 {
     /// <summary>
     /// The only access to a Ship's physics. Every push goes through here;
-    /// nothing writes velocity or position.
+    /// nothing writes velocity or position, except to undo a step through a wall.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class ShipBody : MonoBehaviour
     {
+        private readonly RaycastHit[] hits = new RaycastHit[8];
         private Rigidbody body;
         private float spinResistance;
 
@@ -49,6 +50,28 @@ namespace Afterburn.Sim
 
         /// <summary>A sudden push, in world space, as the speed it adds in metres per second.</summary>
         internal void Push(Vector3 speed) => Body.AddForce(speed, ForceMode.VelocityChange);
+
+        /// <summary>
+        /// Call after every physics step. The surfaces of an arena are thin, and a Ship that turns while it is
+        /// pressed against one can slip through its edge, slowly, where continuous collision does not look. It
+        /// then goes back to where it was. A step that crosses nothing stays as it is.
+        /// </summary>
+        /// <param name="before">The position before the step, which is always inside the arena.</param>
+        internal void UndoStepThroughWall(PhysicsScene physics, Vector3 before)
+        {
+            var step = Position - before;
+            var count = physics.Raycast(
+                before, step.normalized, hits, step.magnitude, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+            {
+                // Only the arena has no body. A Ship finds itself too, when it moves by more than its height.
+                if (hits[i].rigidbody != null)
+                    continue;
+                Body.position = before;
+                Push(-hits[i].normal * Mathf.Min(0f, Vector3.Dot(Velocity, hits[i].normal)));
+                return;
+            }
+        }
 
         /// <summary>In world space, in metres per second squared, for the next tick only.</summary>
         internal void Accelerate(Vector3 acceleration) =>

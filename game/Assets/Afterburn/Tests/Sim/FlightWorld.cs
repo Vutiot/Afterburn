@@ -17,15 +17,16 @@ namespace Afterburn.Sim.Tests
         /// <param name="tuning">The game's own by default.</param>
         /// <param name="ships">Side by side, far enough apart never to touch by accident.</param>
         /// <param name="model">How the Ships fly from the start.</param>
+        /// <param name="arena">A prefab to fly in instead of the test room.</param>
         public FlightWorld(
             Quaternion? rotation = null, bool inTestRoom = false, GameTuningData tuning = null, int ships = 1,
-            FlightModel model = FlightModel.Hover)
+            FlightModel model = FlightModel.Hover, string arena = null)
         {
             scene = EditorSceneManager.NewPreviewScene();
             var position = Vector3.zero;
-            if (inTestRoom)
+            if (inTestRoom || arena != null)
             {
-                Room = UnityEngine.Object.Instantiate(Load<GameObject>("Arenas/TestRoom.prefab"));
+                Room = UnityEngine.Object.Instantiate(Load<GameObject>(arena ?? "Arenas/TestRoom.prefab"));
                 SceneManager.MoveGameObjectToScene(Room, scene);
                 position = Room.GetComponentInChildren<TeamStart>().transform.position;
             }

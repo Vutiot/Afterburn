@@ -69,6 +69,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "NextArena",
+                    "type": "Button",
+                    "id": "c21c5f0e-7a53-4a0c-9d55-3f1b8f6e2d17",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleEngines",
                     "type": "Button",
                     "id": "1b5e3113-0df0-4c7b-8bcf-0b4985cf365f",
@@ -358,6 +367,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "ReleaseMouse",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "5a9e6d0b-52c4-4a58-8b0e-9f6f0c1d7e31",
+                    "path": "<Keyboard>/c",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "NextArena",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e8b3f7c2-1d96-4f3a-a7c5-24d1b0a96f48",
+                    "path": "<Gamepad>/select",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "NextArena",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

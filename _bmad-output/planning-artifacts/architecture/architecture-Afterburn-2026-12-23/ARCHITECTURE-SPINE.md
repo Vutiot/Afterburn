@@ -84,9 +84,9 @@ graph TD
 
 ### AD-8: Match state has one owner
 
-- **Binds:** FR-3, FR-4, FR-7 to FR-12
+- **Binds:** FR-3, FR-4, FR-7 to FR-12, FR-14, FR-15
 - **Prevents:** duplicate Cargo, two Carriers, or a Round won twice
-- **Rule:** `MatchState` in Rules is the only holder of Hull values, cooldowns, the Carrier, Cargo position, score, Round phase and timers. Sim owns only Ship position, rotation, velocity and Engine state. Other code requests a change or reads it. The Carrier is a player ID or none. The Cargo is not a physics body.
+- **Rule:** `MatchState` in Rules is the only holder of Hull values, cooldowns, the Carrier, Cargo position, score, Round phase and timers. Sim owns only Ship position, rotation, velocity and Engine state. Other code requests a change or reads it. The Carrier is a player ID or none. `MatchState` also records whether the Cargo has been picked up this Round; the HUD and hunt camera show its position only from then on (FR-14, FR-15). The Cargo is not a physics body.
 
 ### AD-9: No hidden chance
 
