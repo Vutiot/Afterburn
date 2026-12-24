@@ -214,7 +214,7 @@ namespace Afterburn.Client
             var handle = PlaceOf(setting, value);
             Drawing.AddBox(bar, BarColor);
             Drawing.AddBox(Rect.MinMaxRect(bar.xMin, bar.yMin, handle, bar.yMax), ScreenDrawing.Accent);
-            AddUpright(PlaceOf(setting, slider.Original(originals)), MarkWidth, BarColor);
+            AddUpright(PlaceOf(setting, slider.Original(originals)), MarkWidth, QuietColor);
             AddUpright(handle, HandleWidth, Color.white);
 
             void AddUpright(float x, float width, Color color)
