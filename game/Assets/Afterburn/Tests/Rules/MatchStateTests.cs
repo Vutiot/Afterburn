@@ -18,6 +18,7 @@ namespace Afterburn.Rules.Tests
             tuning.Dash.LeastSteering = 0.25f;
             tuning.Rocket.FlipSeconds = 0.5f;
             tuning.Rocket.FlipCooldown = 1f;
+            tuning.Rocket.FlipChoiceFade = 0.1f;
             match = new MatchState(2, tuning, FlightModel.Hover);
         }
 
@@ -235,28 +236,52 @@ namespace Afterburn.Rules.Tests
         [Test]
         public void FlipTakesBackOnlyTheRollThatChoseItsSide()
         {
-            tuning.Rocket.FlipChoiceSeconds = 0.25f;
-            const int choice = 30;
-            var side = new ShipInput(default, stick: Vector2.UnitX);
             // The first tick only sees the stick leave the middle, and the Ship has not rolled yet.
-            Assert.That(RolledBack((side, 1)), Is.EqualTo(0f));
-            Assert.That(RolledBack((side, choice + 1)), Is.EqualTo(choice).Within(0.01f));
-            Assert.That(RolledBack((side, choice + 2)), Is.EqualTo(0f), "It was on purpose.");
-            Assert.That(RolledBack((side, 90), (ShipInput.None, 1), (side, 11)), Is.EqualTo(10f).Within(0.01f));
+            Assert.That(RolledBack((ToTheSide, 1)), Is.EqualTo(0f));
+            Assert.That(RolledBack((ToTheSide, 31)), Is.EqualTo(30f).Within(0.01f));
+            Assert.That(RolledBack((ToTheSide, 61)), Is.EqualTo(0f), "It was on purpose.");
+            Assert.That(RolledBack((ToTheSide, 90), (ShipInput.None, 1), (ToTheSide, 11)), Is.EqualTo(10f).Within(0.01f));
             var other = new ShipInput(-Vector3.UnitX);
-            Assert.That(RolledBack((side, 90), (other, 11)), Is.EqualTo(10f).Within(0.01f));
+            Assert.That(RolledBack((ToTheSide, 90), (other, 11)), Is.EqualTo(10f).Within(0.01f));
+        }
 
-            // In ticks, for a Ship that rolls by one degree in each.
-            float RolledBack(params (ShipInput Input, int Ticks)[] parts)
+        /// <summary>Nobody presses to the tick, so none may decide between the whole roll and nothing.</summary>
+        [Test]
+        public void FlipTakesBackLessAndLessOfALongerRoll()
+        {
+            var before = 30f;
+            for (var ticks = 32; ticks <= 61; ticks++)
             {
-                const float degree = MathF.PI / 180f;
-                match = new MatchState(1, tuning, FlightModel.Rocket);
-                foreach (var (input, ticks) in parts)
-                    for (var tick = 0; tick < ticks; tick++)
-                        match.UpdateSteering(0, input, degree * tuning.TicksPerSecond);
-                TryFlip(0);
-                return -2f * MathF.Asin(match.FlipHome(0).Z) / degree;
+                var now = RolledBack((ToTheSide, ticks));
+                Assert.That(now, Is.EqualTo(before).Within(2.1f), $"{ticks} ticks.");
+                before = now;
             }
+            Assert.That(before, Is.EqualTo(0f));
+        }
+
+        /// <summary>No thumb pushes a stick exactly forward, and that is no roll.</summary>
+        [Test]
+        public void StickNextToTheMiddleDoesNotUseUpTheChoice([Values(0.03f, 0.2f)] float aside) =>
+            Assert.That(
+                RolledBack((new ShipInput(default, stick: new Vector2(aside, 0.95f)), 90), (ToTheSide, 11)),
+                Is.EqualTo(10f).Within(0.01f));
+
+        private static readonly ShipInput ToTheSide = new ShipInput(default, stick: Vector2.UnitX);
+
+        /// <summary>
+        /// In ticks, for a Ship that rolls by one degree in each. The flip takes back all until 30, and nothing from
+        /// 60 on.
+        /// </summary>
+        private float RolledBack(params (ShipInput Input, int Ticks)[] parts)
+        {
+            const float degree = MathF.PI / 180f;
+            tuning.Rocket.FlipChoiceSeconds = tuning.Rocket.FlipChoiceFade = 0.25f;
+            match = new MatchState(1, tuning, FlightModel.Rocket);
+            foreach (var (input, ticks) in parts)
+                for (var tick = 0; tick < ticks; tick++)
+                    match.UpdateSteering(0, input, degree * tuning.TicksPerSecond);
+            TryFlip(0);
+            return -2f * MathF.Asin(match.FlipHome(0).Z) / degree;
         }
 
         private bool TryFlip(int player) => match.TryFlip(player, ShipInput.None, Quaternion.Identity);

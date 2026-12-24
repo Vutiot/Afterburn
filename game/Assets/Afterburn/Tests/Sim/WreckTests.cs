@@ -32,6 +32,9 @@ namespace Afterburn.Sim.Tests
             (new Vector3(73.4f, -139.5f, 115.5f), new Vector3(76.2f, -136.1f, 121.5f)),
         };
 
+        // The same for every flight model and speed, and slow to find.
+        private (Vector3 middle, Vector3 normal)[] thinPlates;
+
         /// <summary>The room that the arena has for speed: a pilot who follows the loop never has to slow down.</summary>
         [Test]
         public void ShipStaysSupersonicAroundTheOpenLoop()
@@ -82,6 +85,9 @@ namespace Afterburn.Sim.Tests
             var target = new GameObject("Target").transform;
             try
             {
+                var narrow = InTheDucts.Count(place => world.Physics().OverlapSphere(
+                    place.from, 8.5f, new Collider[1], ArenaWorld.Walls, QueryTriggerInteraction.Ignore) > 0);
+                Assert.That(narrow, Is.GreaterThan(InTheDucts.Length / 2), "Most of these places are not in a duct.");
                 foreach (var (from, to) in InTheDucts)
                 {
                     var along = Quaternion.LookRotation(to - from);
@@ -121,27 +127,25 @@ namespace Afterburn.Sim.Tests
         /// 4 m per tick here, and many plates are thinner than that.
         /// </summary>
         [Test]
-        public void ThinPlateStopsADash([Values] FlightModel model, [Values(0f, 150f, 285f)] float speedBefore)
+        public void ThinPlateStopsADash(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model,
+            [Values(0f, 150f, 285f)] float speedBefore)
         {
             const float Run = 45f;
-            using var world = ArenaWorld.Create(Prefab, model);
+            const float FlightSeconds = 0.6f;
+            using var world = ArenaWorld.Create(Prefab, model, dashCooldown: FlightSeconds);
             var pilot = new ArenaWorld.Pilot(23);
+            thinPlates ??= ThinPlates(world, Run + 10f).OrderBy(_ => pilot.Next(int.MaxValue)).Take(60).ToArray();
             var tested = 0;
-            foreach (var (middle, normal) in ThinPlates(world, Run + 10f).OrderBy(_ => pilot.Next(int.MaxValue)).Take(60))
+            foreach (var (middle, normal) in thinPlates)
             {
-                var towards = Quaternion.LookRotation(-normal);
-                world.Throw(middle + normal * Run, towards, -normal * speedBefore);
-                // The Dash of the last flight has to be ready again.
-                while (world.Simulation.DashSecondsLeft(0) > 0f)
-                {
-                    world.Step(ShipInput.None);
-                    world.Throw(middle + normal * Run, towards, -normal * speedBefore);
-                }
+                world.Throw(middle + normal * Run, Quaternion.LookRotation(-normal), -normal * speedBefore);
+                Assert.That(world.Simulation.DashSecondsLeft(0), Is.Zero, "The Dash has to be ready again.");
                 var forward = new ShipInput(
                     new System.Numerics.Vector3(0f, 0f, 1f), 0f, 0f, dash: true, rightTrigger: 1f,
                     stick: new System.Numerics.Vector2(0f, 1f));
                 world.RunBetweenWalls(forward, 1f / 120f);
-                world.RunBetweenWalls(forward.WithoutPresses(), 0.6f);
+                world.RunBetweenWalls(forward.WithoutPresses(), FlightSeconds);
                 Assert.That(world.IsOpen(world.Ship.Position), $"In the plate at {middle}.");
                 tested++;
             }
@@ -161,10 +165,14 @@ namespace Afterburn.Sim.Tests
             // Only the rule against steps through a wall is left.
             body.detectCollisions = false;
             world.Throw(start, Quaternion.identity, Vector3.zero);
+            var into = new Vector3(10f, 21f, 64f);
             for (var tick = 0; tick < 12; tick++)
             {
-                body.linearVelocity = new Vector3(10f, 21f, 64f);
+                body.linearVelocity = into;
                 var before = world.Ship.Position;
+                Assert.That(
+                    world.Physics().Linecast(before, before + into * world.Simulation.TickSeconds, ArenaWorld.Walls),
+                    $"No wall in the way at {before}.");
                 world.Step(ShipInput.None);
                 Assert.That(world.Physics().Linecast(before, world.Ship.Position, ArenaWorld.Walls), Is.False);
             }
@@ -172,30 +180,37 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void NobodyLeavesThroughTheInvisibleEdge([Values] FlightModel model, [Values(215f, 500f)] float speed)
+        public void NobodyLeavesThroughTheInvisibleEdge(
+            [ValueSource(typeof(FlightModels), nameof(FlightModels.Offered))] FlightModel model,
+            [Values(215f, 500f)] float speed)
         {
             using var world = ArenaWorld.Create(Prefab, model);
             var pilot = new ArenaWorld.Pilot(29);
+            var limit = world.Room.GetComponentsInChildren<Collider>().Single(part => part.name == "Collider_Limit");
+            var near = new Collider[4];
             var arrived = 0;
             for (var flight = 0; flight < 60; flight++)
             {
                 var around = Quaternion.Euler(0f, flight * 6f, 0f);
-                // Over the wrecks, then outwards, and every third time up into the dome.
-                var from = around * new Vector3(0f, 200f, 420f);
+                // Close to the edge, then outwards, and every third time up into the dome.
+                var from = around * new Vector3(0f, 100f, limit.bounds.extents.x - 90f);
                 var towards = around * (flight % 3 == 0 ? new Vector3(0f, 1f, 0.4f) : new Vector3(0f, -0.1f, 1f)).normalized;
                 if (!world.IsOpen(from))
                     continue;
                 world.Throw(from, around, towards * speed);
-                world.RunBetweenWalls(pilot.Input(dash: true), 1.5f, () =>
+                var gotThere = false;
+                world.RunBetweenWalls(pilot.Input(dash: true), 1f, () =>
                 {
                     var place = world.Ship.Position;
+                    var count = world.Physics().OverlapSphere(place, 5f, near, ArenaWorld.Walls, QueryTriggerInteraction.Ignore);
+                    gotThere |= near.Take(count).Contains(limit);
                     Assert.That(new Vector2(place.x, place.z).magnitude, Is.LessThan(EdgeRadius));
                     Assert.That(place.y, Is.LessThan(EdgeHeight));
                 });
-                if (Vector3.Distance(from, world.Ship.Position) > 60f)
-                    arrived++;
+                arrived += gotThere ? 1 : 0;
             }
-            Assert.That(arrived, Is.GreaterThan(30));
+            TestContext.WriteLine($"{arrived} flights got to the edge.");
+            Assert.That(arrived, Is.GreaterThan(45));
         }
 
         [Test]

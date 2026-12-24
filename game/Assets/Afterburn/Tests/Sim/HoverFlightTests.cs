@@ -244,5 +244,16 @@ namespace Afterburn.Sim.Tests
             yield return Vector3.down;
             yield return new Vector3(1f, 1f, 1f).normalized;
         }
+
+        /// <summary>
+        /// To a wall, to the floor and into a corner of the test room. NothingGoesThroughTheRoom is faster than any
+        /// other test, and tries all the directions.
+        /// </summary>
+        internal static IEnumerable<Vector3> FewDirections()
+        {
+            yield return Vector3.forward;
+            yield return Vector3.down;
+            yield return new Vector3(1f, 1f, 1f).normalized;
+        }
     }
 }

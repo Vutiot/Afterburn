@@ -21,10 +21,14 @@ namespace Afterburn.Sim.Tests
         };
 
         /// <summary>Without the speed limit, unless a test sets one.</summary>
-        public static FlightWorld Create(string prefab, FlightModel model, float speedLimit = 0f)
+        /// <param name="dashCooldown">The game's own by default. In seconds.</param>
+        public static FlightWorld Create(string prefab, FlightModel model, float speedLimit = 0f, float? dashCooldown = null)
         {
-            var world = new FlightWorld(
-                arena: prefab, model: model, tuning: FlightWorld.TuningWith(tuning => tuning.SpeedLimit = speedLimit));
+            var world = new FlightWorld(arena: prefab, model: model, tuning: FlightWorld.TuningWith(tuning =>
+            {
+                tuning.SpeedLimit = speedLimit;
+                tuning.Dash.Cooldown = dashCooldown ?? tuning.Dash.Cooldown;
+            }));
             world.Ship.gameObject.layer = ShipLayer;
             return world;
         }

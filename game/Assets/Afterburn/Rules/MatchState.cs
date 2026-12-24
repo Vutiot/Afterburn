@@ -24,7 +24,7 @@ namespace Afterburn.Rules
         private readonly int[] steadyTicks;
 
         // The side where the left stick or its keys are now, the time since they left the middle, and how far the Ship
-        // has rolled meanwhile.
+        // has rolled meanwhile. A stick that points less than a Dash needs is still in the middle.
         private readonly int[] rollSides;
         private readonly int[] rollTicks;
         private readonly float[] rolled;
@@ -94,8 +94,9 @@ namespace Afterburn.Rules
         {
             if (Model != FlightModel.Rocket || flipCooldownTicksLeft[player] > 0)
                 return false;
-            var choosing = rollTicks[player] <= Ticks(tuning.Rocket.FlipChoiceSeconds);
-            flips[player] = new Flip(steering, rotation, tuning.Dash.LeastSteering, choosing ? rolled[player] : 0f);
+            var late = (float)rollTicks[player] / tuning.TicksPerSecond - tuning.Rocket.FlipChoiceSeconds;
+            var takenBack = rolled[player] * (1f - Math.Clamp(late / tuning.Rocket.FlipChoiceFade, 0f, 1f));
+            flips[player] = new Flip(steering, rotation, tuning.Dash.LeastSteering, takenBack);
             flipTicks[player] = flipTicksLeft[player] = Ticks(tuning.Rocket.FlipSeconds);
             flipCooldownTicksLeft[player] = Ticks(tuning.Rocket.FlipCooldown);
             return true;
@@ -133,7 +134,7 @@ namespace Afterburn.Rules
             var turns = input.Yaw != 0f || input.Pitch != 0f || input.Roll != 0f;
             steadyTicks[player] = turns || IsFlipping(player) ? 0 : steadyTicks[player] + 1;
 
-            var side = Math.Sign(input.Roll);
+            var side = MathF.Abs(input.Roll) < tuning.Dash.LeastSteering ? 0 : Math.Sign(input.Roll);
             var goesOn = side == rollSides[player] && side != 0 && !IsFlipping(player);
             rollSides[player] = side;
             rollTicks[player] = goesOn ? rollTicks[player] + 1 : 0;

@@ -62,7 +62,8 @@ MonoBehaviour:
       LevelingUpTo: 135
       FlipSeconds: 0.6
       FlipCooldown: 1
-      FlipChoiceSeconds: 0.35
+      FlipChoiceSeconds: 0.3
+      FlipChoiceFade: 0.15
     GripDrift:
       MaxSpeed: 80
       Gravity: 45

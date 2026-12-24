@@ -33,6 +33,9 @@ namespace Afterburn.Client
         private const float ReturnResponse = 5f;
         private const float SwingResponse = 12f;
 
+        // In seconds. Longer than a Ship needs to fly past something that is in the way.
+        private const float LongestWait = 0.25f;
+
         private readonly RaycastHit[] hits = new RaycastHit[16];
         private PhysicsScene physics;
         private Vector3 ship;
@@ -43,8 +46,11 @@ namespace Afterburn.Client
         private float closer;
         private float lift;
 
+        // For how long it has not come closer to its goal, in seconds.
+        private float waited;
+
         /// <summary>Forgets where the camera was.</summary>
-        public void Reset() => closer = lift = 0f;
+        public void Reset() => closer = lift = waited = 0f;
 
         /// <summary>Call once per frame.</summary>
         /// <param name="usualOffset">Where the camera belongs in open space, seen from the Ship.</param>
@@ -65,7 +71,9 @@ namespace Afterburn.Client
             return closer == 0f && lift == 0f ? usual : Line(lift) * (usual.magnitude - closer);
         }
 
-        /// <summary>Goes on towards the goal, or waits, or jumps there, whatever has some room first.</summary>
+        /// <summary>
+        /// Goes on towards the goal, or waits, or jumps there, whatever has some room first. It never waits for long.
+        /// </summary>
         /// <returns>How far the camera can go from the Ship on its new line.</returns>
         private float Swing(float goal, float roomAtGoal, float seconds)
         {
@@ -75,12 +83,15 @@ namespace Afterburn.Client
             if (free >= least)
             {
                 lift = next;
+                waited = 0f;
                 return free;
             }
             free = Free(lift);
-            if (free >= least)
+            waited += seconds;
+            if (free >= least && waited < LongestWait)
                 return free;
             lift = goal;
+            waited = 0f;
             return roomAtGoal;
         }
 

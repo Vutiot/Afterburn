@@ -26,7 +26,8 @@ namespace Afterburn.Sim.Tests
         private static float TickSeconds => 1f / FlightWorld.Tuning.TicksPerSecond;
 
         /// <summary>As far as a stick or two keys can go.</summary>
-        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one.normalized };
+        private static readonly Vector2 FullTurnOfAMouse = Vector2.one;
+        private static readonly Vector2[] FullTurns = { Vector2.right, Vector2.up, Vector2.one.normalized, FullTurnOfAMouse };
 
         [Test]
         public void ForceOfTheDashIsTheSpeedItAdds(
@@ -248,7 +249,7 @@ namespace Afterburn.Sim.Tests
         /// <summary>The fastest that the sliders allow, with and without the speed limit.</summary>
         [Test]
         public void NobodyLeavesTheRoomAtTheHighestSpeed(
-            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(Directions))] Vector3 direction,
+            [ValueSource(nameof(Models))] FlightModel model, [ValueSource(nameof(FewDirections))] Vector3 direction,
             [Values] bool limited, [Values(0f, 0.15f)] float yaw)
         {
             using var world = new FlightWorld(Quaternion.LookRotation(direction), inTestRoom: true, model: model);
@@ -440,21 +441,23 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>
         /// It may slide further than GripDrift, but a player who pushes and turns goes on. The nose must never
-        /// overtake the movement so far that the thrust brakes.
+        /// overtake the movement so far that the thrust brakes. A mouse, unlike a stick, turns fully around both axes
+        /// at once. That is too much for a weak thrust or a high cruise speed, and only 70 m/s are sure to stay.
         /// </summary>
         [Test]
         public void FullTurnKeepsTheSpeedOfRocketAtAnySensitivity(
             [ValueSource(nameof(FullTurns))] Vector2 turn, [Values(50f, 80f, 110f, 150f)] float cruise,
             [Values(130f, 170f)] float acceleration)
         {
+            var least = turn == FullTurnOfAMouse ? Mathf.Min(cruise * 0.9f, 70f) : cruise * 0.9f;
             foreach (var percent in new[] { 50f, 100f, 125f, 150f, 175f, 200f })
             {
                 using var world = Cruising(FlightModel.Rocket, cruise, percent, acceleration);
                 var slowest = float.PositiveInfinity;
-                world.Run(new ShipInput(Push.Move, turn.x, turn.y), 4f,
+                world.Run(new ShipInput(Push.Move, turn.x, turn.y), 6f,
                     () => slowest = Mathf.Min(slowest, world.Ship.Velocity.magnitude));
                 TestContext.WriteLine($"{percent} %: {slowest:0} m/s");
-                Assert.That(slowest, Is.GreaterThan(cruise * 0.9f), $"{percent} %");
+                Assert.That(slowest, Is.GreaterThan(least), $"{percent} %");
             }
         }
 
@@ -641,7 +644,8 @@ namespace Afterburn.Sim.Tests
                 .With(model, FlightSetting.TurnSensitivity, turnSensitivity);
             world.Step(new ShipInput(default, settings: acceleration > 0f
                 ? settings.With(model, FlightSetting.Acceleration, acceleration) : settings));
-            world.Run(Push, 4f);
+            world.Throw(Vector3.zero, Quaternion.identity, Vector3.forward * cruise);
+            world.Run(Push, 1f);
             return world;
         }
 
@@ -703,6 +707,6 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        private static IEnumerable<Vector3> Directions() => HoverFlightTests.Directions();
+        private static IEnumerable<Vector3> FewDirections() => HoverFlightTests.FewDirections();
     }
 }
