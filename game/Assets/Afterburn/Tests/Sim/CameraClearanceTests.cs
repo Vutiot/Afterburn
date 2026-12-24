@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace Afterburn.Sim.Tests
 {
-    /// <summary>The Ship looks along +Z, with the camera behind it. Real rock is in MineTests.</summary>
+    /// <summary>The Ship looks along +Z, with the camera behind it. Real walls are in ArenaTests.</summary>
     public sealed class CameraClearanceTests
     {
         private const float FrameSeconds = 1f / 60f;
@@ -66,6 +66,41 @@ namespace Afterburn.Sim.Tests
             // The usual place is above the Ship, so it is behind this ceiling.
             Follow(120);
             Assert.That(Camera.y, Is.LessThan(0.7f));
+            ShipIsSeenFromFarEnough();
+        }
+
+        [Test]
+        public void CameraSwingsAroundTheShipWithoutAJump()
+        {
+            follow.Snap(ship, Tuning.Camera);
+            Wall(new Vector3(0f, 0f, -4f), new Vector3(100f, 100f, 1f));
+            var before = Camera - ship.position;
+            for (var frame = 0; frame < 60; frame++)
+            {
+                Follow(1);
+                Assert.That(Vector3.Angle(before, Camera - ship.position), Is.LessThan(12f), "That is a jump.");
+                var place = follow.View.WorldToViewportPoint(ship.position);
+                Assert.That(place.z, Is.GreaterThan(0f));
+                Assert.That(place.y, Is.InRange(0.05f, 0.95f), "The Ship is out of the picture.");
+                before = Camera - ship.position;
+            }
+            ShipIsSeenFromFarEnough();
+        }
+
+        /// <summary>There is room above and below, and the camera must not go from one to the other.</summary>
+        [Test]
+        public void CameraStaysOnTheSideWhereItIs()
+        {
+            var ceiling = Wall(new Vector3(0f, 1.2f, 0f), new Vector3(100f, 1f, 100f));
+            Follow(120);
+            Assert.That(Camera.y, Is.LessThan(0.7f));
+
+            Object.DestroyImmediate(ceiling);
+            Wall(new Vector3(0f, 0f, -4f), new Vector3(100f, 100f, 1f));
+            Follow(1);
+            var side = Camera.y;
+            Follow(120);
+            Assert.That(Camera.y, side < 0f ? Is.LessThan(0f) : Is.GreaterThan(0f));
             ShipIsSeenFromFarEnough();
         }
 
