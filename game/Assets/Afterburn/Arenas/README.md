@@ -4,7 +4,7 @@ Copy these files into `Assets/Afterburn/Arenas/`, and `ArenaPrefabs.cs` into `As
 Then run **Afterburn > Arenas > Build prefabs**. It makes `Arena Mine.prefab` and `Arena Wrecks.prefab`.
 The same menu sets a scene's fog and sky.
 
-Nothing here has been opened in Unity yet. The models were only checked by importing them again in Blender.
+The mine and an earlier version of the wrecks have been flown in Unity. The wrecks were changed after those tests; that new version was only checked in Blender and in the web visit.
 
 | File | Content |
 | --- | --- |
@@ -17,10 +17,10 @@ Nothing here has been opened in Unity yet. The models were only checked by impor
 | Name | Use |
 | --- | --- |
 | `Static_*`, `Storm`, `Cloud` | What you see, with the light texture. Clouds have no collider: ships hide in them |
-| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume |
+| `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall and bars above its lid |
 | `Collider_Walls` | Walls, rocks, wrecks |
-| `Collider_Floor` | The deadly floor: lava or storm |
-| `Collider_Limit` | Wrecks only: the invisible edge of the arena, 660 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m |
+| `Collider_Floor` | The deadly floor: lava or storm. In the wrecks it stops a little behind the invisible edge |
+| `Collider_Limit` | Wrecks only: the invisible edge of the arena, 725 m from the centre. It closes like a dome from 120 m up, and its top is at 300 m |
 | `PointA_1` to `PointA_6` | Hidden cargo spots. The wrecks also have `PointA_7` and `PointA_8`, on the upper and lower floors of the giant wreck in the middle |
 | `PointB_1`, `PointB_2` | Delivery points |
 | `TeamStart_1`, `TeamStart_2` | Orange and blue starts, equally far from every point above (gap of 2.5% at most) |
@@ -34,19 +34,19 @@ One of the two delivery points is always close to the cargo. Use the far one:
 | Cargo spot | Mine | Wrecks |
 | --- | --- | --- |
 | `PointA_1` | `PointB_2`, 1427 m | `PointB_1`, 802 m |
-| `PointA_2` | `PointB_1`, 1474 m | `PointB_2`, 969 m |
+| `PointA_2` | `PointB_1`, 1474 m | `PointB_2`, 886 m |
 | `PointA_3` | `PointB_1`, 1384 m | `PointB_1`, 610 m |
-| `PointA_4` | `PointB_1`, 822 m | `PointB_2`, 525 m |
-| `PointA_5` | `PointB_1`, 843 m | `PointB_2`, 479 m |
-| `PointA_6` | `PointB_2`, 1098 m | `PointB_1`, 970 m |
-| `PointA_7` | | `PointB_2`, 514 m |
-| `PointA_8` | | `PointB_2`, 593 m |
+| `PointA_4` | `PointB_1`, 822 m | `PointB_2`, 529 m |
+| `PointA_5` | `PointB_1`, 843 m | `PointB_1`, 481 m |
+| `PointA_6` | `PointB_2`, 1098 m | `PointB_1`, 959 m |
+| `PointA_7` | | `PointB_2`, 511 m |
+| `PointA_8` | | `PointB_2`, 601 m |
 
 ## Flying through the wrecks
 
-- Around the middle runs an open loop of about 3.2 km, 420 to 535 m from the centre. The closest wall is 24 m away and the sharpest turn has a radius of about 120 m: room to keep a dash going.
+- The fast loop is a plain circle low over the storm: 616 m from the centre, 105 m below the middle height, 3.9 km long. The closest wall or floor is about 45 m away, so a dash can be held all the way round.
 - The middle is dense: a giant wreck with ten rooms on two floors (teal doors upstairs, violet doors downstairs), two hollow rings, stacks of containers, open frames and two wide galleries.
-- The seven numbered ducts are for small, slow moves: 17 m wide.
+- The seven numbered ducts are for small, slow moves: 17 m wide, and open from end to end for a ball of 10 m across.
 
 ## Make them again
 
@@ -54,6 +54,9 @@ Needs Python 3.13 with `bpy`, `numpy`, `scipy` and `pillow`. From `source/`, for
 
 ```
 python check.py mine            # size, leaks, equal distances, hidden cargo
+python check_tubes.py           # wrecks: how wide a ship every duct lets through
+python check_flat.py wrecks     # plates in the same plane, which would flicker
+python check_loop.py            # wrecks: room and turns of the best fast loop
 python tour.py mine out         # guided flight of the web visit
 python bake.py mine out 4096 20 # light, about 15 minutes on 4 cores
 python export.py mine out       # Unity and web files
