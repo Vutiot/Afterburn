@@ -18,12 +18,14 @@ namespace Afterburn.Sim.Tests
         public void Separate()
         {
             SavedSettings.Key = Key;
+            SavedSettings.HidesMenu = false;
             PlayerPrefs.DeleteKey(Key);
         }
 
         [OneTimeTearDown]
         public void CleanUp()
         {
+            SavedSettings.HidesMenu = false;
             PlayerPrefs.DeleteKey(Key);
             PlayerPrefs.Save();
             GiveBack();

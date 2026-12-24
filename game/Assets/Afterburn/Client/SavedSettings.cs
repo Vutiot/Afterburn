@@ -23,6 +23,22 @@ namespace Afterburn.Client
         /// </summary>
         public static string Key { get; set; } = PlayersKey;
 
+        private static string HidesMenuKey => Key + ".HidesMenu";
+
+        /// <summary>Whether the player took the menu off the screen.</summary>
+        public static bool HidesMenu
+        {
+            get => PlayerPrefs.GetInt(HidesMenuKey, 0) == 1;
+            set
+            {
+                if (value)
+                    PlayerPrefs.SetInt(HidesMenuKey, 1);
+                else
+                    PlayerPrefs.DeleteKey(HidesMenuKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         public static FlightSettings Load() => Read(PlayerPrefs.GetString(Key, ""));
 
         public static void Save(FlightSettings settings)

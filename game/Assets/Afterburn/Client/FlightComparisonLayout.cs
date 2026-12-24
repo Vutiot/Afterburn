@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Afterburn.Rules;
@@ -14,7 +15,7 @@ namespace Afterburn.Client
         // In heights of a line of text.
         private const float Gap = 0.25f;
         private const float ActiveTabExtraHeight = 0.3f;
-        private const float LineHeight = 1.2f;
+        private const float LineHeight = 1.15f;
         private const float SubtitleHeight = 1.4f;
         private const float Margin = 0.5f;
         private const float ColumnGap = 1f;
@@ -24,7 +25,7 @@ namespace Afterburn.Client
         /// How far down the list of controls may reach, as a share of the screen's height. Further down is the
         /// Ship: a level one starts at 0.52.
         /// </summary>
-        private const float LowestControls = 0.51f;
+        private const float LowestControls = 0.515f;
 
         private static readonly Color HighlightColor =
             new Color(ScreenDrawing.Accent.r, ScreenDrawing.Accent.g, ScreenDrawing.Accent.b, 0.18f);
@@ -38,9 +39,11 @@ namespace Afterburn.Client
         /// <param name="model">One of FlightModels.Offered, because its tab stands out.</param>
         /// <param name="speedLimit">0 for a tuning without one.</param>
         /// <param name="mouseCaptured">Whether to tell how to free the mouse.</param>
+        /// <param name="hidesMenu">Whether to leave out everything but the speed and the list of controls.</param>
+        /// <param name="notice">What to say in the place of the tabs while they are hidden, or null.</param>
         public FlightComparisonLayout(
             Vector2 screen, DisplayTuning display, FlightModel model, bool speedLimitOn, float speedLimit,
-            bool showsControls, bool mouseCaptured)
+            bool showsControls, bool mouseCaptured, bool hidesMenu = false, string notice = null)
         {
             Screen = screen;
             this.display = display;
@@ -53,35 +56,53 @@ namespace Afterburn.Client
             (modelTabs, fontSize) = ScreenDrawing.Row(screen.x, edge, edge, unit, names);
             // The active tab is also taller, so it does not take its colour to see which one it is.
             modelTabs[active].height += Mathf.Round(ActiveTabExtraHeight * fontSize);
+            // The speed is at the same height without them, so that it never jumps.
+            var top = modelTabs[active].yMax + Gap * unit;
+            if (hidesMenu)
+                modelTabs = Array.Empty<Rect>();
             for (var i = 0; i < modelTabs.Length; i++)
                 Drawing.AddLabel(modelTabs[i], names[i], fontSize, i == active, ScreenDrawing.ButtonColor);
+            if (hidesMenu && notice != null)
+            {
+                var (row, size) = ScreenDrawing.Row(screen.x, edge, edge, unit, notice);
+                Drawing.AddLabel(row[0], notice, size, true, ScreenDrawing.Background);
+            }
 
+            var longest = new List<string> { FlightComparison.DescribeSpeed(888f, 888f) };
+            if (!hidesMenu)
+                longest.Add(FlightComparison.DescribeSpeedLimit(false, speedLimit));
             var (places, smallFontSize) = ScreenDrawing.Row(
-                screen.x, edge, modelTabs[active].yMax + Gap * unit, display.ControlsTextHeight * screen.y,
-                FlightComparison.DescribeSpeed(888f, 888f), FlightComparison.DescribeSpeedLimit(false, speedLimit));
+                screen.x, edge, top, display.ControlsTextHeight * screen.y, longest.ToArray());
             Speed = places[0];
-            SpeedLimitButton = places[1];
             speedText = Drawing.Texts.Count;
             Drawing.AddLabel(Speed, FlightComparison.DescribeSpeed(0f, 0f), smallFontSize, false, ScreenDrawing.Background);
-            Drawing.AddLabel(SpeedLimitButton, FlightComparison.DescribeSpeedLimit(speedLimitOn, speedLimit),
-                smallFontSize, speedLimit > 0f && !speedLimitOn, ScreenDrawing.ButtonColor);
+            if (!hidesMenu)
+            {
+                SpeedLimitButton = places[1];
+                Drawing.AddLabel(SpeedLimitButton, FlightComparison.DescribeSpeedLimit(speedLimitOn, speedLimit),
+                    smallFontSize, speedLimit > 0f && !speedLimitOn, ScreenDrawing.ButtonColor);
+            }
 
             var below = Mathf.Round(Speed.yMax + Gap * unit);
-            Panel = showsControls ? AddControls(model, below, edge) : AddSummary(model, below, edge, mouseCaptured);
+            Panel = showsControls ? AddControls(model, below, edge)
+                : hidesMenu ? Centred(below, 0f, 0f) : AddSummary(model, below, edge, mouseCaptured);
         }
 
         public Vector2 Screen { get; }
 
         public ScreenDrawing Drawing { get; } = new ScreenDrawing();
 
-        /// <summary>One for each of FlightModels.Offered.</summary>
+        /// <summary>One for each of FlightModels.Offered, or none while the menu is hidden.</summary>
         public IReadOnlyList<Rect> ModelTabs => modelTabs;
 
         public Rect Speed { get; }
 
+        /// <summary>Empty while the menu is hidden.</summary>
         public Rect SpeedLimitButton { get; }
 
-        /// <summary>The list of controls, or the few words that take its place when it is hidden.</summary>
+        /// <summary>
+        /// The list of controls, or the few words that take its place when it is hidden. Empty without either.
+        /// </summary>
         public Rect Panel { get; }
 
         /// <summary>The speed changes all the time, so it does not take a new layout.</summary>

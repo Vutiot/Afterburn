@@ -117,6 +117,8 @@ namespace Afterburn.Client
                 comparison.ToggleControls();
                 settingsPanel.Close();
             }
+            if (controls.TakeMenuToggle())
+                comparison.ToggleMenu();
 
             // deltaTime is capped by Unity's Maximum Allowed Timestep, so a freeze cannot
             // cause an ever-growing backlog of ticks.

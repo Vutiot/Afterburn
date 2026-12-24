@@ -24,6 +24,7 @@ namespace Afterburn.Client
         private InputAction click;
         private InputAction pointer;
         private int current;
+        private FlightComparison comparison;
         private DisplayTuning display;
         private ScreenDrawing drawing;
         private Rect[] places;
@@ -31,12 +32,16 @@ namespace Afterburn.Client
         // Everything the drawing was made for.
         private (Vector2 screen, float textHeight, float controlsTextHeight) drawn;
 
-        /// <summary>In the order of ArenaScenes, in pixels from the bottom left of the screen, like the mouse.</summary>
+        /// <summary>
+        /// In the order of ArenaScenes, in pixels from the bottom left of the screen, like the mouse. None while the
+        /// menu is hidden.
+        /// </summary>
         public IReadOnlyList<Rect> Places
         {
             get
             {
-                DrawingFor(new Vector2(Screen.width, Screen.height));
+                if (DrawingFor(new Vector2(Screen.width, Screen.height)) == null)
+                    return new Rect[0];
                 return places.Select(place => new Rect(place.x, Screen.height - place.yMax, place.width, place.height))
                     .ToArray();
             }
@@ -46,6 +51,9 @@ namespace Afterburn.Client
         {
             display = tuning;
             current = ArenaScenes.IndexOf(scene);
+            comparison = GetComponent<FlightComparison>();
+            if (comparison != null && current >= 0)
+                comparison.Announce(ArenaScenes.All[current].Name);
             next = Copy("NextArena");
             click = Copy("CaptureMouse");
             pointer = Copy("Pointer");
@@ -77,9 +85,11 @@ namespace Afterburn.Client
             return wanted == current ? null : ArenaScenes.All[wanted].Scene;
         }
 
-        /// <summary>What to show now. The last drawing stays until something changes.</summary>
+        /// <summary>What to show now, or null while the menu is hidden. The last drawing stays until something changes.</summary>
         public ScreenDrawing DrawingFor(Vector2 screen)
         {
+            if (comparison != null && comparison.HidesMenu)
+                return null;
             var wanted = (screen, display.TextHeight, display.ControlsTextHeight);
             if (drawing == null || !wanted.Equals(drawn))
             {
@@ -121,7 +131,7 @@ namespace Afterburn.Client
         {
             GUI.depth = ScreenDrawing.Depth;
             if (Event.current.type == EventType.Repaint)
-                DrawingFor(new Vector2(Screen.width, Screen.height)).Draw();
+                DrawingFor(new Vector2(Screen.width, Screen.height))?.Draw();
         }
 
         private void OnDestroy()
