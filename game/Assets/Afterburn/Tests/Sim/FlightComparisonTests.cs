@@ -3,7 +3,10 @@ using System.Linq;
 using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
+using NUnit.Framework.Constraints;
 using UnityEngine;
+using UnityEngine.TestTools.Constraints;
+using Is = NUnit.Framework.Is;
 using Object = UnityEngine.Object;
 
 namespace Afterburn.Sim.Tests
@@ -58,7 +61,7 @@ namespace Afterburn.Sim.Tests
                 Record(comparison, FlightModel.Rocket, true, 80f);
                 var layout = new FlightComparisonLayout(
                     new Vector2(Screen.width, Screen.height), Tuning.Display, FlightModel.Rocket, true,
-                    Tuning.SpeedLimit, 80f, 80f, true);
+                    Tuning.SpeedLimit, true, false);
                 for (var i = 0; i < layout.ModelTabs.Count; i++)
                     AssertSame(comparison.ModelTabs[i], layout.ModelTabs[i]);
                 AssertSame(comparison.SpeedLimitButton, layout.SpeedLimitButton);
@@ -108,6 +111,117 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void DisplayFollowsEverythingItShows()
+        {
+            var tuning = FlightWorld.TuningWith(_ => { });
+            var screen = new Vector2(1920f, 1080f);
+            var (model, limitOn, speed, highest, list, captured) = (FlightModel.Hover, true, 0f, 0f, true, false);
+            WithComparison(comparison =>
+            {
+                Check("the start");
+                Check("the speed", () => speed = highest = 80f);
+                Check("a lower speed", () => speed = 30f);
+                Check("the flight model", () => (model, highest) = (FlightModel.Rocket, speed));
+                Check("the speed limit", () => (limitOn, highest) = (false, speed));
+                Check("the window", () => screen = new Vector2(600f, 800f));
+                Check("the tuned text", () => tuning.Display.TextHeight *= 0.8f);
+                Check("the tuned list", () => tuning.Display.ControlsTextHeight *= 0.8f);
+                Check("the tuned speed limit", () => tuning.SpeedLimit = 150f);
+                Check("the hidden list", () => { comparison.ToggleControls(); list = false; });
+                Check("the captured mouse", () => captured = true);
+
+                void Check(string what, Action change = null)
+                {
+                    change?.Invoke();
+                    comparison.Record(model, limitOn, speed, tuning.Display);
+                    comparison.Show(tuning, 0f, captured);
+                    var fresh = new FlightComparisonLayout(
+                        screen, tuning.Display, model, limitOn, tuning.SpeedLimit, list, captured);
+                    fresh.ShowSpeed(speed, highest);
+                    AssertSame(comparison.LayoutFor(screen).Drawing, fresh.Drawing, what);
+                }
+            });
+        }
+
+        [Test]
+        public void StatusFollowsEverythingItShows()
+        {
+            var tuning = FlightWorld.TuningWith(_ => { }).Display;
+            var screen = new Vector2(1920f, 1080f);
+            var status = new GameObject("Status").AddComponent<FlightStatus>();
+            try
+            {
+                Assert.That(status.DrawingFor(screen), Is.Null, "Nothing to show yet.");
+                Check(true, 0f, null);
+                Check(true, 1.94f, null);
+                Check(true, 1.84f, null);
+                Check(false, 1.84f, null);
+                Check(false, 1.84f, false);
+                Check(false, 1.84f, true);
+                screen = new Vector2(600f, 800f);
+                Check(false, 1.84f, true);
+                tuning.TextHeight *= 0.8f;
+                Check(false, 1.84f, true);
+            }
+            finally
+            {
+                Object.DestroyImmediate(status.gameObject);
+            }
+
+            void Check(bool enginesOn, float dashSecondsLeft, bool? drifting)
+            {
+                status.Show(enginesOn, dashSecondsLeft, drifting, tuning);
+                AssertSame(status.DrawingFor(screen),
+                    FlightStatus.Draw(screen, enginesOn, dashSecondsLeft, drifting, tuning), $"{enginesOn} {dashSecondsLeft}");
+            }
+        }
+
+        [Test]
+        public void FrameWithNothingNewLeavesNoGarbage()
+        {
+            var tuning = Tuning;
+            var screen = new Vector2(1920f, 1080f);
+            var status = new GameObject("Status").AddComponent<FlightStatus>();
+            try
+            {
+                WithComparison(comparison =>
+                {
+                    // The second frame is the first that compares with the one before, which .NET prepares once.
+                    Frame();
+                    Frame();
+                    Assert.That(Frame, new NotConstraint(new AllocatingGCMemoryConstraint()));
+
+                    void Frame()
+                    {
+                        comparison.Record(FlightModel.GripDrift, true, 80f, tuning.Display);
+                        comparison.Show(tuning, 0.001f);
+                        comparison.LayoutFor(screen);
+                        status.Show(true, 0f, false, tuning.Display);
+                        status.DrawingFor(screen);
+                    }
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(status.gameObject);
+            }
+        }
+
+        [Test]
+        public void NewSpeedDoesNotTakeANewLayout()
+        {
+            WithComparison(comparison =>
+            {
+                var screen = new Vector2(1920f, 1080f);
+                Record(comparison, FlightModel.Hover, true, 10f);
+                var layout = comparison.LayoutFor(screen);
+                Record(comparison, FlightModel.Hover, true, 75f);
+                Assert.That(comparison.LayoutFor(screen), Is.SameAs(layout));
+                Assert.That(layout.Drawing.Texts.Select(text => text.Words), Has.Some.EqualTo("Vitesse 75 m/s     Max 75 m/s"));
+            });
+        }
+
+        [Test]
         public void HighestSpeedStartsAgainWithEachSwitch()
         {
             WithComparison(comparison =>
@@ -144,6 +258,12 @@ namespace Afterburn.Sim.Tests
             {
                 Object.DestroyImmediate(view.gameObject);
             }
+        }
+
+        private static void AssertSame(ScreenDrawing shown, ScreenDrawing expected, string what)
+        {
+            Assert.That(shown.Boxes, Is.EqualTo(expected.Boxes), what);
+            Assert.That(shown.Texts, Is.EqualTo(expected.Texts), what);
         }
 
         private static Vector2? Marker(Camera view, Vector3 velocity) =>

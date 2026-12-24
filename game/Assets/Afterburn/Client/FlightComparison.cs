@@ -21,7 +21,12 @@ namespace Afterburn.Client
         private bool keepsControls;
         private DisplayTuning display;
         private float speedLimit;
+        private bool mouseCaptured;
         private FlightComparisonLayout layout;
+
+        // Everything the layout was made for, besides the screen. An eighth value would leave garbage every time.
+        private (float textHeight, float controlsTextHeight, FlightModel model, bool speedLimitOn, float speedLimit,
+            bool showsControls, bool mouseCaptured) laidOut;
 
         /// <summary>In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.</summary>
         public IReadOnlyList<Rect> ModelTabs =>
@@ -35,22 +40,26 @@ namespace Afterburn.Client
         /// <summary>Since the last switch of the flight model or the speed limit.</summary>
         public float HighestSpeed => highestSpeed;
 
+        private FlightComparisonLayout Layout => LayoutFor(new Vector2(Screen.width, Screen.height));
+
         /// <summary>
-        /// Null before the first tick. Between two calls of Show it stays the same, so a click finds what was
-        /// last drawn.
+        /// What to show now. Null before the first tick. A new layout is a lot of garbage, so the last one stays
+        /// until something changes.
         /// </summary>
-        private FlightComparisonLayout Layout
+        public FlightComparisonLayout LayoutFor(Vector2 screen)
         {
-            get
+            if (model == null || display == null)
+                return null;
+            var wanted = (display.TextHeight, display.ControlsTextHeight, model.Value, speedLimitOn, speedLimit,
+                ShowsControls, mouseCaptured);
+            if (layout == null || layout.Screen != screen || !wanted.Equals(laidOut))
             {
-                if (model == null || display == null)
-                    return null;
-                var screen = new Vector2(Screen.width, Screen.height);
-                if (layout == null || layout.Screen != screen)
-                    layout = new FlightComparisonLayout(
-                        screen, display, model.Value, speedLimitOn, speedLimit, speed, highestSpeed, ShowsControls);
-                return layout;
+                laidOut = wanted;
+                layout = new FlightComparisonLayout(
+                    screen, display, model.Value, speedLimitOn, speedLimit, ShowsControls, mouseCaptured);
             }
+            layout.ShowSpeed(speed, highestSpeed);
+            return layout;
         }
 
         /// <summary>Call after every tick.</summary>
@@ -78,12 +87,13 @@ namespace Afterburn.Client
         }
 
         /// <summary>Call once per frame.</summary>
-        public void Show(GameTuningData tuning, float seconds)
+        /// <param name="newMouseCaptured">Whether the mouse steers now, so it cannot click.</param>
+        public void Show(GameTuningData tuning, float seconds, bool newMouseCaptured = false)
         {
             display = tuning.Display;
+            mouseCaptured = newMouseCaptured;
             speedLimit = tuning.SpeedLimit;
             controlsSecondsLeft = Mathf.Max(0f, controlsSecondsLeft - seconds);
-            layout = null;
         }
 
         public static string DescribeSpeedLimit(bool on, float limit) =>
@@ -94,6 +104,7 @@ namespace Afterburn.Client
 
         private void OnGUI()
         {
+            GUI.depth = ScreenDrawing.Depth;
             if (Event.current.type == EventType.Repaint)
                 Layout?.Drawing.Draw();
         }

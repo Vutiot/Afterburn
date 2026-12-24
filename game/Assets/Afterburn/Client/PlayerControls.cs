@@ -67,6 +67,11 @@ namespace Afterburn.Client
         }
 
         /// <summary>
+        /// Whether the mouse steers. Unity may also free it by itself, for instance in another window.
+        /// </summary>
+        public bool MouseCaptured => Cursor.lockState == CursorLockMode.Locked;
+
+        /// <summary>
         /// Call once per frame. The mouse steers only after a click in the game, until Escape. A click on a
         /// tab asks for its flight model instead, and one on the button counts as a press of its key.
         /// </summary>
@@ -74,12 +79,13 @@ namespace Afterburn.Client
         /// In the order of FlightModel, in pixels from the bottom left of the screen, like the mouse.
         /// </param>
         /// <param name="speedLimitButton">In the same way.</param>
-        public void UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton)
+        /// <returns>Whether it asked Unity to capture the mouse now.</returns>
+        public bool UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton)
         {
             if (captureMouse.WasPressedThisFrame())
             {
                 // A captured mouse has no pointer, so it cannot be on a tab or a button.
-                var free = Cursor.lockState != CursorLockMode.Locked;
+                var free = !MouseCaptured;
                 var position = pointer.ReadValue<Vector2>();
                 var tab = free ? IndexAt(position, modelTabs) : -1;
                 if (tab >= 0)
@@ -87,12 +93,16 @@ namespace Afterburn.Client
                 else if (free && speedLimitButton.Contains(position))
                     toggleSpeedLimit.Add();
                 else
+                {
                     Cursor.lockState = CursorLockMode.Locked;
+                    return true;
+                }
             }
             else if (releaseMouse.WasPressedThisFrame())
                 Cursor.lockState = CursorLockMode.None;
-            else if (Cursor.lockState == CursorLockMode.Locked)
+            else if (MouseCaptured)
                 pendingMousePixels += mouseTurn.ReadValue<Vector2>();
+            return false;
         }
 
         /// <summary>
@@ -118,6 +128,12 @@ namespace Afterburn.Client
             var leftStick = stick.ReadValue<Vector2>();
             var chosen = chosenModel;
             chosenModel = null;
+            if (chosen != null)
+            {
+                // Otherwise a press from just before the click would leave the clicked flight model again.
+                nextModel.Clear();
+                previousModel.Clear();
+            }
 
             wantedTurn.x += TakeMouseTurn(ref pendingMousePixels.x, turnSpeed.X, tuning.Controls, seconds);
             wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, turnSpeed.Y, tuning.Controls, seconds);
@@ -182,6 +198,8 @@ namespace Afterburn.Client
             };
 
             public void Add() => waiting++;
+
+            public void Clear() => waiting = 0;
 
             /// <summary>Alt+Tab is for Windows and not for the game.</summary>
             private static bool LeavesTheGame(InputControl pressed) =>

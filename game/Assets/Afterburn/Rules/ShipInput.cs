@@ -33,7 +33,8 @@ namespace Afterburn.Rules
         public readonly bool PreviousModel;
 
         /// <summary>
-        /// Asks for this flight model, for every player, whichever is active. Set only in the tick of the press.
+        /// Asks for this flight model, for every player, whichever is active. It wins over NextModel and
+        /// PreviousModel. Set only in the tick of the press.
         /// </summary>
         public readonly FlightModel? ChosenModel;
 

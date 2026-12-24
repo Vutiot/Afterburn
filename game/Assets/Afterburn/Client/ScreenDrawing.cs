@@ -12,6 +12,9 @@ namespace Afterburn.Client
     /// </summary>
     public sealed class ScreenDrawing
     {
+        /// <summary>For GUI.depth. Unity draws a higher one first, so behind.</summary>
+        public const int Depth = 0;
+
         // Not orange, blue or yellow: these are the colours of the teams and the Cargo.
         public static readonly Color Accent = new Color(0.4f, 1f, 0.7f);
         public static readonly Color OnAccent = new Color(0.03f, 0.08f, 0.06f);
@@ -109,6 +112,13 @@ namespace Afterburn.Client
         public void AddText(
             Rect place, string words, int fontSize, Color color, TextAnchor anchor = TextAnchor.MiddleCenter) =>
             texts.Add(new Text(place, words, fontSize, color, anchor));
+
+        /// <summary>Changes a text that has room for the new words, by its place in Texts.</summary>
+        public void ChangeWords(int index, string words)
+        {
+            var text = texts[index];
+            texts[index] = new Text(text.Place, words, text.FontSize, text.Color, text.Anchor);
+        }
 
         /// <param name="standsOut">For what is active, or not as usual.</param>
         public void AddLabel(Rect place, string words, int fontSize, bool standsOut, Color usual)

@@ -161,8 +161,18 @@ namespace Afterburn.Sim.Tests
             var words = Words(model, showsControls: false);
             Assert.That(words, Has.Exactly(1).EqualTo(FlightModelLook.Subtitle(model)));
             Assert.That(words, Has.Exactly(1).EqualTo("Tab / croix ← → : mode     H / croix ↓ : commandes"));
-            Assert.That(Layout(model, screen, false).Drawing.Boxes.Max(box => box.place.yMax), Is.LessThan(0.2f * screen.y));
+            Assert.That(words, Has.Exactly(1).EqualTo("Échap : libérer la souris"));
+            Assert.That(Layout(model, screen, false).Drawing.Boxes.Max(box => box.place.yMax), Is.LessThan(0.22f * screen.y));
             Assert.That(Status(model, screen).Boxes.Min(box => box.place.yMin), Is.GreaterThan(0.9f * screen.y));
+        }
+
+        // A captured mouse has no pointer to click with.
+        [Test]
+        public void EveryControlWithAClickTellsHowToFreeTheMouse([Values] FlightModel model)
+        {
+            var clicks = Words(model, showsControls: true).Where(text => text.Contains("clic")).ToArray();
+            Assert.That(clicks, Has.Length.EqualTo(2));
+            Assert.That(clicks, Has.All.Contains("Échap + clic"));
         }
 
         [TestCase(FlightModel.Hover)]
@@ -194,7 +204,14 @@ namespace Afterburn.Sim.Tests
 
         private static FlightComparisonLayout Layout(
             FlightModel model, Vector2 screen, bool showsControls, bool speedLimitOn = true, float speed = 200f) =>
-            new FlightComparisonLayout(screen, Tuning, model, speedLimitOn, 200f, speed, 345f, showsControls);
+            Shows(new FlightComparisonLayout(
+                screen, Tuning, model, speedLimitOn, 200f, showsControls, mouseCaptured: true), speed);
+
+        private static FlightComparisonLayout Shows(FlightComparisonLayout layout, float speed)
+        {
+            layout.ShowSpeed(speed, 345f);
+            return layout;
+        }
 
         private static ScreenDrawing Status(FlightModel model, Vector2 screen) =>
             FlightStatus.Draw(screen, false, 1.98f, model == FlightModel.GripDrift ? true : (bool?)null, Tuning);

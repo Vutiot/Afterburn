@@ -80,6 +80,14 @@ namespace Afterburn.Rules.Tests
         }
 
         [Test]
+        public void ChosenFlightModelWinsOverNextAndPrevious([Values] bool next, [Values] bool previous)
+        {
+            match.Switch(new ShipInput(
+                default, nextModel: next, previousModel: previous, chosenModel: FlightModel.Rocket));
+            Assert.That(match.Model, Is.EqualTo(FlightModel.Rocket));
+        }
+
+        [Test]
         public void SpeedLimitIsOnAtTheStartAndKeepsItsStateWhenTheModelChanges()
         {
             Assert.That(match.SpeedLimitOn, Is.True);

@@ -43,12 +43,13 @@ namespace Afterburn.Client
 
         private void OnGUI()
         {
+            // Behind the list of controls, which has to stay readable. Unity reads this after every event, so it
+            // is set for all of them.
+            GUI.depth = ScreenDrawing.Depth + 1;
             if (position == null || Event.current.type != EventType.Repaint)
                 return;
             if (ring == null)
                 ring = CreateRing();
-            // Behind the list of controls, which has to stay readable.
-            GUI.depth = 1;
             var pixels = size * Screen.height;
             GUI.DrawTexture(new Rect(
                 position.Value.x * Screen.width - pixels / 2f,

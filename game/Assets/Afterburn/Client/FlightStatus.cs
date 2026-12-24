@@ -11,13 +11,16 @@ namespace Afterburn.Client
         private float dashSecondsLeft;
         private bool? drifting;
         private DisplayTuning display;
+        private ScreenDrawing drawing;
+
+        // Everything the drawing was made for.
+        private (Vector2 screen, float textHeight, bool enginesOn, int dashTenthsLeft, bool? drifting) drawn;
 
         public static string DescribeEngines(bool on) => $"Moteurs {(on ? "ON" : "OFF")}";
 
         public static string DescribeDash(float secondsLeft)
         {
-            // Rounded up, so it never shows 0 seconds before the Dash is ready.
-            var tenths = Mathf.CeilToInt(secondsLeft * 10f);
+            var tenths = Tenths(secondsLeft);
             return tenths > 0 ? $"Dash dans {tenths / 10},{tenths % 10} s" : "Dash prêt";
         }
 
@@ -31,6 +34,20 @@ namespace Afterburn.Client
             dashSecondsLeft = newDashSecondsLeft;
             drifting = newDrifting;
             display = tuning;
+        }
+
+        /// <summary>What to show now. Null before the first Show. The last drawing stays until something changes.</summary>
+        public ScreenDrawing DrawingFor(Vector2 screen)
+        {
+            if (display == null)
+                return null;
+            var wanted = (screen, display.TextHeight, enginesOn, Tenths(dashSecondsLeft), drifting);
+            if (drawing == null || !wanted.Equals(drawn))
+            {
+                drawn = wanted;
+                drawing = Draw(screen, enginesOn, dashSecondsLeft, drifting, display);
+            }
+            return drawing;
         }
 
         /// <summary>Cut Engines and a drift stand out, because the Ship then flies in another way.</summary>
@@ -53,10 +70,14 @@ namespace Afterburn.Client
             return drawing;
         }
 
+        /// <summary>Rounded up, so it never shows 0 seconds before the Dash is ready.</summary>
+        private static int Tenths(float seconds) => Mathf.CeilToInt(seconds * 10f);
+
         private void OnGUI()
         {
-            if (display != null && Event.current.type == EventType.Repaint)
-                Draw(new Vector2(Screen.width, Screen.height), enginesOn, dashSecondsLeft, drifting, display).Draw();
+            GUI.depth = ScreenDrawing.Depth;
+            if (Event.current.type == EventType.Repaint)
+                DrawingFor(new Vector2(Screen.width, Screen.height))?.Draw();
         }
     }
 }

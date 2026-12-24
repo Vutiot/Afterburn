@@ -184,9 +184,8 @@ namespace Afterburn.Sim.Tests
             }
         }
 
-        // Unity without a window never captures the mouse, so a test cannot check that part.
         [Test]
-        public void ClickOnATabOrAButtonActsOnce()
+        public void ClickOnATabOrAButtonActsOnceAndNeverCapturesTheMouse()
         {
             var tabs = new[] { new Rect(100f, 900f, 100f, 50f), new Rect(210f, 900f, 100f, 50f) };
             var speedLimit = new Rect(320f, 900f, 200f, 50f);
@@ -194,26 +193,48 @@ namespace Afterburn.Sim.Tests
 
             foreach (var model in new[] { FlightModel.Hover, FlightModel.SixAxis })
             {
-                Click(mouse, tabs[(int)model].center, tabs, speedLimit);
+                Assert.That(Click(mouse, tabs[(int)model].center, tabs, speedLimit), Is.False);
                 Assert.That(Read(), Is.EqualTo(new ShipInput(default, chosenModel: model)));
                 Assert.That(Read(), Is.EqualTo(ShipInput.None));
             }
 
-            Click(mouse, speedLimit.center, tabs, speedLimit);
+            Assert.That(Click(mouse, speedLimit.center, tabs, speedLimit), Is.False);
             Assert.That(Read(), Is.EqualTo(new ShipInput(default, toggleSpeedLimit: true)));
             Assert.That(Read(), Is.EqualTo(ShipInput.None));
 
-            Click(mouse, tabs[0].min - Vector2.one, tabs, speedLimit);
+            Assert.That(Click(mouse, tabs[0].min - Vector2.one, tabs, speedLimit), Is.True);
             Assert.That(Read(), Is.EqualTo(ShipInput.None));
         }
 
-        private void Click(Mouse mouse, Vector2 position, Rect[] tabs, Rect speedLimit)
+        [Test]
+        public void ClickOnATabDropsThePressesThatWaitWithIt()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var tab = new Rect(100f, 900f, 100f, 50f);
+
+            PressAndRelease(keyboard.tabKey);
+            PressAndRelease(keyboard.tabKey);
+            PressAndRelease(gamepad.dpad.left);
+            Click(mouse, tab.center, new[] { tab }, default);
+            PressAndRelease(keyboard.tabKey);
+            Assert.That(Read(), Is.EqualTo(new ShipInput(default, chosenModel: FlightModel.Hover)));
+            Assert.That(Read(), Is.EqualTo(ShipInput.None));
+            Assert.That(ReadWhilePressing(keyboard.tabKey).NextModel, Is.True);
+        }
+
+        /// <summary>
+        /// Whether it asked to capture the mouse. Unity without a window never does it, so a test cannot see more.
+        /// </summary>
+        private bool Click(Mouse mouse, Vector2 position, Rect[] tabs, Rect speedLimit)
         {
             Move(mouse.position, position);
             Press(mouse.leftButton);
-            controls.UpdateMouse(tabs, speedLimit);
+            var captures = controls.UpdateMouse(tabs, speedLimit);
             Release(mouse.leftButton);
-            controls.UpdateMouse(tabs, speedLimit);
+            Assert.That(controls.UpdateMouse(tabs, speedLimit), Is.False);
+            return captures;
         }
 
         private ShipInput Read() => controls.Read(FlightWorld.Tuning, FrameSeconds);

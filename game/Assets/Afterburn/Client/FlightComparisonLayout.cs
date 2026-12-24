@@ -32,11 +32,14 @@ namespace Afterburn.Client
 
         private readonly DisplayTuning display;
         private readonly Rect[] modelTabs;
+        private readonly int speedText;
+        private (float now, float highest) shownSpeed;
 
         /// <param name="speedLimit">0 for a tuning without one.</param>
+        /// <param name="mouseCaptured">Whether to tell how to free the mouse.</param>
         public FlightComparisonLayout(
             Vector2 screen, DisplayTuning display, FlightModel model, bool speedLimitOn, float speedLimit,
-            float speed, float highestSpeed, bool showsControls)
+            bool showsControls, bool mouseCaptured)
         {
             Screen = screen;
             this.display = display;
@@ -56,13 +59,13 @@ namespace Afterburn.Client
                 FlightComparison.DescribeSpeed(888f, 888f), FlightComparison.DescribeSpeedLimit(false, speedLimit));
             Speed = places[0];
             SpeedLimitButton = places[1];
-            Drawing.AddLabel(Speed, FlightComparison.DescribeSpeed(speed, highestSpeed), smallFontSize, false,
-                ScreenDrawing.Background);
+            speedText = Drawing.Texts.Count;
+            Drawing.AddLabel(Speed, FlightComparison.DescribeSpeed(0f, 0f), smallFontSize, false, ScreenDrawing.Background);
             Drawing.AddLabel(SpeedLimitButton, FlightComparison.DescribeSpeedLimit(speedLimitOn, speedLimit),
                 smallFontSize, speedLimit > 0f && !speedLimitOn, ScreenDrawing.ButtonColor);
 
             var below = Mathf.Round(Speed.yMax + Gap * unit);
-            Panel = showsControls ? AddControls(model, below, edge) : AddSummary(model, below, edge);
+            Panel = showsControls ? AddControls(model, below, edge) : AddSummary(model, below, edge, mouseCaptured);
         }
 
         public Vector2 Screen { get; }
@@ -79,20 +82,33 @@ namespace Afterburn.Client
         /// <summary>The list of controls, or the few words that take its place when it is hidden.</summary>
         public Rect Panel { get; }
 
-        /// <summary>How the flight model flies, and the keys to change it and to list the controls.</summary>
-        private Rect AddSummary(FlightModel model, float top, float edge)
+        /// <summary>The speed changes all the time, so it does not take a new layout.</summary>
+        public void ShowSpeed(float speed, float highestSpeed)
         {
-            var lines = new[] { FlightModelLook.Subtitle(model), FlightModelLook.Reminder };
+            var speeds = (Mathf.Round(speed), Mathf.Round(highestSpeed));
+            if (speeds.Equals(shownSpeed))
+                return;
+            shownSpeed = speeds;
+            Drawing.ChangeWords(speedText, FlightComparison.DescribeSpeed(shownSpeed.now, shownSpeed.highest));
+        }
+
+        /// <summary>How the flight model flies, and the keys to change it, list the controls and free the mouse.</summary>
+        private Rect AddSummary(FlightModel model, float top, float edge, bool mouseCaptured)
+        {
+            var lines = new List<string> { FlightModelLook.Subtitle(model), FlightModelLook.Reminder };
+            if (mouseCaptured)
+                lines.Add(FlightModelLook.FreeMouseReminder);
             var fontSize = ScreenDrawing.LargestFontSize(
                 display.ControlsTextHeight * Screen.y, size => Width(size) <= Screen.x - 2f * edge);
             var line = Mathf.Round(LineHeight * fontSize);
             var padding = Mathf.Round(Margin * fontSize / 2f);
-            var panel = Centred(top, Width(fontSize), lines.Length * line + 2f * padding);
+            var panel = Centred(top, Width(fontSize), lines.Count * line + 2f * padding);
             Drawing.AddBox(panel, ScreenDrawing.Background);
-            var place = new Rect(panel.x, top + padding, panel.width, line);
-            Drawing.AddText(place, lines[0], fontSize, Color.white);
-            place.y += line;
-            Drawing.AddText(place, lines[1], fontSize, ReminderColor);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var place = new Rect(panel.x, top + padding + i * line, panel.width, line);
+                Drawing.AddText(place, lines[i], fontSize, i == 0 ? Color.white : ReminderColor);
+            }
             return panel;
 
             float Width(int size) => lines.Max(text => ScreenDrawing.WidthOf(text, size)) + 2f * Mathf.Round(Margin * size);

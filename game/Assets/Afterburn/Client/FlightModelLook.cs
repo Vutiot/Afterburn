@@ -64,13 +64,16 @@ namespace Afterburn.Client
         private static readonly Control[] Shared =
         {
             new Control("Moteurs ON / OFF", "LB", "A"),
-            new Control("Changer de mode", "Croix ← →", "Tab ou clic"),
-            new Control("Plafond de vitesse", "Croix ↑", "P ou clic"),
+            new Control("Changer de mode", "Croix ← →", "Tab, ou Échap + clic"),
+            new Control("Plafond de vitesse", "Croix ↑", "P, ou Échap + clic"),
             new Control("Commandes ON / OFF", "Croix ↓", "H"),
         };
 
         /// <summary>The keys to know while the list of controls is hidden.</summary>
         public const string Reminder = "Tab / croix ← → : mode     H / croix ↓ : commandes";
+
+        /// <summary>To know as well while the mouse steers, because it cannot click then.</summary>
+        public const string FreeMouseReminder = "Échap : libérer la souris";
 
         /// <summary>Explains the colour of the controls that DiffersFromHover finds.</summary>
         public const string DifferenceNote = "Différent d'Actuel";

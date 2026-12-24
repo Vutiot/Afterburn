@@ -69,7 +69,7 @@ namespace Afterburn.Client
                 shipView.transform, values, Time.deltaTime, dashing, ship.Velocity, simulation.Model);
             var drifting = simulation.Model == FlightModel.GripDrift ? ship.Drifting : (bool?)null;
             flightStatus.Show(ship.EnginesOn, dashSecondsLeft, drifting, values.Display);
-            comparison.Show(values, Time.deltaTime);
+            comparison.Show(values, Time.deltaTime, controls.MouseCaptured);
             travelMarker.Show(followCamera.View, shipView.transform.position, ship.Velocity, values.Display);
         }
 
