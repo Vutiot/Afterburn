@@ -1,17 +1,27 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Afterburn.Sim;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 namespace Afterburn.Arenas.Editor
 {
     /// <summary>
     /// Builds one prefab per arena from its model and its light texture: materials, static colliders and markers.
-    /// Run it again after a new export, it replaces the prefabs.
+    /// Run it again after a new export, it replaces the prefabs. Then add the missing scenes.
     /// </summary>
     public static class ArenaPrefabs
     {
-        const string Folder = "Assets/Afterburn/Arenas";
+        internal const string Folder = "Assets/Afterburn/Arenas";
+        const string Scenes = "Assets/Afterburn/Client";
+
+        // Metres. The arenas are up to 2 km from corner to corner.
+        const float FurthestView = 2000f;
 
         // Linear colours; above 1 they feed URP's Bloom.
         static readonly Dictionary<string, Color> Lights = new()
@@ -24,11 +34,42 @@ namespace Afterburn.Arenas.Editor
         };
 
         [MenuItem("Afterburn/Arenas/Build prefabs")]
-        static void BuildAll()
+        public static void BuildAll()
         {
             Build("mine", "Arena Mine");
             Build("wrecks", "Arena Wrecks");
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// For each arena with a prefab but no scene: everything from the test room, in this arena, and in the
+        /// build settings, so that the player can choose it. A scene that exists stays as it is.
+        /// </summary>
+        [MenuItem("Afterburn/Arenas/Add missing scenes")]
+        public static void AddScenes()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            AddScene("Arena Mine", "Mine", MineFog);
+            AddScene("Arena Wrecks", "Wrecks", WrecksFog);
+        }
+
+        static void AddScene(string title, string name, Action useFog)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/{title}.prefab");
+            var path = $"{Scenes}/{name}.unity";
+            if (prefab == null || File.Exists(path)) return;
+            AssetDatabase.CopyAsset($"{Scenes}/TestRoom.unity", path);
+            var scene = EditorSceneManager.OpenScene(path);
+            Object.DestroyImmediate(Object.FindFirstObjectByType<TeamStart>().transform.root.gameObject);
+            PrefabUtility.InstantiatePrefab(prefab, scene);
+            useFog();
+            var camera = Camera.main;
+            camera.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            camera.backgroundColor = RenderSettings.fogColor;
+            camera.farClipPlane = FurthestView;
+            EditorSceneManager.SaveScene(scene);
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes
+                .Where(other => other.path != path).Append(new EditorBuildSettingsScene(path, true)).ToArray();
         }
 
         [MenuItem("Afterburn/Arenas/Use the mine's fog in this scene")]
@@ -44,7 +85,7 @@ namespace Afterburn.Arenas.Editor
             RenderSettings.fogColor = linear.gamma;
             RenderSettings.fogDensity = density;
             RenderSettings.skybox = sky;
-            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
         }
 
         static void Build(string id, string title)
@@ -62,7 +103,7 @@ namespace Afterburn.Arenas.Editor
             importer.importTangents = ModelImporterTangents.None;
             importer.SaveAndReimport();
 
-            var baked = NewMaterial($"{Folder}/Arena {id} light.mat", "Universal Render Pipeline/Unlit");
+            var baked = NewMaterial($"{Folder}/Materials/Arena {id} light.mat", "Universal Render Pipeline/Unlit");
             baked.SetTexture("_BaseMap", LoadTexture($"{Folder}/arena-{id}-light.png"));
 
             var arena = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));
@@ -76,6 +117,8 @@ namespace Afterburn.Arenas.Editor
                 if (kind == "Collider")
                 {
                     part.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+                    if (part.name == "Collider_Floor")
+                        part.AddComponent<ArenaFloor>();
                     Object.DestroyImmediate(renderer);
                     Object.DestroyImmediate(filter);
                     continue;
@@ -84,20 +127,44 @@ namespace Afterburn.Arenas.Editor
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
             }
+            foreach (var place in arena.GetComponentsInChildren<Transform>())
+                Mark(place);
             PrefabUtility.SaveAsPrefabAsset(arena, $"{Folder}/{title}.prefab");
             Object.DestroyImmediate(arena);
         }
 
+        /// <summary>The model can only name its places. The game finds them by these components.</summary>
+        static void Mark(Transform place)
+        {
+            var name = place.name.Split('_');
+            switch (name[0])
+            {
+                case "TeamStart":
+                    var start = new SerializedObject(place.gameObject.AddComponent<TeamStart>());
+                    start.FindProperty("teamId").intValue = int.Parse(name[1]) - 1;
+                    start.ApplyModifiedPropertiesWithoutUndo();
+                    // Towards the middle of the arena.
+                    place.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(-place.position, Vector3.up));
+                    break;
+                case "PointA":
+                    place.gameObject.AddComponent<PointA>();
+                    break;
+                case "PointB":
+                    place.gameObject.AddComponent<PointB>();
+                    break;
+            }
+        }
+
         static Material LightMaterial(string kind, Color linear)
         {
-            var material = NewMaterial($"{Folder}/{kind}.mat", "Universal Render Pipeline/Unlit");
+            var material = NewMaterial($"{Folder}/Materials/{kind}.mat", "Universal Render Pipeline/Unlit");
             material.SetColor("_BaseColor", linear.gamma);
             return material;
         }
 
         static Material SkyMaterial()
         {
-            var material = NewMaterial($"{Folder}/Wrecks sky.mat", "Skybox/Panoramic");
+            var material = NewMaterial($"{Folder}/Materials/Wrecks sky.mat", "Skybox/Panoramic");
             material.SetTexture("_MainTex", LoadTexture($"{Folder}/arena-wrecks-sky.png"));
             return material;
         }

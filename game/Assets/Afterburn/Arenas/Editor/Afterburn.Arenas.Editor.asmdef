@@ -1,0 +1,8 @@
+{
+    "name": "Afterburn.Arenas.Editor",
+    "rootNamespace": "Afterburn.Arenas.Editor",
+    "references": ["Afterburn.Sim"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false,
+    "noEngineReferences": false
+}
