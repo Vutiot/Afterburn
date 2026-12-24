@@ -80,7 +80,7 @@ graph TD
 
 - **Binds:** FR-1 to FR-7
 - **Prevents:** each ability inventing its own physics or damage
-- **Rule:** Every push is an impulse or force applied through `ShipBody`; nothing else writes velocity or position, except the reset on return and Round start. Only `ImpactResolver` causes damage, using the Ship's speed into the surface just before contact. The floor uses the same resolver with its own threshold. One contact counts once per Ship until they separate. Ship-to-Ship contact causes no damage.
+- **Rule:** Every push is an impulse or force applied through `ShipBody`; nothing else writes velocity or position, with two exceptions: the reset on return and Round start, and `ShipBody.UndoStepThroughWall`, which puts a Ship back to its previous position, without its speed into the wall, when a physics step has carried its centre through an arena surface. Only `ImpactResolver` causes damage, using the Ship's speed into the surface just before contact. The floor uses the same resolver with its own threshold. One contact counts once per Ship until they separate. Ship-to-Ship contact causes no damage.
 
 ### AD-8: Match state has one owner
 
