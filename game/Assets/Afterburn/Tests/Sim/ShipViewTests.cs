@@ -110,7 +110,7 @@ namespace Afterburn.Sim.Tests
         public void ShipThatCannotTurnDoesNotLean([Values] FlightModel model)
         {
             var tuning = FlightWorld.TuningWith(values => values.Flight.YawSpeed = values.SixAxis.YawSpeed
-                = values.Rocket.YawAcceleration = values.GripDrift.YawSpeed = 0f);
+                = values.Rocket.YawSpeed = values.GripDrift.YawSpeed = 0f);
             Assert.That(FlightModelLook.Lean(model, 0f, 0f, 80f, tuning), Is.EqualTo(0f));
             Assert.That(FlightModelLook.Lean(model, 90f, 0f, 80f, tuning), Is.EqualTo(0f));
         }

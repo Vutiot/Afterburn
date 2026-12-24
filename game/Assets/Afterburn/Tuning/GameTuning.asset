@@ -45,20 +45,21 @@ MonoBehaviour:
       LevelingResponse: 3.5
     Rocket:
       MaxSpeed: 80
-      Gravity: 45
-      SpinResistance: 5
-      ForwardThrust: 130
-      ReverseThrust: 50
-      GravityWithEngines: 22.6
-      OverspeedFade: 120
+      ForwardThrust: 170
+      Braking: 130
+      CoastSeconds: 1.2
+      GripSeconds: 0.8
       DashKept: 1
-      PitchAcceleration: 12.15
-      YawAcceleration: 8.92
-      RollAcceleration: 36.08
-      PitchDamping: 2.8
-      YawDamping: 1.89
-      RollDamping: 4.47
-      MaxTurnSpeed: 5.5
+      PitchSpeed: 180
+      YawSpeed: 150
+      RollSpeed: 240
+      TurnSeconds: 0.05
+      StickSoftness: 0.4
+      LevelingSpeed: 60
+      LevelingAfter: 1
+      LevelingUpTo: 135
+      FlipSeconds: 0.6
+      FlipCooldown: 1
     GripDrift:
       MaxSpeed: 80
       Gravity: 45

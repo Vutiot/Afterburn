@@ -48,21 +48,30 @@ namespace Afterburn.Rules
         /// <summary>What MatchState says is left of the speed of its Dashes, for KeptSpeed.</summary>
         public readonly float DashSpeedLeft;
 
+        /// <summary>For Rocket: where a flip turns the Ship by the end of this tick. Null without a flip.</summary>
+        public readonly Quaternion? FlipRotation;
+
+        /// <summary>For Rocket: since the player last asked the Ship to turn.</summary>
+        public readonly float SteadySeconds;
+
         public ShipMotion(
-            Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, bool dashed, float dashSpeedLeft)
+            Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, bool dashed, float dashSpeedLeft,
+            Quaternion? flipRotation = null, float steadySeconds = 0f)
         {
             Rotation = rotation;
             Velocity = velocity;
             AngularVelocity = angularVelocity;
             Dashed = dashed;
             DashSpeedLeft = dashSpeedLeft;
+            FlipRotation = flipRotation;
+            SteadySeconds = steadySeconds;
         }
     }
 
     /// <summary>What a flight model remembers about a Ship from one tick to the next.</summary>
     public struct FlightMemory
     {
-        /// <summary>For Hover: the downward speed that relit Engines still have to stop.</summary>
+        /// <summary>For Hover and Rocket: the downward speed that relit Engines still have to stop.</summary>
         public float FallSpeed;
 
         /// <summary>For GripDrift: how long it takes until the Ship has its full grip again.</summary>

@@ -64,9 +64,9 @@ namespace Afterburn.Sim.Tests
             [ValueSource(nameof(Models))] FlightModel model) =>
             Assert.That(SecondsToLose(model, ShipInput.None), Is.InRange(1.3f, 1.6f));
 
-        // The brake of Rocket is weak, and pushing back in Actuel is what always turned a Dash around.
+        // Pushing back in Actuel is what always turned a Dash around.
         [TestCase(FlightModel.Hover, 0.75f)]
-        [TestCase(FlightModel.Rocket, 0.9f)]
+        [TestCase(FlightModel.Rocket, 0.65f)]
         [TestCase(FlightModel.GripDrift, 0.3f)]
         public void PushingBackLosesItSooner(FlightModel model, float most) =>
             Assert.That(SecondsToLose(model, new ShipInput(new Numerics.Vector3(0f, 0f, -1f))), Is.InRange(0.1f, most));
@@ -170,7 +170,7 @@ namespace Afterburn.Sim.Tests
                 var seconds = ticks * world.Simulation.TickSeconds;
                 var expected = MaxSpeed(model) + DashSpeed - tuning.Flight.DashFade * seconds;
                 if (model == FlightModel.Rocket)
-                    expected = MaxSpeed(model) + DashSpeed - tuning.Rocket.OverspeedFade * seconds;
+                    expected = (MaxSpeed(model) + DashSpeed) * Mathf.Exp(-seconds / tuning.Rocket.CoastSeconds);
                 if (model == FlightModel.GripDrift)
                 {
                     // It coasts as well, and so loses a share of its speed on top.
@@ -265,10 +265,9 @@ namespace Afterburn.Sim.Tests
 
         /// <summary>
         /// The fade of a Dash also slowed the fall after it, so a Ship that keeps its Dash falls a little further.
-        /// Nothing but thrust upwards stops a Rocket, so there it is the most.
         /// </summary>
         [TestCase(FlightModel.Hover, 1f)]
-        [TestCase(FlightModel.Rocket, 45f)]
+        [TestCase(FlightModel.Rocket, 1f)]
         [TestCase(FlightModel.GripDrift, 10f)]
         public void KeptDashNeverStopsAFallSoonerAndLittleLater(FlightModel model, float mostExtraHeight)
         {

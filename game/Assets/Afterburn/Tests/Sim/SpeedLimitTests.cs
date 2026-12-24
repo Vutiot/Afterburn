@@ -40,10 +40,12 @@ namespace Afterburn.Sim.Tests
 
             world.Step(Switch);
             var speed = Limit * 1.5f;
+            // With its Engines on, a Rocket coasts to a stop on top of that.
+            var most = enginesOff ? 1.5f : 2.5f;
             for (var ticks = FlightWorld.Ticks(3f); ticks > 0; ticks--)
             {
                 var now = world.Ship.Velocity.magnitude;
-                Assert.That(speed - now, Is.InRange(-SpeedTolerance, 1.5f));
+                Assert.That(speed - now, Is.InRange(-SpeedTolerance, most));
                 speed = now;
                 world.Step(ShipInput.None);
             }

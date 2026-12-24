@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace Afterburn.Rules
 {
@@ -12,6 +13,10 @@ namespace Afterburn.Rules
         private readonly int[] dashTicksLeft;
         private readonly int[] supersonicTicksLeft;
         private readonly float[] dashSpeedLeft;
+        private readonly Flip[] flips;
+        private readonly int[] flipTicksLeft;
+        private readonly int[] flipCooldownTicksLeft;
+        private readonly int[] steadyTicks;
 
         /// <param name="model">How every Ship flies at first.</param>
         public MatchState(int players, GameTuningData tuning, FlightModel model)
@@ -21,6 +26,10 @@ namespace Afterburn.Rules
             dashTicksLeft = new int[players];
             supersonicTicksLeft = new int[players];
             dashSpeedLeft = new float[players];
+            flips = new Flip[players];
+            flipTicksLeft = new int[players];
+            flipCooldownTicksLeft = new int[players];
+            steadyTicks = new int[players];
         }
 
         public FlightModel Model { get; private set; }
@@ -31,11 +40,15 @@ namespace Afterburn.Rules
         /// <summary>Does what one player asks for all of them.</summary>
         public void Switch(in ShipInput input)
         {
+            var before = Model;
             var step = (input.NextModel ? 1 : 0) - (input.PreviousModel ? 1 : 0);
             if (input.ChosenModel is FlightModel chosen)
                 Model = chosen;
             else if (step != 0)
                 Model = FlightModels.Further(Model, step);
+            // No other flight model knows how to end a flip.
+            if (Model != before)
+                Array.Clear(flipTicksLeft, 0, flipTicksLeft.Length);
             if (input.ToggleSpeedLimit)
                 SpeedLimitOn = !SpeedLimitOn;
         }
@@ -50,6 +63,41 @@ namespace Afterburn.Rules
                 return false;
             dashTicksLeft[player] = (int)MathF.Round(tuning.Dash.Cooldown * tuning.TicksPerSecond);
             return true;
+        }
+
+        /// <summary>
+        /// Starts a flip in the flight model that has one. During a flip and its cooldown nothing changes.
+        /// </summary>
+        /// <param name="steering">Its Move is the direction.</param>
+        public bool TryFlip(int player, in ShipInput steering, Quaternion rotation)
+        {
+            if (Model != FlightModel.Rocket || flipCooldownTicksLeft[player] > 0)
+                return false;
+            flips[player] = new Flip(steering, rotation, tuning.Dash.LeastSteering);
+            flipTicksLeft[player] = FlipTicks;
+            flipCooldownTicksLeft[player] = (int)MathF.Round(tuning.Rocket.FlipCooldown * tuning.TicksPerSecond);
+            return true;
+        }
+
+        public bool IsFlipping(int player) => flipTicksLeft[player] > 0;
+
+        /// <summary>The rotation where the flip of this player began and ends. Only while it lasts.</summary>
+        public Quaternion FlipHome(int player) => flips[player].Home;
+
+        /// <summary>Where the flip of this player turns the Ship by the end of this tick. Null without one.</summary>
+        public Quaternion? FlipRotation(int player) =>
+            IsFlipping(player) ? flips[player].At(1f - (flipTicksLeft[player] - 1f) / FlipTicks) : (Quaternion?)null;
+
+        private int FlipTicks => (int)MathF.Round(tuning.Rocket.FlipSeconds * tuning.TicksPerSecond);
+
+        /// <summary>For how long this player has not asked the Ship to turn.</summary>
+        public int SteadyTicks(int player) => steadyTicks[player];
+
+        /// <summary>Call once in every tick for every player, before the Ship flies.</summary>
+        public void UpdateSteady(int player, in ShipInput input)
+        {
+            var turns = input.Yaw != 0f || input.Pitch != 0f || input.Stick.X != 0f || input.Keys.X != 0f;
+            steadyTicks[player] = turns || IsFlipping(player) ? 0 : steadyTicks[player] + 1;
         }
 
         /// <summary>
@@ -84,7 +132,11 @@ namespace Afterburn.Rules
         public void EndTick()
         {
             for (var player = 0; player < dashTicksLeft.Length; player++)
+            {
                 dashTicksLeft[player] = Math.Max(0, dashTicksLeft[player] - 1);
+                flipTicksLeft[player] = Math.Max(0, flipTicksLeft[player] - 1);
+                flipCooldownTicksLeft[player] = Math.Max(0, flipCooldownTicksLeft[player] - 1);
+            }
         }
     }
 }

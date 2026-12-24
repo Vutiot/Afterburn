@@ -20,12 +20,20 @@ namespace Afterburn.Rules.Tests
         private static readonly Action<RocketTuning>[] RocketMistakes =
         {
             tuning => tuning.MaxSpeed = float.PositiveInfinity,
-            tuning => tuning.ReverseThrust = 0f,
-            // A dive would get faster for ever.
-            tuning => tuning.OverspeedFade = tuning.GravityWithEngines,
-            tuning => tuning.PitchDamping = 0f,
-            tuning => tuning.MaxTurnSpeed = -1f,
-            tuning => tuning.RollAcceleration = float.NaN,
+            tuning => tuning.Braking = 0f,
+            tuning => tuning.CoastSeconds = 0f,
+            tuning => tuning.GripSeconds = float.NaN,
+            tuning => tuning.PitchSpeed = 0f,
+            tuning => tuning.RollSpeed = float.NaN,
+            tuning => tuning.TurnSeconds = 0f,
+            tuning => tuning.StickSoftness = 1.1f,
+            tuning => tuning.LevelingSpeed = -1f,
+            // The wings would swing past the horizon.
+            tuning => tuning.LevelingSpeed = 400f,
+            tuning => tuning.LevelingAfter = float.NaN,
+            tuning => tuning.LevelingUpTo = 181f,
+            tuning => tuning.FlipSeconds = 0f,
+            tuning => tuning.FlipCooldown = tuning.FlipSeconds / 2f,
             tuning => tuning.DashKept = -0.1f,
         };
 
@@ -52,7 +60,7 @@ namespace Afterburn.Rules.Tests
         public void SixAxisMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(SixAxis(), SixAxisMistakes[mistake]);
 
         [Test]
-        public void RocketMistakesAreExplained([Range(0, 6)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
+        public void RocketMistakesAreExplained([Range(0, 14)] int mistake) => AssertExplained(Rocket(), RocketMistakes[mistake]);
 
         [Test]
         public void GripDriftMistakesAreExplained([Range(0, 14)] int mistake) =>
@@ -84,9 +92,9 @@ namespace Afterburn.Rules.Tests
 
         private static RocketTuning Rocket() => new RocketTuning
         {
-            MaxSpeed = 10f, ForwardThrust = 20f, ReverseThrust = 5f,
-            GravityWithEngines = 5f, OverspeedFade = 20f, PitchAcceleration = 5f, YawAcceleration = 5f, RollAcceleration = 20f,
-            PitchDamping = 2f, YawDamping = 2f, RollDamping = 5f, MaxTurnSpeed = 5f,
+            MaxSpeed = 10f, ForwardThrust = 20f, Braking = 20f, CoastSeconds = 1f, GripSeconds = 0.5f,
+            PitchSpeed = 90f, YawSpeed = 90f, RollSpeed = 180f, TurnSeconds = 0.1f, StickSoftness = 0.5f,
+            LevelingSpeed = 60f, LevelingAfter = 1f, LevelingUpTo = 135f, FlipSeconds = 0.5f, FlipCooldown = 1f,
         };
 
         private static GripDriftTuning GripDrift() => new GripDriftTuning

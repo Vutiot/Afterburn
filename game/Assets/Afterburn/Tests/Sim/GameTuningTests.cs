@@ -41,7 +41,7 @@ namespace Afterburn.Sim.Tests
         [TestCase("Flight.MaxSpeed", FlightModel.Hover)]
         [TestCase("Flight.YawSpeed", FlightModel.Hover)]
         [TestCase("SixAxis.GlideSeconds", FlightModel.SixAxis)]
-        [TestCase("Rocket.YawDamping", FlightModel.Rocket)]
+        [TestCase("Rocket.TurnSeconds", FlightModel.Rocket)]
         [TestCase("GripDrift.CoastSeconds", FlightModel.GripDrift)]
         [TestCase("GripDrift.YawSpeed", FlightModel.GripDrift)]
         [TestCase("Camera.LoopTurnSpeed", FlightModel.Rocket)]
