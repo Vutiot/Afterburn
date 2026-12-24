@@ -13,15 +13,16 @@ namespace Afterburn.Arenas.Editor
 {
     /// <summary>
     /// Builds one prefab per arena from its model and its light texture: materials, static colliders and markers.
-    /// Run it again after a new export, it replaces the prefabs. Then add the missing scenes.
+    /// Run it again after a new export, it replaces the prefabs. Then add the missing scenes. The materials and
+    /// the import settings of their textures are only set up once, so they can be adjusted by hand.
     /// </summary>
     public static class ArenaPrefabs
     {
         internal const string Folder = "Assets/Afterburn/Arenas";
         const string Scenes = "Assets/Afterburn/Client";
 
-        // Metres. The arenas are up to 2 km from corner to corner.
-        const float FurthestView = 2000f;
+        // Metres. The storm under the wrecks is 4.6 km from corner to corner.
+        const float FurthestView = 5000f;
 
         // Linear colours; above 1 they feed URP's Bloom.
         static readonly Dictionary<string, Color> Lights = new()
@@ -34,6 +35,15 @@ namespace Afterburn.Arenas.Editor
         };
 
         [MenuItem("Afterburn/Arenas/Build prefabs")]
+        static void BuildAllAfterAsking()
+        {
+            if (Application.isBatchMode || EditorUtility.DisplayDialog(
+                "Build the arena prefabs again?",
+                "This replaces the prefabs of the arenas, with all that was changed in them by hand. Materials and scenes stay.",
+                "Replace", "Cancel"))
+                BuildAll();
+        }
+
         public static void BuildAll()
         {
             Build("mine", "Arena Mine");
@@ -42,8 +52,8 @@ namespace Afterburn.Arenas.Editor
         }
 
         /// <summary>
-        /// For each arena with a prefab but no scene: everything from the test room, in this arena, and in the
-        /// build settings, so that the player can choose it. A scene that exists stays as it is.
+        /// For each arena with a prefab but no scene: everything from the test room, in this arena. A scene that
+        /// exists stays as it is. Each of them has to be in the build settings, so that the player can choose it.
         /// </summary>
         [MenuItem("Afterburn/Arenas/Add missing scenes")]
         public static void AddScenes()
@@ -57,7 +67,23 @@ namespace Afterburn.Arenas.Editor
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/{title}.prefab");
             var path = $"{Scenes}/{name}.unity";
-            if (prefab == null || File.Exists(path)) return;
+            if (prefab == null) return;
+            if (!File.Exists(path))
+                CreateScene(prefab, path, useFog);
+            EditorBuildSettings.scenes = With(path, EditorBuildSettings.scenes);
+        }
+
+        /// <summary>One that is there already keeps its place, because the first scene is where the game starts.</summary>
+        public static EditorBuildSettingsScene[] With(string path, EditorBuildSettingsScene[] scenes)
+        {
+            var added = new EditorBuildSettingsScene(path, true);
+            return scenes.Any(scene => scene.path == path)
+                ? scenes.Select(scene => scene.path == path ? added : scene).ToArray()
+                : scenes.Append(added).ToArray();
+        }
+
+        static void CreateScene(GameObject prefab, string path, Action useFog)
+        {
             AssetDatabase.CopyAsset($"{Scenes}/TestRoom.unity", path);
             var scene = EditorSceneManager.OpenScene(path);
             Object.DestroyImmediate(Object.FindFirstObjectByType<TeamStart>().transform.root.gameObject);
@@ -68,8 +94,6 @@ namespace Afterburn.Arenas.Editor
             camera.backgroundColor = RenderSettings.fogColor;
             camera.farClipPlane = FurthestView;
             EditorSceneManager.SaveScene(scene);
-            EditorBuildSettings.scenes = EditorBuildSettings.scenes
-                .Where(other => other.path != path).Append(new EditorBuildSettingsScene(path, true)).ToArray();
         }
 
         [MenuItem("Afterburn/Arenas/Use the mine's fog in this scene")]
@@ -103,8 +127,8 @@ namespace Afterburn.Arenas.Editor
             importer.importTangents = ModelImporterTangents.None;
             importer.SaveAndReimport();
 
-            var baked = NewMaterial($"{Folder}/Materials/Arena {id} light.mat", "Universal Render Pipeline/Unlit");
-            baked.SetTexture("_BaseMap", LoadTexture($"{Folder}/arena-{id}-light.png"));
+            var baked = MaterialAt($"{Folder}/Materials/Arena {id} light.mat", "Universal Render Pipeline/Unlit",
+                material => material.SetTexture("_BaseMap", LoadTexture($"{Folder}/arena-{id}-light.png")));
 
             var arena = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));
             arena.name = title;
@@ -155,25 +179,21 @@ namespace Afterburn.Arenas.Editor
             }
         }
 
-        static Material LightMaterial(string kind, Color linear)
-        {
-            var material = NewMaterial($"{Folder}/Materials/{kind}.mat", "Universal Render Pipeline/Unlit");
-            material.SetColor("_BaseColor", linear.gamma);
-            return material;
-        }
+        static Material LightMaterial(string kind, Color linear) => MaterialAt(
+            $"{Folder}/Materials/{kind}.mat", "Universal Render Pipeline/Unlit",
+            material => material.SetColor("_BaseColor", linear.gamma));
 
-        static Material SkyMaterial()
-        {
-            var material = NewMaterial($"{Folder}/Materials/Wrecks sky.mat", "Skybox/Panoramic");
-            material.SetTexture("_MainTex", LoadTexture($"{Folder}/arena-wrecks-sky.png"));
-            return material;
-        }
+        static Material SkyMaterial() => MaterialAt(
+            $"{Folder}/Materials/Wrecks sky.mat", "Skybox/Panoramic",
+            material => material.SetTexture("_MainTex", LoadTexture($"{Folder}/arena-wrecks-sky.png")));
 
-        static Material NewMaterial(string path, string shader)
+        /// <param name="setUp">Only for a new one. What somebody changed in it later must stay.</param>
+        static Material MaterialAt(string path, string shader, Action<Material> setUp)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
             material = new Material(Shader.Find(shader));
+            setUp(material);
             AssetDatabase.CreateAsset(material, path);
             return material;
         }

@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using Afterburn.Arenas.Editor;
 using Afterburn.Client;
 using Afterburn.Rules;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -34,26 +36,48 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
-        public void TestRoomAndMineCanBeChosen()
+        public void EveryArenaCanBeChosen()
         {
             Assert.That(ArenaScenes.All.Select(arena => arena.Name), Is.EqualTo(new[] { "Salle de test", "Mine", "Épaves" }));
-            Assert.That(ArenaScenes.All[TestRoom].Exists);
-            Assert.That(ArenaScenes.All[Mine].Exists);
             for (var i = 0; i < ArenaScenes.All.Count; i++)
+            {
+                Assert.That(ArenaScenes.All[i].Exists, ArenaScenes.All[i].Name);
                 Assert.That(ArenaScenes.IndexOf(ArenaScenes.All[i].Scene), Is.EqualTo(i));
+            }
         }
 
         [Test]
-        public void ArenaWithoutASceneSaysSoAndIsSkipped()
+        public void ArenaWithoutASceneSaysSo()
         {
             var missing = new ArenaScenes.Arena("Lune", "Assets/Afterburn/Client/Moon.unity");
             Assert.That(missing.Exists, Is.False);
             Assert.That(missing.Label, Is.EqualTo("Lune (bientôt)"));
             Assert.That(ArenaScenes.All[Mine].Label, Is.EqualTo("Mine"));
+        }
 
-            var visited = new[] { ArenaScenes.After(TestRoom), ArenaScenes.After(ArenaScenes.After(TestRoom)) };
-            Assert.That(visited[0], Is.EqualTo(Mine));
-            Assert.That(visited[1], Is.EqualTo(ArenaScenes.All[Wrecks].Exists ? Wrecks : TestRoom));
+        /// <summary>Or an arena whose scene somebody took out of the build settings could never be chosen again.</summary>
+        [Test]
+        public void SceneGetsIntoTheBuildSettingsOnceAndNeverMoves()
+        {
+            var first = new EditorBuildSettingsScene("First.unity", true);
+            var second = new EditorBuildSettingsScene("Second.unity", false);
+            Assert.That(Paths(ArenaPrefabs.With("New.unity", new[] { first, second })),
+                Is.EqualTo(new[] { ("First.unity", true), ("Second.unity", false), ("New.unity", true) }));
+            Assert.That(Paths(ArenaPrefabs.With("First.unity", new[] { first, second })),
+                Is.EqualTo(new[] { ("First.unity", true), ("Second.unity", false) }));
+            Assert.That(Paths(ArenaPrefabs.With("Second.unity", new[] { first, second })),
+                Is.EqualTo(new[] { ("First.unity", true), ("Second.unity", true) }));
+
+            static (string, bool)[] Paths(EditorBuildSettingsScene[] scenes) =>
+                scenes.Select(scene => (scene.path, scene.enabled)).ToArray();
+        }
+
+        [Test]
+        public void EveryArenaIsVisitedInTurn()
+        {
+            Assert.That(ArenaScenes.After(TestRoom), Is.EqualTo(Mine));
+            Assert.That(ArenaScenes.After(Mine), Is.EqualTo(Wrecks));
+            Assert.That(ArenaScenes.After(Wrecks), Is.EqualTo(TestRoom));
         }
 
         [Test]
@@ -80,8 +104,7 @@ namespace Afterburn.Sim.Tests
             Assert.That(Click(choice.Places[TestRoom].center, false), Is.EqualTo(((string)null, true)), "Already there.");
             Assert.That(Click(new Vector2(1f, 1f), false), Is.EqualTo(((string)null, false)));
             Assert.That(Click(choice.Places[Mine].center, true), Is.EqualTo(((string)null, false)), "The mouse steers.");
-            if (!ArenaScenes.All[Wrecks].Exists)
-                Assert.That(Click(choice.Places[Wrecks].center, false), Is.EqualTo(((string)null, true)));
+            Assert.That(Click(choice.Places[Wrecks].center, false), Is.EqualTo((ArenaScenes.All[Wrecks].Scene, true)));
 
             (string, bool) Click(Vector2 position, bool mouseCaptured)
             {

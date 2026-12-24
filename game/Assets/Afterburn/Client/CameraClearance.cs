@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Afterburn.Client
 {
     /// <summary>
-    /// Keeps the camera out of the rock, with nothing between it and the Ship. It comes closer at once, and
-    /// returns slowly, so rough rock does not shake the view. It only asks the physics, and changes nothing.
+    /// Keeps the camera out of the rock, with nothing between it and the Ship. It comes closer at once, then swings
+    /// to a place with more room, and returns slowly, so rough rock does not shake the view. It only jumps around
+    /// the Ship when there is no room at all where it is. It only asks the physics, and changes nothing.
     /// </summary>
     internal sealed class CameraClearance
     {
@@ -15,13 +16,22 @@ namespace Afterburn.Client
         // In metres. A Ship closer than this fills the picture, so the camera goes around it instead.
         private const float Nearest = 5f;
 
-        // In degrees. Up when there is rock behind the Ship, down when there is rock above it.
+        // In metres. Just behind the tail of the Ship. The camera only stays this close until it is around it.
+        private const float LeastOnTheWay = 2.6f;
+
+        // In metres. Where nothing has room enough, it only moves for this much more.
+        private const float WorthMoving = 1.5f;
+
+        // In degrees. Up when there is rock behind the Ship, down when there is rock above it. The last one looks
+        // back from over the nose, so it is only for places without any room below it.
         private const float LiftStep = 7.5f;
         private const float HighestLift = 75f;
-        private const float LowestLift = -60f;
+        private const float LowestLift = -90f;
+        private const float LastLift = 105f;
 
         // Per second.
         private const float ReturnResponse = 5f;
+        private const float SwingResponse = 12f;
 
         private readonly RaycastHit[] hits = new RaycastHit[16];
         private PhysicsScene physics;
@@ -47,29 +57,63 @@ namespace Afterburn.Client
             usual = usualOffset;
             axis = Vector3.Cross(usual, up).normalized;
 
-            var (free, freeLift) = FindPlace();
-            var blocked = usual.magnitude - free;
-            var ease = Mathf.Exp(-ReturnResponse * seconds);
-            closer = Mathf.Max(blocked, Mathf.Lerp(blocked, closer, ease));
-            var eased = Mathf.Lerp(freeLift, lift, ease);
-            lift = Free(eased) >= usual.magnitude - closer ? eased : freeLift;
-            if (blocked <= 0f && freeLift == 0f && closer < 0.01f && Mathf.Abs(lift) < 0.1f)
+            var (best, goal) = FindPlace();
+            var blocked = usual.magnitude - Swing(goal, best, seconds);
+            closer = Mathf.Max(blocked, Mathf.Lerp(blocked, closer, Mathf.Exp(-ReturnResponse * seconds)));
+            if (goal == 0f && closer < 0.01f && Mathf.Abs(lift) < 0.1f)
                 Reset();
             return closer == 0f && lift == 0f ? usual : Line(lift) * (usual.magnitude - closer);
         }
 
-        /// <summary>The usual line if there is room enough, or else the nearest one to it that has it.</summary>
+        /// <summary>Goes on towards the goal, or waits, or jumps there, whatever has some room first.</summary>
+        /// <returns>How far the camera can go from the Ship on its new line.</returns>
+        private float Swing(float goal, float roomAtGoal, float seconds)
+        {
+            var least = Mathf.Min(LeastOnTheWay, roomAtGoal);
+            var next = Mathf.Lerp(goal, lift, Mathf.Exp(-SwingResponse * seconds));
+            var free = Free(next);
+            if (free >= least)
+            {
+                lift = next;
+                return free;
+            }
+            free = Free(lift);
+            if (free >= least)
+                return free;
+            lift = goal;
+            return roomAtGoal;
+        }
+
+        /// <summary>
+        /// The usual line if there is room enough, or else the nearest one to it that has it, first on the side
+        /// where the camera already is.
+        /// </summary>
         private (float distance, float lift) FindPlace()
         {
             var best = (distance: Free(0f), lift: 0f);
             if (best.distance >= Nearest)
                 return best;
-            for (var step = LiftStep; step <= HighestLift; step += LiftStep)
+            var side = lift < 0f ? -1f : 1f;
+            if (Search(side) || Search(-side))
+                return best;
+            for (var step = HighestLift + LiftStep; step <= LastLift && best.distance < LeastOnTheWay; step += LiftStep)
+                Try(step);
+            var here = Free(lift);
+            var enough = Mathf.Max(best.distance - WorthMoving, Mathf.Min(best.distance, LeastOnTheWay));
+            return here >= enough ? (here, lift) : best;
+
+            bool Search(float towards)
             {
-                if (Try(step) || -step >= LowestLift && Try(-step))
-                    return (Nearest, Edge(best.lift - Mathf.Sign(best.lift) * LiftStep, best.lift));
+                var furthest = towards > 0f ? HighestLift : -LowestLift;
+                for (var step = LiftStep; step <= furthest; step += LiftStep)
+                {
+                    if (!Try(towards * step))
+                        continue;
+                    best = (Nearest, Edge(towards * (step - LiftStep), towards * step));
+                    return true;
+                }
+                return false;
             }
-            return best;
 
             bool Try(float angle)
             {
