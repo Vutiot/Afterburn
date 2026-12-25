@@ -1,2 +1,4 @@
 _bmad/config.user.toml
 __pycache__/
+.env
+.env.*
