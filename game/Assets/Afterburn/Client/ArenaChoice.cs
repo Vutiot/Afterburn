@@ -20,6 +20,8 @@ namespace Afterburn.Client
 
         private static readonly Color NotYetColor = new Color(0.65f, 0.65f, 0.65f);
 
+        private static bool sessionHasOpenedOne;
+
         private InputAction next;
         private InputAction click;
         private InputAction pointer;
@@ -47,13 +49,24 @@ namespace Afterburn.Client
             }
         }
 
+        /// <summary>The editor keeps static values from one Play to the next, and each is a new session.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void BeginSession() => sessionHasOpenedOne = false;
+
         public void Begin(InputActionAsset controls, DisplayTuning tuning, string scene)
         {
             display = tuning;
             current = ArenaScenes.IndexOf(scene);
             comparison = GetComponent<FlightComparison>();
             if (comparison != null && current >= 0)
-                comparison.Announce(ArenaScenes.All[current].Name);
+            {
+                // The player may have hidden the menu long ago, so the first one also tells how to bring it back.
+                if (sessionHasOpenedOne)
+                    comparison.Announce(ArenaScenes.All[current].Name);
+                else
+                    comparison.Announce(ArenaScenes.All[current].Name, FlightModelLook.MenuHidden);
+                sessionHasOpenedOne = true;
+            }
             next = Copy("NextArena");
             click = Copy("CaptureMouse");
             pointer = Copy("Pointer");

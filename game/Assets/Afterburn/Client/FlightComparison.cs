@@ -92,8 +92,14 @@ namespace Afterburn.Client
             }
             if (switched && model != null)
             {
-                Announce(newModel != model
-                    ? FlightModelLook.Title(newModel) : DescribeSpeedLimit(newSpeedLimitOn, speedLimit));
+                var title = FlightModelLook.Title(newModel);
+                var limit = DescribeSpeedLimit(newSpeedLimitOn, speedLimit);
+                if (newModel == model)
+                    Announce(limit);
+                else if (newSpeedLimitOn == speedLimitOn)
+                    Announce(title);
+                else
+                    Announce(title, limit);
             }
             highestSpeed = switched ? newSpeed : Mathf.Max(highestSpeed, newSpeed);
             model = newModel;
@@ -122,7 +128,8 @@ namespace Afterburn.Client
         }
 
         /// <summary>Says for a moment what has just changed, while the menu that shows it is hidden.</summary>
-        public void Announce(string words) => (notice, noticeSecondsLeft) = (words, NoticeSeconds);
+        public void Announce(params string[] words) =>
+            (notice, noticeSecondsLeft) = (string.Join("     ", words), NoticeSeconds);
 
         /// <summary>Call once per frame.</summary>
         /// <param name="newMouseCaptured">Whether the mouse steers now, so it cannot click.</param>

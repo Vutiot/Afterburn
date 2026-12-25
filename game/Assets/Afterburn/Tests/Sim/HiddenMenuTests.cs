@@ -46,6 +46,7 @@ namespace Afterburn.Sim.Tests
             base.Setup();
             Assert.That(SavedSettings.Key, Is.EqualTo(SeparateSavedSettings.Key), "These would be the player's own.");
             SavedSettings.HidesMenu = false;
+            ArenaChoice.BeginSession();
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
         }
@@ -119,10 +120,11 @@ namespace Afterburn.Sim.Tests
                     Release(mouse.leftButton);
                     // The click may have captured the mouse to steer.
                     Tap(keyboard.escapeKey);
+                    // After every click, because the last tab is the one of the model at the start.
+                    Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.GripDrift));
+                    Assert.That(solo.Simulation.SpeedLimitOn);
+                    Assert.That(panel.IsOpen, Is.False);
                 }
-                Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.GripDrift));
-                Assert.That(solo.Simulation.SpeedLimitOn);
-                Assert.That(panel.IsOpen, Is.False);
             });
         }
 
@@ -136,9 +138,9 @@ namespace Afterburn.Sim.Tests
                 Tap(keyboard.tabKey);
                 Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.Hover));
                 Assert.That(Words(), Is.EqualTo(new[] { "MODE 1 : ACTUEL", Speed }));
-                comparison.Show(Tuning, 1.2f);
+                comparison.Show(Tuning, 0.7f);
                 Assert.That(Words(), Has.Length.EqualTo(2), "Long enough to read it.");
-                comparison.Show(Tuning, 0.6f);
+                comparison.Show(Tuning, 0.9f);
                 Assert.That(Words(), Is.EqualTo(new[] { Speed }));
 
                 Tap(keyboard.pKey);
@@ -148,6 +150,18 @@ namespace Afterburn.Sim.Tests
                 Assert.That(Words(), Is.EqualTo(new[] { "Plafond 220 m/s : ON", Speed }));
                 Wait();
                 Assert.That(Words(), Is.EqualTo(new[] { Speed }));
+            });
+        }
+
+        [Test]
+        public void ModelAndSpeedLimitThatChangeTogetherAreBothNamed()
+        {
+            WithFlight(() =>
+            {
+                Tap(keyboard.iKey);
+                Press(keyboard.pKey);
+                Tap(keyboard.tabKey);
+                Assert.That(Words(), Is.EqualTo(new[] { "MODE 1 : ACTUEL     Plafond 220 m/s : OFF", Speed }));
             });
         }
 
@@ -189,17 +203,10 @@ namespace Afterburn.Sim.Tests
         [Test]
         public void ArenaIsNamedWhenItOpensAndItsKeyStillWorks()
         {
-            var owner = new GameObject("Flight");
-            try
+            SavedSettings.HidesMenu = true;
+            WithArena(0, () => { });
+            WithArena(1, () =>
             {
-                SavedSettings.HidesMenu = true;
-                comparison = owner.AddComponent<FlightComparison>();
-                arenas = owner.AddComponent<ArenaChoice>();
-                arenas.Begin(
-                    FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions"), Tuning.Display,
-                    ArenaScenes.All[1].Scene);
-                comparison.Record(FlightModel.GripDrift, true, 0f, Tuning.Display);
-                comparison.Show(Tuning, 0f);
                 Assert.That(Words(), Is.EqualTo(new[] { "Mine", Speed }));
                 Wait();
                 Assert.That(Words(), Is.EqualTo(new[] { Speed }));
@@ -208,10 +215,19 @@ namespace Afterburn.Sim.Tests
                 Assert.That(arenas.Places, Is.Empty);
                 Press(keyboard.cKey);
                 Assert.That(arenas.Read(false, out _), Is.EqualTo(ArenaScenes.All[2].Scene));
-            }
-            finally
+            });
+        }
+
+        [Test]
+        public void EverySessionTellsOnceHowToBringTheMenuBack()
+        {
+            SavedSettings.HidesMenu = true;
+            for (var session = 0; session < 2; session++)
             {
-                UnityEngine.Object.DestroyImmediate(owner);
+                ArenaChoice.BeginSession();
+                WithArena(0, () => Assert.That(Words(), Is.EqualTo(new[] { $"Salle de test     {HowToShow}", Speed })));
+                WithArena(1, () => Assert.That(Words(), Is.EqualTo(new[] { "Mine", Speed })));
+                WithArena(0, () => Assert.That(Words(), Is.EqualTo(new[] { "Salle de test", Speed })));
             }
         }
 
@@ -251,7 +267,8 @@ namespace Afterburn.Sim.Tests
             [Values] bool showsControls)
         {
             var usual = new FlightComparisonLayout(screen, Tuning.Display, model, true, 220f, showsControls, true);
-            var layout = Hidden(model, screen, showsControls, FlightModelLook.Title(model));
+            var layout = Hidden(
+                model, screen, showsControls, $"{FlightModelLook.Title(model)}     Plafond 220 m/s : OFF");
             Assert.That(layout.Speed.y, Is.EqualTo(usual.Speed.y));
             Assert.That(layout.Speed.center.x, Is.EqualTo(screen.x / 2f).Within(1f));
             // Only a narrow window has room for a larger speed without the button beside it.
@@ -341,6 +358,27 @@ namespace Afterburn.Sim.Tests
             arenas = flight.GetComponent<ArenaChoice>();
             test();
         });
+
+        /// <summary>As if the player had just opened this one of ArenaScenes.</summary>
+        private void WithArena(int arena, Action test)
+        {
+            var owner = new GameObject("Flight");
+            try
+            {
+                comparison = owner.AddComponent<FlightComparison>();
+                arenas = owner.AddComponent<ArenaChoice>();
+                arenas.Begin(
+                    FlightWorld.Load<InputActionAsset>("Client/FlightControls.inputactions"), Tuning.Display,
+                    ArenaScenes.All[arena].Scene);
+                comparison.Record(FlightModel.GripDrift, true, 0f, Tuning.Display);
+                comparison.Show(Tuning, 0f);
+                test();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+            }
+        }
 
         private void RunFrame() => SoloFlightTests.RunFrame(solo);
 
