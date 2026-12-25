@@ -136,10 +136,11 @@ namespace Afterburn.Sim
         private void StopTowards(Vector3 wall) =>
             Body.linearVelocity -= wall * Mathf.Min(0f, Vector3.Dot(Velocity, wall));
 
+        /// <summary>A cloud is on the layer that this leaves out.</summary>
         private bool FindWall(PhysicsScene physics, Vector3 from, Vector3 step, out Vector3 normal)
         {
             var count = physics.Raycast(
-                from, step.normalized, hits, step.magnitude, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                from, step.normalized, hits, step.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (var i = 0; i < count; i++)
             {
                 // Only the arena has no body. A Ship finds itself too, when it moves by more than its height.

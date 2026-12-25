@@ -6,6 +6,8 @@
         "Afterburn.Sim",
         "Afterburn.Net",
         "Afterburn.Client",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

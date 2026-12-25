@@ -8,6 +8,7 @@ using Afterburn.Rules;
 using Afterburn.Sim;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Numerics = System.Numerics;
@@ -125,6 +126,41 @@ namespace Afterburn.Play.Tests
             guest.Join(Address, tuning.Network);
             yield return Until(() => end != null, Patience);
             Assert.That(end, Is.EqualTo(SessionEnd.HostNotFound));
+        }
+
+        [UnityTest]
+        public IEnumerator MenuCanBeHiddenAndShownDuringAMatch()
+        {
+            var input = new InputTestFixture();
+            input.Setup();
+            SavedSettings.Key = "Afterburn.Tests.Play";
+            SavedSettings.HidesMenu = false;
+            try
+            {
+                var keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return SceneManager.LoadSceneAsync(Room);
+                yield return null;
+                Multiplayer.Here.Host(Room, tuning);
+                guest.Join(Address, tuning.Network);
+                yield return Until(() => UnityEngine.Object.FindAnyObjectByType<MatchFlight>() != null, Patience);
+                yield return null;
+                var comparison = UnityEngine.Object.FindAnyObjectByType<MatchFlight>().GetComponent<FlightComparison>();
+                Assert.That(comparison.HidesMenu, Is.False);
+                foreach (var hidden in new[] { true, false })
+                {
+                    input.PressAndRelease(keyboard.iKey);
+                    yield return null;
+                    yield return null;
+                    Assert.That(comparison.HidesMenu, Is.EqualTo(hidden));
+                }
+            }
+            finally
+            {
+                Multiplayer.Here.Leave();
+                SavedSettings.HidesMenu = false;
+                SavedSettings.Key = SavedSettings.PlayersKey;
+                input.TearDown();
+            }
         }
 
         private IEnumerator Play()

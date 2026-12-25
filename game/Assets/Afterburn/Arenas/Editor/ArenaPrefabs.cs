@@ -153,6 +153,13 @@ namespace Afterburn.Arenas.Editor
                 renderer.sharedMaterial = Lights.TryGetValue(kind, out var color) ? LightMaterial(kind, color) : baked;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
+                if (kind != "Cloud")
+                    continue;
+                // Ships and cameras go through it, but whoever asks for every layer finds what hides a Ship.
+                part.layer = LayerMask.NameToLayer("Ignore Raycast");
+                var cloud = part.AddComponent<MeshCollider>();
+                cloud.sharedMesh = filter.sharedMesh;
+                cloud.excludeLayers = ~0;
             }
             foreach (var place in arena.GetComponentsInChildren<Transform>())
                 Mark(place);

@@ -18,7 +18,7 @@ Both arenas have been flown in Unity, in the versions that are here. `WreckTests
 
 | Name | Use |
 | --- | --- |
-| `Static_*`, `Storm`, `Cloud` | What you see, with the light texture. Clouds have no collider: ships hide in them |
+| `Static_*`, `Storm`, `Cloud` | What you see, with the light texture. Ships hide in clouds: their collider, on the layer Ignore Raycast, stops nothing but the sight of the Cargo |
 | `Neon*`, `Lava` | Plain bright colours. They need Bloom in the scene's Volume. `NeonRed` marks the edge of the wrecks: beacons just behind the invisible wall and bars above its lid |
 | `Collider_Walls` | Walls, rocks, wrecks |
 | `Collider_Floor` | The deadly floor: lava or storm. In the wrecks it stops a little behind the invisible edge |

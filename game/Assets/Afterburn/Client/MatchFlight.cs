@@ -96,7 +96,7 @@ namespace Afterburn.Client
                 .Shuffled(new System.Random());
             var simulation = new MatchSimulation(
                 gameObject.scene.GetPhysicsScene(), parts.Tuning.BeginPlay(), bodies, chosen?.model ?? FlightModels.Reference,
-                routes.Length > 0 ? new MatchPlan(setup.Teams, routes) : null);
+                routes.Length > 0 ? new MatchPlan(setup.Teams, routes) : null, chosen?.speedLimitOn ?? true);
             host = new HostMatch(simulation, setup.Match);
             values = simulation.Tuning;
             session.InputArrived += host.Receive;
@@ -132,6 +132,7 @@ namespace Afterburn.Client
         /// <returns>Whether this flight goes on.</returns>
         private bool ReadPanels()
         {
+            multiplayerPanel.HidesLabel = comparison.HidesMenu;
             var busy = multiplayerPanel.Read();
             if (multiplayerPanel.IsOpen)
                 controls.ForgetPowers();
@@ -169,6 +170,8 @@ namespace Afterburn.Client
                 if (settingsPanel != null)
                     settingsPanel.Close();
             }
+            if (controls.TakeMenuToggle())
+                comparison.ToggleMenu();
             return true;
         }
 
@@ -181,8 +184,6 @@ namespace Afterburn.Client
                 values, ticks * simulation.TickSeconds, simulation.Model, simulation.Ships[0].Velocity.magnitude);
             if (host.EveryoneIsHere)
             {
-                if (simulation.Tick == 0 && chosen is var (_, speedLimitOn) && speedLimitOn != simulation.SpeedLimitOn)
-                    input = InputQueue.Together(new ShipInput(default, toggleSpeedLimit: true), input);
                 for (; ticks > 0; ticks--)
                 {
                     host.Step(input);
@@ -219,11 +220,11 @@ namespace Afterburn.Client
                 session.SendInput(guest.ToSend());
             }
             guest.Advance(seconds);
-            if (guest.HasBegun)
-            {
-                for (var player = 0; player < ships.Length; player++)
-                    Record(player, guest.ShipOf(player));
-            }
+            // Before the first message of the host, nobody knows how this match flies.
+            if (!guest.HasBegun)
+                return;
+            for (var player = 0; player < ships.Length; player++)
+                Record(player, guest.ShipOf(player));
             comparison.Record(
                 guest.Model, guest.SpeedLimitOn, ships[setup.Player].Velocity.magnitude, values.Display);
         }

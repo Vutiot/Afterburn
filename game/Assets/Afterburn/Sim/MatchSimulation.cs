@@ -35,7 +35,7 @@ namespace Afterburn.Sim
         /// </param>
         public MatchSimulation(
             PhysicsScene physics, GameTuningData tuning, IReadOnlyList<ShipBody> ships, FlightModel model,
-            MatchPlan plan = null)
+            MatchPlan plan = null, bool speedLimitOn = true)
         {
             if (!physics.IsValid())
                 throw new ArgumentException("The physics scene is not valid.", nameof(physics));
@@ -53,7 +53,7 @@ namespace Afterburn.Sim
             for (var player = 0; player < ships.Count; player++)
                 this.ships[player] = ships[player];
             before = new Vector3[ships.Count];
-            match = new MatchState(ships.Count, this.tuning, model, plan);
+            match = new MatchState(ships.Count, this.tuning, model, plan, speedLimitOn);
             Tune();
             TickSeconds = 1f / tuning.TicksPerSecond;
             if (plan != null)
@@ -169,14 +169,16 @@ namespace Afterburn.Sim
                         var push = powers.Push(places[player], places[other]).ToUnity();
                         if (push == Vector3.zero)
                             continue;
-                        ships[other].Push(push);
+                        PushWithinLimit(other, push);
                         powers.Loosen(other);
                     }
                 }
                 if (inputs[player].Grapple)
                 {
                     var from = player;
-                    var nose = (ships[player].Rotation * Vector3.forward).ToNumerics();
+                    // During a flip the view stays, so the player aims as if the Ship was at home already.
+                    var aim = match.IsFlipping(player) ? match.FlipHome(player) : ships[player].Rotation.ToNumerics();
+                    var nose = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, aim);
                     powers.TryGrapple(player, nose, places, other => CanReach(from, other));
                 }
             }
@@ -185,11 +187,21 @@ namespace Afterburn.Sim
                 if (powers.Held(player) is not int held)
                     continue;
                 var approach = (ships[held].Velocity - ships[player].Velocity).ToNumerics();
-                ships[held].Push(powers.Pull(player, places, approach, CanReach(player, held)).ToUnity());
+                PushWithinLimit(held, powers.Pull(player, places, approach, CanReach(player, held)).ToUnity());
             }
 
             bool CanReach(int player, int other) => !IsDestroyed(player) && !IsDestroyed(other)
                 && ships[player].HasWay(physics, ships[player].Position, ships[other].Position);
+
+            // The flight itself has already kept to the limit in this tick.
+            void PushWithinLimit(int player, Vector3 push)
+            {
+                if (SpeedLimitOn)
+                    push += SpeedLimit.Correction(
+                        ships[player].SpeedOfNextStep(TickSeconds).ToNumerics(), push.ToNumerics(), tuning.SpeedLimit, 0f)
+                        .ToUnity();
+                ships[player].Push(push);
+            }
         }
 
         /// <summary>Everything that happens after physics: damage, the Cargo and returns, in this order (AD-3).</summary>

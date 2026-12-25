@@ -136,9 +136,9 @@ namespace Afterburn.Sim.Tests
                 Tap(keyboard.tabKey);
                 Assert.That(solo.Simulation.Model, Is.EqualTo(FlightModel.Hover));
                 Assert.That(Words(), Is.EqualTo(new[] { "MODE 1 : ACTUEL", Speed }));
-                comparison.Show(Tuning, 1.2f);
+                comparison.Show(Tuning, 0.7f);
                 Assert.That(Words(), Has.Length.EqualTo(2), "Long enough to read it.");
-                comparison.Show(Tuning, 0.6f);
+                comparison.Show(Tuning, 0.9f);
                 Assert.That(Words(), Is.EqualTo(new[] { Speed }));
 
                 Tap(keyboard.pKey);

@@ -34,9 +34,10 @@ namespace Afterburn.Client
 
         /// <param name="address">What the player typed.</param>
         /// <param name="ownAddress">Of this PC, or null without a network.</param>
+        /// <param name="hidesLabel">Unless the panel is open or the label says something important.</param>
         public MultiplayerLayout(
             Vector2 screen, DisplayTuning display, bool open, SessionState state, bool isHost, SessionEnd? problem,
-            string address, string ownAddress)
+            string address, string ownAddress, bool hidesLabel = false)
         {
             var wantedSize = display.ControlsTextHeight * screen.y;
             var (label, standsOut) = Describe(state, isHost, problem, ownAddress);
@@ -48,7 +49,9 @@ namespace Afterburn.Client
             var line = Pixels(LineHeight);
             var lowest = Mathf.Floor(LowestLabel * screen.y);
             Label = new Rect(edge, lowest - line, ScreenDrawing.WidthOf(label, fontSize) + 2f * edge, line);
-            Drawing.AddLabel(Label, label, fontSize, standsOut, ScreenDrawing.Background);
+            ShowsLabel = open || standsOut || !hidesLabel;
+            if (ShowsLabel)
+                Drawing.AddLabel(Label, label, fontSize, standsOut, ScreenDrawing.Background);
             if (!open)
                 return;
 
@@ -79,8 +82,10 @@ namespace Afterburn.Client
 
         public ScreenDrawing Drawing { get; } = new ScreenDrawing();
 
-        /// <summary>Always there. A click on it opens and closes the panel.</summary>
+        /// <summary>Its place, also while it is hidden. A click on it opens and closes the panel.</summary>
         public Rect Label { get; }
+
+        public bool ShowsLabel { get; }
 
         /// <summary>Empty while it is closed.</summary>
         public Rect Panel { get; }

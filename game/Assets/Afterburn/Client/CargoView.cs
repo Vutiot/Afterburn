@@ -75,7 +75,7 @@ namespace Afterburn.Client
 
         /// <summary>
         /// Whether nothing of the arena is between a place and the camera. Ships do not count, or a player's own
-        /// would hide what is right ahead.
+        /// would hide what is right ahead, but clouds do.
         /// </summary>
         public static bool IsInSight(PhysicsScene physics, Vector3 camera, Vector3 place, float furthest)
         {

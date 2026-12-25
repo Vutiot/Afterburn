@@ -120,6 +120,18 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void HiddenLabelComesBackWhenItMatters([NUnit.Framework.Range(0, 6)] int situation, [Values] bool open)
+        {
+            var (state, host, problem) = Situations[situation];
+            var hidden = new MultiplayerLayout(Sizes[0], Tuning, open, state, host, problem, "", null, hidesLabel: true);
+            var shown = new MultiplayerLayout(Sizes[0], Tuning, open, state, host, problem, "", null);
+            var matters = open || problem != null || state is SessionState.Waiting or SessionState.Joining;
+            Assert.That(hidden.ShowsLabel, Is.EqualTo(matters));
+            Assert.That(hidden.Drawing.Texts.Count, Is.EqualTo(shown.Drawing.Texts.Count - (matters ? 0 : 1)));
+            Assert.That(hidden.Label, Is.EqualTo(shown.Label), "What stands above it stays where it is.");
+        }
+
+        [Test]
         public void OnlyOnePanelIsOpenAtATime()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();

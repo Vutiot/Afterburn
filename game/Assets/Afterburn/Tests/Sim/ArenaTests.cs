@@ -65,7 +65,7 @@ namespace Afterburn.Sim.Tests
         {
             var arena = Load();
             // The round edge of an arena is invisible, and nobody gets to what lies behind it.
-            var walls = arena.GetComponentsInChildren<MeshCollider>().ToLookup(part => part.name == "Collider_Limit", part => part.sharedMesh);
+            var walls = arena.GetComponentsInChildren<MeshCollider>().Where(part => part.name != "Cloud").ToLookup(part => part.name == "Collider_Limit", part => part.sharedMesh);
             var edge = walls[true].Select(mesh => mesh.bounds.extents.x * 1000f).DefaultIfEmpty(float.PositiveInfinity).Single();
             var solid = Corners(walls[false]);
             // The thin lights sit on the walls, and a Ship passes through them, as through clouds.

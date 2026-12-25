@@ -221,7 +221,9 @@ namespace Afterburn.Sim.Tests
             Assert.That(parts.Single(part => part.name == "Collider_Limit").GetComponent<Renderer>(), Is.Null);
             var cloud = parts.Single(part => part.name == "Cloud");
             Assert.That(cloud.GetComponent<Renderer>(), Is.Not.Null);
-            Assert.That(cloud.GetComponent<Collider>(), Is.Null);
+            // It only answers a question for every layer. RoundTests fly through it.
+            Assert.That(cloud.GetComponent<Collider>().excludeLayers.value, Is.EqualTo(~0));
+            Assert.That(1 << cloud.gameObject.layer & Physics.DefaultRaycastLayers, Is.Zero);
         }
 
         /// <summary>The middle of every plate that is at most 3 m thick, has some size, and room in front.</summary>

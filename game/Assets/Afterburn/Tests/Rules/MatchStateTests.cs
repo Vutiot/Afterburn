@@ -84,6 +84,10 @@ namespace Afterburn.Rules.Tests
             Assert.That(new MatchState(1, tuning, model).Model, Is.EqualTo(model));
 
         [Test]
+        public void MatchBeginsWithTheChosenSpeedLimit([Values] bool chosen) =>
+            Assert.That(new MatchState(1, tuning, FlightModel.Hover, speedLimitOn: chosen).SpeedLimitOn, Is.EqualTo(chosen));
+
+        [Test]
         public void SixAxisIsNotOfferedAndTheReferenceIs()
         {
             Assert.That(FlightModels.Offered,

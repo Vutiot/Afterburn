@@ -169,6 +169,66 @@ namespace Afterburn.Sim.Tests
         }
 
         [Test]
+        public void PowersKeepToTheSpeedLimit([Values] bool field)
+        {
+            using var match = new Match(TestRoom);
+            var limit = FlightWorld.Tuning.SpeedLimit;
+            var place = new Vector3(-225f, 150f, -100f);
+            // The one with the hook flies away, and the other one is about to be thrown forward.
+            match.Throw(0, place + Vector3.forward * (field ? -10f : 60f), Vector3.forward * (field ? 0f : limit));
+            match.Throw(1, place, Vector3.forward * limit * 0.95f);
+            var highest = 0f;
+            match.Run(0.01f, new ShipInput(default, forceField: field, grapple: !field), ShipInput.None, Watch);
+            match.Run(0.3f, Watch);
+            Assert.That(highest, Is.LessThan(limit * 1.01f));
+
+            void Watch() => highest = Mathf.Max(highest, match.Ships[1].Velocity.magnitude);
+        }
+
+        [Test]
+        public void HookGoesWhereThePlayerLooksDuringAFlip()
+        {
+            using var match = new Match(TestRoom, FlightModel.Rocket);
+            var place = new Vector3(-225f, 150f, -100f);
+            match.Throw(0, place, Vector3.zero);
+            match.Throw(1, place + Vector3.forward * 80f, Vector3.zero);
+            match.Run(0.01f, new ShipInput(new Numerics.Vector3(0f, 0f, 1f), flip: true), ShipInput.None);
+            for (var i = 0; i < 1000 && Vector3.Dot(match.Ships[0].Rotation * Vector3.forward, Vector3.forward) > 0f; i++)
+                match.Run(0.01f);
+            Assert.That(match.Simulation.IsFlipping(0), Is.True);
+            match.Run(0.01f, new ShipInput(default, grapple: true), ShipInput.None);
+            Assert.That(match.Simulation.Held(0), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CloudHidesTheCargoAndStopsNoShip()
+        {
+            using var match = new Match("Arenas/Arena Wrecks.prefab");
+            var cloud = match.Room.GetComponentsInChildren<MeshCollider>().Single(part => part.name == "Cloud");
+            var corners = cloud.sharedMesh.vertices.Select(cloud.transform.TransformPoint).ToArray();
+            var flown = 0;
+            foreach (var place in match.Room.GetComponentsInChildren<PointA>().Select(point => point.transform.position))
+            {
+                foreach (var corner in corners)
+                {
+                    var way = (corner - place).normalized;
+                    var camera = place + way * 240f;
+                    if (!cloud.Raycast(new Ray(place, way), out var edge, 220f)
+                        || match.Physics.Raycast(place, way, 245f, Physics.DefaultRaycastLayers))
+                        continue;
+                    Assert.That(Client.CargoView.IsInSight(match.Physics, camera, place, 250f), Is.False);
+                    if (flown++ > 3)
+                        continue;
+                    match.Throw(0, edge.point - way * 5f, way * 150f);
+                    match.Run(0.1f);
+                    Assert.That(Vector3.Dot(match.Ships[0].Position - edge.point, way), Is.GreaterThan(5f));
+                    Assert.That(match.Rounds.Hull(0), Is.EqualTo(1f));
+                }
+            }
+            Assert.That(flown, Is.GreaterThan(0));
+        }
+
+        [Test]
         public void WallsStopThePowers()
         {
             using var match = new Match(TestRoom);

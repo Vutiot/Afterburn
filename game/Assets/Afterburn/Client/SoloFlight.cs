@@ -101,6 +101,7 @@ namespace Afterburn.Client
             // A match has just begun, and its arena opens after this frame.
             if (Multiplayer.Here.Session.Setup != null)
                 return;
+            multiplayerPanel.HidesLabel = comparison.HidesMenu;
             var busy = multiplayerPanel.Read() | settingsPanel.Read();
             if (arenaChoice.Read(busy || controls.MouseCaptured, out var clicked) is string arena)
             {

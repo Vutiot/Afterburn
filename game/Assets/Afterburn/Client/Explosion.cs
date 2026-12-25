@@ -17,8 +17,24 @@ namespace Afterburn.Client
 
         public float Width { set => width = value; }
 
-        private void Update()
+        /// <summary>It moves with this, and ends early when that disappears. By default it stays where it is.</summary>
+        public Transform Around { private get; set; }
+
+        private bool followed;
+
+        /// <summary>After everything has moved.</summary>
+        private void LateUpdate()
         {
+            if (Around != null && Around.gameObject.activeInHierarchy)
+            {
+                transform.position = Around.position;
+                followed = true;
+            }
+            else if (followed)
+            {
+                Destroy(gameObject);
+                return;
+            }
             age += Time.deltaTime;
             var progress = age / seconds;
             if (progress >= 1f)

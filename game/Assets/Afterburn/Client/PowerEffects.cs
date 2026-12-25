@@ -43,7 +43,9 @@ namespace Afterburn.Client
 
         private void Burst(Transform ship, float range)
         {
-            var burst = Instantiate(field, ship.position, Quaternion.identity, ship);
+            // Not a child of the Ship: hidden with it, the effect would go on when the Ship returns.
+            var burst = Instantiate(field, ship.position, Quaternion.identity, transform);
+            burst.Around = ship;
             burst.Width = 2f * range;
             burst.gameObject.SetActive(true);
         }

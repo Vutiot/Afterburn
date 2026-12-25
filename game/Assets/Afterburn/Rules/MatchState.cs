@@ -31,8 +31,9 @@ namespace Afterburn.Rules
 
         /// <param name="model">How every Ship flies at first.</param>
         /// <param name="plan">Null for a flight without Cargo, Hulls and score.</param>
-        public MatchState(int players, GameTuningData tuning, FlightModel model, MatchPlan plan = null)
+        public MatchState(int players, GameTuningData tuning, FlightModel model, MatchPlan plan = null, bool speedLimitOn = true)
         {
+            SpeedLimitOn = speedLimitOn;
             Rounds = plan == null ? null : new RoundState(plan, tuning);
             Powers = plan == null ? null : new PowerState(plan.Teams, tuning);
             Model = model;
@@ -60,7 +61,7 @@ namespace Afterburn.Rules
         public FlightModel Model { get; private set; }
 
         /// <summary>Whether the tuned speed limit applies. It stays as it is when the flight model changes.</summary>
-        public bool SpeedLimitOn { get; private set; } = true;
+        public bool SpeedLimitOn { get; private set; }
 
         /// <summary>What the players adjusted, for every flight model.</summary>
         public FlightSettings Settings { get; private set; } = FlightSettings.None;

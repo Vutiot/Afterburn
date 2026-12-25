@@ -39,9 +39,12 @@ namespace Afterburn.Client
 
         // Everything the layout was made for.
         private (Vector2 screen, float textHeight, bool open, SessionState state, bool host, SessionEnd? problem,
-            string address, string ownAddress) laidOut;
+            string address, (string ownAddress, bool hidesLabel) rest) laidOut;
 
         public bool IsOpen { get; private set; }
+
+        /// <summary>Whether the player took the menu off the screen, and this label with it. The keys still work.</summary>
+        public bool HidesLabel { private get; set; }
 
         /// <param name="newArena">The scene of this flight, to host a match in.</param>
         /// <param name="newTuning">The values of the game, for a match on this PC.</param>
@@ -86,7 +89,7 @@ namespace Afterburn.Client
             var clicked = click.WasPressedThisFrame() && !controls.MouseCaptured;
             var position = pointer.ReadValue<Vector2>();
             position.y = Screen.height - position.y;
-            if (clicked && shown.Label.Contains(position))
+            if (clicked && shown.ShowsLabel && shown.Label.Contains(position))
             {
                 Toggle();
                 return true;
@@ -145,13 +148,13 @@ namespace Afterburn.Client
         {
             var session = multiplayer.Session;
             var wanted = (screen, tuning.Display.ControlsTextHeight, IsOpen, session.State, session.IsHost,
-                multiplayer.Problem, address, ownAddress);
+                multiplayer.Problem, address, (ownAddress, HidesLabel));
             if (layout == null || !wanted.Equals(laidOut))
             {
                 laidOut = wanted;
                 layout = new MultiplayerLayout(
                     screen, tuning.Display, IsOpen, session.State, session.IsHost, multiplayer.Problem, address,
-                    ownAddress);
+                    ownAddress, HidesLabel);
             }
             return layout;
         }
