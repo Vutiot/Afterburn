@@ -18,7 +18,7 @@ if [ -z "$client" ]; then
 fi
 
 return_license() {
-  "$client" --return-ulf --username "$email" --password "$password" ||
+  "$client" --deactivate-all --username "$email" --password "$password" ||
     echo "::warning::The Unity license was not returned."
 }
 trap return_license EXIT
