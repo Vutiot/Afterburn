@@ -82,7 +82,13 @@ namespace Afterburn.Client
             {
                 Position = start.position, Rotation = start.rotation, EnginesOn = true, Hull = 1f,
             }).ToArray();
-            views = setup.Teams.Select(team => Instantiate(parts.ShipViewOf(team))).ToArray();
+            views = setup.Teams.Select(team =>
+            {
+                var view = Instantiate(parts.ShipViewOf(team));
+                if (team >= 2)
+                    view.Tint(TeamColors.Of(team));
+                return view;
+            }).ToArray();
             for (var player = 0; player < views.Length; player++)
                 views[player].Place(ships[player]);
             followCamera.Snap(views[setup.Player].transform, values.Camera);

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Afterburn.Rules;
 
 namespace Afterburn.Net
@@ -41,8 +40,6 @@ namespace Afterburn.Net
         /// <summary>Raise it with every change to a message, so that two versions never play together.</summary>
         private const string Ticket = "Afterburn 3";
 
-        private const int Teams = 2;
-
         private readonly Func<ILink> connect;
 
         // In the order of the player IDs, from player 1.
@@ -50,6 +47,7 @@ namespace Afterburn.Net
         private ILink link;
         private string arena;
         private GameTuningData tuning;
+        private GameMode mode;
         private int matches;
 
         /// <param name="connect">Makes a new link for every session.</param>
@@ -74,11 +72,18 @@ namespace Afterburn.Net
 
         public bool IsHost { get; private set; }
 
+        /// <summary>The teams of the match that is hosted or played. Null when this PC only joined, or is alone.</summary>
+        public GameMode Mode => mode;
+
         /// <param name="newArena">Where the match will be. ChangeArena changes it.</param>
-        public void Host(string newArena, GameTuningData newTuning)
+        /// <param name="newMode">
+        /// Who plays with whom. Without one, it is two teams and as many players as the Network tuning says.
+        /// </param>
+        public void Host(string newArena, GameTuningData newTuning, GameMode newMode = null)
         {
             Leave();
             (arena, tuning, IsHost) = (newArena, newTuning, true);
+            mode = newMode ?? GameMode.OfPlayers(newTuning.Network.Players);
             Open();
             State = SessionState.Waiting;
             if (!link.Host(tuning.Network.Port, tuning.Network.GiveUpSeconds, Refuse))
@@ -120,7 +125,7 @@ namespace Afterburn.Net
             link?.Dispose();
             link = null;
             guests.Clear();
-            (State, Setup, IsHost) = (SessionState.Off, null, false);
+            (State, Setup, IsHost, mode) = (SessionState.Off, null, false, null);
         }
 
         /// <summary>Ends the session for a reason that the player should know.</summary>
@@ -146,7 +151,7 @@ namespace Afterburn.Net
         {
             if (ticket != Ticket)
                 return nameof(SessionEnd.OtherVersion);
-            return State != SessionState.Waiting || guests.Count + 1 >= tuning.Network.Players
+            return State != SessionState.Waiting || guests.Count + 1 >= mode.Players
                 ? nameof(SessionEnd.MatchIsFull) : null;
         }
 
@@ -159,7 +164,7 @@ namespace Afterburn.Net
                 return;
             }
             guests.Add(guest);
-            if (guests.Count + 1 == tuning.Network.Players)
+            if (guests.Count + 1 == mode.Players)
                 Begin();
         }
 
@@ -183,7 +188,7 @@ namespace Afterburn.Net
         {
             Match = matches,
             Player = player,
-            Teams = Enumerable.Range(0, guests.Count + 1).Select(each => each % Teams).ToArray(),
+            Teams = mode.TeamOfEach(),
             Arena = arena,
             Tuning = tuning,
         };

@@ -11,8 +11,7 @@ namespace Afterburn.Client
     /// </summary>
     public sealed class PlayerMarkers : MonoBehaviour
     {
-        private static readonly Color[] TeamColors = { new Color(1f, 0.55f, 0.1f), new Color(0.3f, 0.65f, 1f) };
-
+        
         private readonly List<(Vector2 place, string words, Color color)> markers =
             new List<(Vector2, string, Color)>();
         private float textHeight;
@@ -57,7 +56,7 @@ namespace Afterburn.Client
         }
 
         public void AddShip(Camera view, Vector3 own, Vector3 ship, string name, int team) =>
-            Add(view, own, ship, name, TeamColors[team % TeamColors.Length]);
+            Add(view, own, ship, name, TeamColors.Of(team));
 
         private void OnGUI()
         {

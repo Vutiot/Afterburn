@@ -54,8 +54,8 @@ namespace Afterburn.Client
             public Explosion ExplosionPrefab => flight.explosionPrefab;
             public PowerEffects PowerEffectsPrefab => flight.powerEffectsPrefab;
 
-            /// <summary>Team 0 is orange and team 1 is blue.</summary>
-            public ShipView ShipViewOf(int team) => team == 0 ? flight.shipViewPrefab : flight.blueShipViewPrefab;
+            /// <summary>Team 0 is orange and team 1 is blue. The next ones are those two, tinted green and violet.</summary>
+            public ShipView ShipViewOf(int team) => team % 2 == 0 ? flight.shipViewPrefab : flight.blueShipViewPrefab;
         }
 
         private void Start()
