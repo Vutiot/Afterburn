@@ -25,6 +25,7 @@ namespace Afterburn.Client
         private readonly PressCounter previousModel;
         private readonly PressCounter toggleSpeedLimit;
         private readonly PressCounter toggleControlsList;
+        private readonly PressCounter toggleMenu;
 
         // The same devices as above, untouched, for flight models that use them in another way.
         private readonly InputAction stick;
@@ -67,6 +68,7 @@ namespace Afterburn.Client
             previousModel = new PressCounter(map.FindAction("PreviousModel", throwIfNotFound: true));
             toggleSpeedLimit = new PressCounter(map.FindAction("ToggleSpeedLimit", throwIfNotFound: true));
             toggleControlsList = new PressCounter(map.FindAction("ToggleControlsList", throwIfNotFound: true));
+            toggleMenu = new PressCounter(map.FindAction("ToggleMenu", throwIfNotFound: true));
             stick = map.FindAction("Stick", throwIfNotFound: true);
             rightTrigger = map.FindAction("RightTrigger", throwIfNotFound: true);
             leftTrigger = map.FindAction("LeftTrigger", throwIfNotFound: true);
@@ -124,6 +126,9 @@ namespace Afterburn.Client
         /// because it changes nothing in the game.
         /// </summary>
         public bool TakeControlsListToggle() => toggleControlsList.Take();
+
+        /// <summary>The same for the menu around the flight.</summary>
+        public bool TakeMenuToggle() => toggleMenu.Take();
 
         /// <summary>The next Read hands these to the game, once.</summary>
         public void AskFor(FlightSettings wanted) => settings = wanted;

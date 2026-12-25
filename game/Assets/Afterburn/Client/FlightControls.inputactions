@@ -141,6 +141,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ToggleMenu",
+                    "type": "Button",
+                    "id": "5e2d8c17-90b3-4f6a-8d41-c7a6f0b9e352",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleControlsList",
                     "type": "Button",
                     "id": "f2be11ed-bdf0-5e47-a798-196a7cf97c7e",
@@ -565,6 +574,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "ToggleSettings",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a3f19b64-2c7e-4d05-b8e6-1f94d27c603b",
+                    "path": "<Keyboard>/i",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleMenu",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
