@@ -283,6 +283,12 @@ namespace Afterburn.Client
             {
                 if (round.Phase != RoundPhase.Hunt)
                     return;
+                for (var player = 0; player < views.Length; player++)
+                {
+                    if (player != setup.Player && player != round.Carrier && !ships[player].Destroyed
+                        && setup.Teams[player] == setup.Teams[setup.Player])
+                        playerMarkers.AddShip(view, own, views[player].transform.position, "Allié ", setup.Teams[player]);
+                }
                 if (!round.Found)
                 {
                     // Until somebody finds the Cargo, only the eyes of the player may help to find it.

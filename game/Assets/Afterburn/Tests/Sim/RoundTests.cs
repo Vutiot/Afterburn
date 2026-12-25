@@ -310,7 +310,7 @@ namespace Afterburn.Sim.Tests
                 .Where(marker => marker is PointA || marker is PointB || marker is TeamStart))
             {
                 Assert.That(match.Physics.OverlapSphere(place.transform.position, 6f, new Collider[1], Physics.AllLayers,
-                    QueryTriggerInteraction.Ignore), Is.EqualTo(place is TeamStart ? 1 : 0), place.name);
+                    QueryTriggerInteraction.Ignore), Is.EqualTo(place is TeamStart { TeamId: < 2 } ? 1 : 0), place.name);
                 if (place is TeamStart)
                     continue;
                 var ways = match.Ships.Select(ship => Vector3.Distance(ship.Position, place.transform.position)).ToArray();

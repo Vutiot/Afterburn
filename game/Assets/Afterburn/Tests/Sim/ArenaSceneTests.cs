@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Afterburn.Client;
+using Afterburn.Rules;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -61,6 +62,24 @@ namespace Afterburn.Sim.Tests
                 Assert.That(physics.Raycast(start.position, start.forward, out var ahead), start.name);
                 Assert.That(ahead.distance, Is.GreaterThan(100f));
                 Assert.That(start.up.y, Is.EqualTo(1f).Within(0.001f));
+            }
+        }
+
+        [Test]
+        public void NoTeamOfAnyModeStartsBesideAnother()
+        {
+            foreach (var mode in GameMode.All)
+            {
+                var teams = mode.TeamOfEach();
+                var places = StartPlaces.For(All<TeamStart>(), teams, 6f);
+                for (var one = 0; one < teams.Length; one++)
+                for (var other = 0; other < one; other++)
+                {
+                    var apart = Vector3.Distance(places[one].position, places[other].position);
+                    // Further than the hook reaches.
+                    Assert.That(apart, teams[one] == teams[other] ? Is.EqualTo(6f).Within(0.01f) : Is.GreaterThan(180f),
+                        $"{mode.Name}, players {other} and {one}");
+                }
             }
         }
 

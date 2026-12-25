@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Afterburn.Net;
 using Afterburn.Rules;
 using UnityEngine;
@@ -15,6 +16,9 @@ namespace Afterburn.Client
     {
         /// <summary>Starts the game as a host at once, for instance to try a match with two windows on one PC.</summary>
         private const string HostArgument = "-afterburn-host";
+
+        /// <summary>The mode to host, by its name, such as 2v2. It comes after this. A duel without it.</summary>
+        private const string ModeArgument = "-afterburn-mode";
 
         /// <summary>Joins at once. The address comes after it.</summary>
         private const string JoinArgument = "-afterburn-join";
@@ -66,8 +70,10 @@ namespace Afterburn.Client
             commandLineRead = true;
             var arguments = Environment.GetCommandLineArgs();
             var join = Array.IndexOf(arguments, JoinArgument);
+            var mode = Array.IndexOf(arguments, ModeArgument);
             if (Array.IndexOf(arguments, HostArgument) >= 0)
-                Host(arena, tuning);
+                Host(arena, tuning, mode >= 0 && mode + 1 < arguments.Length
+                    ? GameMode.All.FirstOrDefault(each => each.Name == arguments[mode + 1]) : null);
             else if (join >= 0 && join + 1 < arguments.Length && MultiplayerPanel.IsAddress(arguments[join + 1]))
                 Join(arguments[join + 1], tuning.Network);
         }

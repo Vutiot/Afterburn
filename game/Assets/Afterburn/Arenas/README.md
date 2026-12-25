@@ -26,6 +26,7 @@ Both arenas have been flown in Unity, in the versions that are here. `WreckTests
 | `PointA_1` to `PointA_6` | Hidden cargo spots. The wrecks also have `PointA_7` and `PointA_8`, on the upper and lower floors of the giant wreck in the middle |
 | `PointB_1`, `PointB_2` | Delivery points |
 | `TeamStart_1`, `TeamStart_2` | Orange and blue starts, equally far from every point above (gap of 2.5% at most) |
+| `TeamStart_3`, `TeamStart_4` | Green and violet starts, for the modes with more teams. Not in the models: `ArenaPrefabs` adds them |
 
 The simulation finds places through marker components (AD-12), so turn the named empties into those components in `ArenaPrefabs.cs`.
 

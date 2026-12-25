@@ -83,7 +83,7 @@ namespace Afterburn.Sim.Tests
         public void ArenaHasAllThePlacesThatTheGameLooksFor()
         {
             var arena = Load();
-            Assert.That(arena.GetComponentsInChildren<TeamStart>().Select(start => start.TeamId), Is.EquivalentTo(new[] { 0, 1 }));
+            Assert.That(arena.GetComponentsInChildren<TeamStart>().Select(start => start.TeamId), Is.EquivalentTo(new[] { 0, 1, 2, 3 }));
             Assert.That(arena.GetComponentsInChildren<PointA>(), Has.Length.EqualTo(cargoPlaces));
             Assert.That(arena.GetComponentsInChildren<PointB>(), Has.Length.EqualTo(2));
             var floor = arena.GetComponentsInChildren<ArenaFloor>().Single();

@@ -191,6 +191,8 @@ Transform:
   - {fileID: 7110425287280263761}
   - {fileID: 7157918619511751056}
   - {fileID: 4769979616524033712}
+  - {fileID: 3968957985417116882}
+  - {fileID: 3764602605233251865}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1355452344484231041
@@ -1021,6 +1023,51 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3963926205582611874
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3968957985417116882}
+  - component: {fileID: 4833352707892619624}
+  m_Layer: 0
+  m_Name: TeamStart_3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3968957985417116882
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3963926205582611874}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.94528645, z: -0, w: 0.3262415}
+  m_LocalPosition: {x: -315, y: -1, z: 402}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1019793541431384255}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4833352707892619624
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3963926205582611874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bafee99276866d409d9b80f69bdab49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.TeamStart
+  teamId: 2
 --- !u!1 &4642057513171537159
 GameObject:
   m_ObjectHideFlags: 0
@@ -1882,6 +1929,51 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8001122114702100788
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3764602605233251865}
+  - component: {fileID: 1137793834659718994}
+  m_Layer: 0
+  m_Name: TeamStart_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3764602605233251865
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8001122114702100788}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.8966461, z: -0, w: -0.4427481}
+  m_LocalPosition: {x: 414, y: -29, z: 317}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1019793541431384255}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1137793834659718994
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8001122114702100788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bafee99276866d409d9b80f69bdab49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Afterburn.Sim::Afterburn.Sim.TeamStart
+  teamId: 3
 --- !u!1 &8896306009696253582
 GameObject:
   m_ObjectHideFlags: 0

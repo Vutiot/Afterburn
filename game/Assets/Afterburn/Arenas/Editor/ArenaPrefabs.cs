@@ -35,6 +35,16 @@ namespace Afterburn.Arenas.Editor
             ["Lava"] = new Color(1.6f, 0.16f, 0.048f),
         };
 
+        /// <summary>
+        /// The models only know the starts of two teams. Teams 2 and 3 start here, in open space, out of sight of
+        /// every Cargo and about as far from them as each other. In metres.
+        /// </summary>
+        static readonly Dictionary<string, Vector3[]> MoreStarts = new()
+        {
+            ["mine"] = new[] { new Vector3(-315f, -1f, 402f), new Vector3(414f, -29f, 317f) },
+            ["wrecks"] = new[] { new Vector3(-322f, 187f, -408f), new Vector3(332f, 187f, -408f) },
+        };
+
         [MenuItem("Afterburn/Arenas/Build prefabs")]
         static void BuildAllAfterAsking()
         {
@@ -163,8 +173,21 @@ namespace Afterburn.Arenas.Editor
             }
             foreach (var place in arena.GetComponentsInChildren<Transform>())
                 Mark(place);
+            AddStarts(arena, MoreStarts[id]);
             PrefabUtility.SaveAsPrefabAsset(arena, $"{Folder}/{title}.prefab");
             Object.DestroyImmediate(arena);
+        }
+
+        /// <param name="places">Of the teams from 2 on.</param>
+        internal static void AddStarts(GameObject arena, Vector3[] places)
+        {
+            for (var team = 2; team < places.Length + 2; team++)
+            {
+                var place = new GameObject($"TeamStart_{team + 1}").transform;
+                place.SetParent(arena.transform, false);
+                place.position = places[team - 2];
+                Mark(place);
+            }
         }
 
         /// <summary>The model can only name its places. The game finds them by these components.</summary>
