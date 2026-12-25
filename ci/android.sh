@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# Activates Unity, runs the EditMode tests, then builds the APK.
+# Activates Unity, then builds the APK or runs the EditMode tests: android.sh apk|tests
 # Runs inside the unityci/editor image, from the repository root.
 set -euo pipefail
+
+task=${1:-}
+case $task in
+  apk | tests) ;;
+  *) echo "Usage: android.sh apk|tests" >&2; exit 2 ;;
+esac
 
 email=$UNITY_EMAIL
 password=$UNITY_PASSWORD
@@ -42,15 +48,16 @@ run_unity() {
   unity-editor -batchmode -nographics -projectPath "$PWD/game" -logFile - "$@"
 }
 
-echo "::group::EditMode tests"
-run_unity -runTests -testPlatform EditMode -testResults "$out/editmode.xml"
-echo "::endgroup::"
+if [ "$task" = apk ]; then
+  run_unity -quit -buildTarget Android -executeMethod Afterburn.Build.Editor.AndroidBuild.Apk
+  test -s game/Builds/Afterburn.apk
+  exit
+fi
+
+# The layout tests measure texts in Liberation Sans, the font of Unity. Without its bold face, Linux takes a wider one.
+apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-liberation
+run_unity -buildTarget StandaloneLinux64 -runTests -testPlatform EditMode -testResults "$out/editmode.xml"
 if [ ! -s "$out/editmode.xml" ]; then
   echo "::error::Unity wrote no test results."
   exit 1
 fi
-
-echo "::group::APK"
-run_unity -quit -buildTarget Android -executeMethod Afterburn.Build.Editor.AndroidBuild.Apk
-echo "::endgroup::"
-test -s game/Builds/Afterburn.apk
