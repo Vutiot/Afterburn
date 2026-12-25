@@ -1,5 +1,6 @@
 using System.Linq;
 using Afterburn.Client;
+using Afterburn.Rules;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -123,6 +124,22 @@ namespace Afterburn.Sim.Tests
             tracker.Update(new[] { Move(1, grapple + new Vector2(0f, -200f)) }, Layout);
             Assert.That(tracker.TakeLook(), Is.EqualTo(Vector2.zero));
             Assert.That(tracker.Stick, Is.EqualTo(Vector2.zero));
+        }
+
+        [TestCase(TouchButton.Flip, FlightModel.Rocket, false, true)]
+        [TestCase(TouchButton.Flip, FlightModel.GripDrift, true, false)]
+        [TestCase(TouchButton.ForceField, FlightModel.GripDrift, true, true)]
+        [TestCase(TouchButton.ForceField, FlightModel.Rocket, false, false)]
+        [TestCase(TouchButton.Grapple, FlightModel.GripDrift, true, true)]
+        [TestCase(TouchButton.Grapple, FlightModel.Rocket, false, false)]
+        [TestCase(TouchButton.DropCargo, FlightModel.GripDrift, true, true)]
+        [TestCase(TouchButton.DropCargo, FlightModel.Rocket, false, false)]
+        [TestCase(TouchButton.Dash, FlightModel.GripDrift, false, true)]
+        public void OnlyButtonsThatDoSomethingAreOffered(TouchButton button, FlightModel model, bool inMatch, bool offered)
+        {
+            var layout = new TouchLayout(Screen, model, inMatch);
+            Assert.That(layout.Offered.Contains(button), Is.EqualTo(offered));
+            Assert.That(layout.ButtonAt(layout.PlaceOf(button).center) == button, Is.EqualTo(offered));
         }
     }
 }

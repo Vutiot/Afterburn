@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using Afterburn.Rules;
 using UnityEngine;
 
 namespace Afterburn.Client
@@ -37,8 +40,19 @@ namespace Afterburn.Client
         /// <summary>How far a finger goes from where it began for a full push of the stick.</summary>
         public float StickRadius => Unit * 1.4f;
 
-        public TouchLayout(Vector2 screen)
+        /// <summary>The buttons that do something now. The others are neither drawn nor touched.</summary>
+        public IReadOnlyList<TouchButton> Offered { get; }
+
+        /// <param name="model">Only the Rocket can flip.</param>
+        /// <param name="inMatch">The powers need opponents, and only a match has the Cargo.</param>
+        public TouchLayout(Vector2 screen, FlightModel model = FlightModel.Rocket, bool inMatch = true)
         {
+            Offered = Buttons.Where(button => button switch
+            {
+                TouchButton.Flip => model == FlightModel.Rocket,
+                TouchButton.ForceField or TouchButton.Grapple or TouchButton.DropCargo => inMatch,
+                _ => true,
+            }).ToArray();
             Screen = screen;
             Unit = Mathf.Round(Mathf.Min(screen.x, screen.y) * 0.16f);
         }
@@ -81,7 +95,7 @@ namespace Afterburn.Client
         /// <summary>The button at this place, or null.</summary>
         public TouchButton? ButtonAt(Vector2 position)
         {
-            foreach (var button in Buttons)
+            foreach (var button in Offered)
             {
                 if (PlaceOf(button).Contains(position))
                     return button;

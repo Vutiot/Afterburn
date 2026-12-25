@@ -20,7 +20,7 @@ namespace Afterburn.Client
             var tracker = controls.Tracker;
             var layout = controls.Layout;
             var drawing = new ScreenDrawing();
-            foreach (var button in TouchLayout.Buttons)
+            foreach (var button in layout.Offered)
             {
                 var place = layout.PlaceOf(button);
                 drawing.AddLabel(

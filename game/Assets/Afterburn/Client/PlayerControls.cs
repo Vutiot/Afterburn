@@ -87,6 +87,16 @@ namespace Afterburn.Client
             map.Enable();
         }
 
+        /// <summary>Set it in a match, whose powers have touch buttons of their own.</summary>
+        public bool InMatch
+        {
+            set
+            {
+                if (touch != null)
+                    touch.InMatch = value;
+            }
+        }
+
         /// <summary>
         /// Whether the mouse steers. Unity may also free it by itself, for instance in another window.
         /// </summary>
@@ -166,6 +176,8 @@ namespace Afterburn.Client
         public ShipInput Read(
             GameTuningData tuning, float seconds, FlightModel model = FlightModel.Hover, float speed = 0f)
         {
+            if (touch != null)
+                touch.Model = model;
             var turnSpeed = FlightModels.Of(model).TurnSpeed(speed, tuning);
             var touchStick = touch != null ? touch.Tracker.Stick : Vector2.zero;
             var stickMove = Vector2.ClampMagnitude(move.ReadValue<Vector2>() + touchStick, 1f);

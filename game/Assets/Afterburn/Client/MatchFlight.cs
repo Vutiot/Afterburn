@@ -60,7 +60,7 @@ namespace Afterburn.Client
             setup = session.Setup;
             var starts = StartPlaces.For(
                 FindObjectsByType<TeamStart>(), setup.Teams, setup.Tuning.Network.StartSpacing);
-            controls = new PlayerControls(parts.ControlsAsset) { MouseCaptured = mouseSteers };
+            controls = new PlayerControls(parts.ControlsAsset) { MouseCaptured = mouseSteers, InMatch = true };
             comparison = gameObject.AddComponent<FlightComparison>();
             followCamera = parts.FollowCamera;
             display = new PilotDisplay(

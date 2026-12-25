@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Afterburn.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem.EnhancedTouch;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
@@ -26,7 +27,12 @@ namespace Afterburn.Client
             drawer.AddComponent<TouchHud>().Show(this);
         }
 
-        public TouchLayout Layout => new TouchLayout(new Vector2(Screen.width, Screen.height));
+        /// <summary>What the Ship flies with now, which decides the buttons.</summary>
+        public FlightModel Model { private get; set; } = FlightModels.Reference;
+
+        public bool InMatch { private get; set; }
+
+        public TouchLayout Layout => new TouchLayout(new Vector2(Screen.width, Screen.height), Model, InMatch);
 
         public TouchTracker Tracker
         {

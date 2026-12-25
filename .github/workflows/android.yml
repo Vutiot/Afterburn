@@ -41,10 +41,13 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h /
 
-      # What Unity imported and compiled before, so that a build only redoes what changed.
+      # What Unity imported and compiled before, so that a build only redoes what changed. And the debug key that signs
+      # the APK: with another one, a phone refuses to update the game.
       - uses: actions/cache/restore@v6
         with:
-          path: game/Library
+          path: |
+            game/Library
+            android-home
           key: unity-library-${{ github.run_id }}
           restore-keys: unity-library-
 
@@ -54,7 +57,9 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           docker run --rm --shm-size=2g -e UNITY_EMAIL -e UNITY_PASSWORD \
-            -v "$PWD:/repo" -w /repo "$UNITY_IMAGE" bash ci/android.sh apk
+            -v "$PWD:/repo" -v "$PWD/android-home:/root/.android" -w /repo "$UNITY_IMAGE" bash ci/android.sh apk
+          # The container works as root, and the cache does not.
+          sudo chown -R "$USER" game/Library android-home
 
       - uses: actions/upload-artifact@v7
         with:
@@ -65,7 +70,9 @@ jobs:
       # Now, so that a failed test does not lose it.
       - uses: actions/cache/save@v6
         with:
-          path: game/Library
+          path: |
+            game/Library
+            android-home
           key: unity-library-${{ github.run_id }}
 
       # After the upload, so that an APK can be tried while the tests run. A failed test still fails the job.
