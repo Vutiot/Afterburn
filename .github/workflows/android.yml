@@ -1,0 +1,63 @@
+name: Android APK
+
+# Push only, never pull_request: the job reads the Unity account secrets.
+on:
+  push:
+    branches: [claude/project-thread-ay0gtp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A Personal license has few seats: never run two builds at once.
+concurrency:
+  group: unity-license
+
+env:
+  # unityci/editor:ubuntu-6000.7.1f1-android-4.0.0, pinned because it receives the Unity credentials.
+  UNITY_IMAGE: unityci/editor@sha256:5b65c239a011da11cd2da05785164d9840a6d72705130e59c4d3e6b200aad1ac
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check the Unity secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Add the repository secrets UNITY_EMAIL and UNITY_PASSWORD, then re-run this job."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Free disk space for the Unity image
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
+      - name: Test and build
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          docker run --rm -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$PWD:/repo" -w /repo "$UNITY_IMAGE" bash ci/android.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: ci-out/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Afterburn-apk
+          path: game/Builds/Afterburn.apk
+          if-no-files-found: error
