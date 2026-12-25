@@ -1,0 +1,8 @@
+{
+    "name": "Afterburn.Build.Editor",
+    "rootNamespace": "Afterburn.Build.Editor",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false,
+    "noEngineReferences": false
+}
