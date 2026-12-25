@@ -46,10 +46,10 @@ namespace Afterburn.Client
             }
         }
 
-        public void Host(string arena, GameTuningData tuning)
+        public void Host(string arena, GameTuningData tuning, GameMode mode = null)
         {
             Problem = null;
-            Session.Host(arena, tuning);
+            Session.Host(arena, tuning, mode);
         }
 
         public void Join(string address, NetworkTuning network)

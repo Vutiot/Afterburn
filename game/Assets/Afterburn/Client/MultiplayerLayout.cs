@@ -12,12 +12,13 @@ namespace Afterburn.Client
     /// </summary>
     public sealed class MultiplayerLayout
     {
-        public const string Title = "JOUER À DEUX";
-        public const string Invitation = "J / Start : jouer à deux";
+        public const string Title = "JOUER À PLUSIEURS";
+        public const string Invitation = "J / Start : jouer à plusieurs";
         public const string HostButton = "Héberger   (Y / clic)";
         public const string JoinButton = "Rejoindre   (X / Entrée / clic)";
         public const string CancelButton = "Annuler   (Y / Entrée / clic)";
         public const string LeaveButton = "Quitter la partie   (Y / Entrée / clic)";
+        public const string ModeButton = "Mode";
         public const string CloseButton = "Fermer ce menu   (J / Start / Échap / clic)";
 
         // In heights of a line of text.
@@ -37,12 +38,13 @@ namespace Afterburn.Client
         /// <param name="hidesLabel">Unless the panel is open or the label says something important.</param>
         public MultiplayerLayout(
             Vector2 screen, DisplayTuning display, bool open, SessionState state, bool isHost, SessionEnd? problem,
-            string address, string ownAddress, bool hidesLabel = false)
+            string address, string ownAddress, bool hidesLabel = false, GameMode mode = null)
         {
             var wantedSize = display.ControlsTextHeight * screen.y;
-            var (label, standsOut) = Describe(state, isHost, problem, ownAddress);
+            mode ??= GameMode.Duel;
+            var (label, standsOut) = Describe(state, isHost, problem, ownAddress, mode);
             var lines = Lines(state, isHost, address, ownAddress);
-            var names = ButtonNames(state);
+            var names = ButtonNames(state, mode);
             var fontSize = ScreenDrawing.LargestFontSize(wantedSize, size => Width(size) <= WidestPanel * screen.x);
 
             var edge = Pixels(Margin);
@@ -96,7 +98,7 @@ namespace Afterburn.Client
         /// <summary>What the player reads about the end of a session.</summary>
         public static string Explain(SessionEnd problem) => problem switch
         {
-            SessionEnd.OtherLeft => "L'autre joueur est parti",
+            SessionEnd.OtherLeft => "Un joueur est parti",
             SessionEnd.HostNotFound => "Aucune partie trouvée à cette adresse",
             SessionEnd.MatchIsFull => "La partie est déjà complète",
             SessionEnd.OtherVersion => "L'autre PC a une autre version du jeu",
@@ -105,11 +107,11 @@ namespace Afterburn.Client
         };
 
         private static (string words, bool standsOut) Describe(
-            SessionState state, bool isHost, SessionEnd? problem, string ownAddress) => state switch
+            SessionState state, bool isHost, SessionEnd? problem, string ownAddress, GameMode mode) => state switch
         {
-            SessionState.Waiting => ($"En attente d'un joueur sur {ownAddress ?? "ce PC"}", true),
+            SessionState.Waiting => ($"En attente de joueurs ({mode.Name}) sur {ownAddress ?? "ce PC"}", true),
             SessionState.Joining => ("Connexion à la partie...", true),
-            SessionState.Playing => (isHost ? "À deux : tu héberges   J / Start" : "À deux : invité   J / Start", false),
+            SessionState.Playing => (isHost ? "En partie : tu héberges   J / Start" : "En partie : invité   J / Start", false),
             _ => problem is SessionEnd known ? ($"{Explain(known)}   J / Start", true) : (Invitation, false),
         };
 
@@ -117,17 +119,23 @@ namespace Afterburn.Client
         {
             SessionState.Off => new[]
             {
-                "Les deux PC sont sur le même réseau.", $"Adresse de ce PC : {ownAddress ?? "aucun réseau"}",
+                "Tous les PC sont sur le même réseau.", $"Adresse de ce PC : {ownAddress ?? "aucun réseau"}",
                 $"Adresse de l'hôte (tape-la) : {address}_",
             },
-            SessionState.Waiting => new[] { $"L'autre joueur tape cette adresse : {ownAddress ?? "aucun réseau"}" },
+            SessionState.Waiting => new[] { $"Les autres joueurs tapent cette adresse : {ownAddress ?? "aucun réseau"}" },
             SessionState.Playing when !isHost => new[] { "L'hôte choisit l'arène, le mode et les réglages." },
             _ => new string[0],
         };
 
-        private static string[] ButtonNames(SessionState state) => state switch
+        /// <summary>Where the button that changes the mode is among the buttons of a session that has not begun.</summary>
+        public const int ModeIndex = 2;
+
+        private static string[] ButtonNames(SessionState state, GameMode mode) => state switch
         {
-            SessionState.Off => new[] { HostButton, JoinButton, CloseButton },
+            SessionState.Off => new[]
+            {
+                HostButton, JoinButton, $"{ModeButton} : {mode.Name} ({mode.Players} joueurs)   (M / clic)", CloseButton,
+            },
             SessionState.Playing => new[] { LeaveButton, CloseButton },
             _ => new[] { CancelButton, CloseButton },
         };

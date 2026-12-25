@@ -71,6 +71,28 @@ namespace Afterburn.Client
             enginesShownOn = ship.EnginesOn;
         }
 
+        /// <summary>
+        /// Colours the hull, for a team that has no ship model of its own. The nozzles keep their own light.
+        /// </summary>
+        public void Tint(Color color)
+        {
+            var tinted = new MaterialPropertyBlock();
+            // The names of the colour in the shaders that a ship can use.
+            tinted.SetColor("_BaseColor", color);
+            tinted.SetColor("_Color", color);
+            foreach (var part in GetComponentsInChildren<MeshRenderer>())
+            {
+                if (part.transform.IsChildOf(engineGlow.transform))
+                    continue;
+                var materials = part.sharedMaterials;
+                for (var slot = 0; slot < materials.Length; slot++)
+                {
+                    if (materials[slot] != nozzleMaterial)
+                        part.SetPropertyBlock(tinted, slot);
+                }
+            }
+        }
+
         private void LightNozzles(bool on)
         {
             if (nozzleMaterial == null)
