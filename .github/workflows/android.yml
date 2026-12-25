@@ -41,6 +41,13 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h /
 
+      # What Unity imported and compiled before, so that a build only redoes what changed.
+      - uses: actions/cache/restore@v6
+        with:
+          path: game/Library
+          key: unity-library-${{ github.run_id }}
+          restore-keys: unity-library-
+
       - name: Build the APK
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -54,6 +61,12 @@ jobs:
           name: Afterburn-apk
           path: game/Builds/Afterburn.apk
           if-no-files-found: error
+
+      # Now, so that a failed test does not lose it.
+      - uses: actions/cache/save@v6
+        with:
+          path: game/Library
+          key: unity-library-${{ github.run_id }}
 
       # After the upload, so that an APK can be tried while the tests run. A failed test still fails the job.
       - name: Run the EditMode tests
