@@ -49,10 +49,14 @@ namespace Afterburn.Client
 
         private readonly MouseLock mouseLock;
 
+        // Only on a phone or a tablet.
+        private readonly TouchControls touch;
+
         /// <param name="newMouseLock">Only for tests.</param>
         public PlayerControls(InputActionAsset source, MouseLock newMouseLock = null)
         {
             mouseLock = newMouseLock ?? new MouseLock();
+            touch = Application.isMobilePlatform ? new TouchControls() : null;
             // A copy, so that several players or tests never share enabled state.
             actions = UnityEngine.Object.Instantiate(source);
             var map = actions.FindActionMap("Flight", throwIfNotFound: true);
@@ -104,6 +108,21 @@ namespace Afterburn.Client
         /// <returns>Whether it asked Unity to capture the mouse now.</returns>
         public bool UpdateMouse(IReadOnlyList<Rect> modelTabs, Rect speedLimitButton, bool mayCapture = true)
         {
+            if (touch != null)
+            {
+                // No mouse to hold: a drag turns the Ship, and a tap only clicks.
+                pendingMousePixels += touch.Tracker.TakeLook() * TouchControls.LookScale;
+                if (captureMouse.WasPressedThisFrame())
+                {
+                    var position = pointer.ReadValue<Vector2>();
+                    var tab = IndexAt(position, modelTabs);
+                    if (tab >= 0)
+                        chosenModel = FlightModels.Offered[tab];
+                    else if (speedLimitButton.Contains(position))
+                        toggleSpeedLimit.Add();
+                }
+                return false;
+            }
             if (captureMouse.WasPressedThisFrame())
             {
                 // A captured mouse has no pointer, so it cannot be on a tab or a button.
@@ -134,7 +153,7 @@ namespace Afterburn.Client
         public bool TakeControlsListToggle() => toggleControlsList.Take();
 
         /// <summary>The same for the menu around the flight.</summary>
-        public bool TakeMenuToggle() => toggleMenu.Take();
+        public bool TakeMenuToggle() => toggleMenu.Take() | (touch != null && touch.Tracker.TakePress(TouchButton.Menu));
 
         /// <summary>The next Read hands these to the game, once.</summary>
         public void AskFor(FlightSettings wanted) => settings = wanted;
@@ -148,15 +167,18 @@ namespace Afterburn.Client
             GameTuningData tuning, float seconds, FlightModel model = FlightModel.Hover, float speed = 0f)
         {
             var turnSpeed = FlightModels.Of(model).TurnSpeed(speed, tuning);
-            var stickMove = move.ReadValue<Vector2>();
+            var touchStick = touch != null ? touch.Tracker.Stick : Vector2.zero;
+            var stickMove = Vector2.ClampMagnitude(move.ReadValue<Vector2>() + touchStick, 1f);
             var heldTurn = turn.ReadValue<Vector2>();
             var wantedTurn = heldTurn;
             var pitchSide = tuning.Controls.InvertPitch ? -1f : 1f;
             var keys = moveKeys.ReadValue<Vector2>();
-            var leftStick = stick.ReadValue<Vector2>();
+            var leftStick = Vector2.ClampMagnitude(stick.ReadValue<Vector2>() + touchStick, 1f);
             var (chosen, wantedSettings) = (chosenModel, settings);
             (chosenModel, settings) = (null, null);
-            var climbing = FullPull(climb.ReadValue<float>(), tuning.Controls);
+            var climbing = FullPull(climb.ReadValue<float>(), tuning.Controls)
+                + (touch != null && touch.Tracker.IsHeld(TouchButton.Up) ? 1f : 0f);
+            var sinking = descend.ReadValue<float>() + (touch != null && touch.Tracker.IsHeld(TouchButton.Down) ? 1f : 0f);
             var leftPull = leftTrigger.ReadValue<float>();
             if (chosen != null)
             {
@@ -169,11 +191,11 @@ namespace Afterburn.Client
             wantedTurn.y += TakeMouseTurn(ref pendingMousePixels.y, turnSpeed.Y, tuning.Controls, seconds);
 
             return new ShipInput(
-                new System.Numerics.Vector3(stickMove.x, climbing - descend.ReadValue<float>(), stickMove.y),
+                new System.Numerics.Vector3(stickMove.x, climbing - sinking, stickMove.y),
                 wantedTurn.x,
                 wantedTurn.y * pitchSide,
-                toggleEngines.Take(),
-                dash.Take(),
+                toggleEngines.Take() | Touched(TouchButton.Engines),
+                dash.Take() | Touched(TouchButton.Dash),
                 nextModel.Take(),
                 previousModel.Take(),
                 toggleSpeedLimit.Take(),
@@ -184,15 +206,22 @@ namespace Afterburn.Client
                 new System.Numerics.Vector2(heldTurn.x, heldTurn.y * pitchSide),
                 chosen,
                 wantedSettings,
-                flip.Take(),
-                dropCargo.Take(),
-                forceField.Take(),
-                grapple.Take());
+                flip.Take() | Touched(TouchButton.Flip),
+                dropCargo.Take() | Touched(TouchButton.DropCargo),
+                forceField.Take() | Touched(TouchButton.ForceField),
+                grapple.Take() | Touched(TouchButton.Grapple));
         }
+
+        private bool Touched(TouchButton button) => touch != null && touch.Tracker.TakePress(button);
 
         /// <summary>Call while a panel is open that uses the same buttons for something else.</summary>
         public void ForgetPowers()
         {
+            if (touch != null)
+            {
+                touch.Tracker.TakePress(TouchButton.ForceField);
+                touch.Tracker.TakePress(TouchButton.Grapple);
+            }
             forceField.Clear();
             grapple.Clear();
         }
@@ -225,6 +254,7 @@ namespace Afterburn.Client
         public void Dispose()
         {
             MouseCaptured = false;
+            touch?.Dispose();
             actions.Disable();
             if (Application.isPlaying)
                 UnityEngine.Object.Destroy(actions);

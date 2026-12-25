@@ -442,6 +442,17 @@
                 },
                 {
                     "name": "",
+                    "id": "87f2f616-29a6-45cf-8c1d-4986592cd5a5",
+                    "path": "<Touchscreen>/primaryTouch/press",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "CaptureMouse",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "5d8f0540-3b08-5a2e-923c-49442a0d627a",
                     "path": "<Keyboard>/escape",
                     "interactions": "",
@@ -861,7 +872,7 @@
                 {
                     "name": "",
                     "id": "f073d55e-dd93-56b8-a801-5762016411cd",
-                    "path": "<Mouse>/position",
+                    "path": "<Pointer>/position",
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
