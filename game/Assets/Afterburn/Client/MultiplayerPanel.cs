@@ -117,7 +117,9 @@ namespace Afterburn.Client
                 : confirm.WasPressedThisFrame() ? main
                 : off && typing != null && typing.mKey.wasPressedThisFrame ? MultiplayerLayout.ModeIndex
                 : clicked ? shown.Buttons.ToList().FindIndex(button => button.Contains(position)) : -1;
-            if (pressed == shown.Buttons.Count - 1)
+            if (clicked && UsesPhoneKeyboard && shown.AddressField.Contains(position))
+                OpenPhoneKeyboard();
+            else if (pressed == shown.Buttons.Count - 1)
                 Close();
             else if (pressed >= 0)
                 Press(pressed);
@@ -163,7 +165,7 @@ namespace Afterburn.Client
                 laidOut = wanted;
                 layout = new MultiplayerLayout(
                     screen, tuning.Display, IsOpen, session.State, session.IsHost, multiplayer.Problem, address,
-                    ownAddress, HidesLabel, mode);
+                    ownAddress, HidesLabel, mode, UsesPhoneKeyboard);
             }
             return layout;
         }
@@ -207,11 +209,19 @@ namespace Afterburn.Client
                 Close();
                 multiplayer.Host(arena, tuning, mode);
             }
-            else if (Application.isMobilePlatform && TouchScreenKeyboard.isSupported)
-                phoneKeyboard = TouchScreenKeyboard.Open(address, TouchScreenKeyboardType.NumbersAndPunctuation, false);
+            else if (UsesPhoneKeyboard && !IsAddress(address))
+                OpenPhoneKeyboard();
             else
                 Join();
         }
+
+        private static bool UsesPhoneKeyboard => Application.isMobilePlatform && TouchScreenKeyboard.isSupported;
+
+        /// <summary>
+        /// The keyboard for web addresses, because Android takes only one point in the ones for numbers.
+        /// </summary>
+        private void OpenPhoneKeyboard() =>
+            phoneKeyboard = TouchScreenKeyboard.Open(address, TouchScreenKeyboardType.URL, false);
 
         private void Join()
         {

@@ -31,19 +31,24 @@ namespace Afterburn.Client
         // At most this share of the width of the screen, so that a wide window keeps the Ship free.
         private const float WidestPanel = 0.96f;
 
+        // A finger needs larger rows than a mouse.
+        private const float PhoneScale = 1.5f;
+
         private readonly List<Rect> buttons = new List<Rect>();
 
         /// <param name="address">What the player typed.</param>
         /// <param name="ownAddress">Of this PC, or null without a network.</param>
         /// <param name="hidesLabel">Unless the panel is open or the label says something important.</param>
+        /// <param name="phone">Whether the player touches the panel, and has no keyboard to type on.</param>
         public MultiplayerLayout(
             Vector2 screen, DisplayTuning display, bool open, SessionState state, bool isHost, SessionEnd? problem,
-            string address, string ownAddress, bool hidesLabel = false, GameMode mode = null)
+            string address, string ownAddress, bool hidesLabel = false, GameMode mode = null,
+            bool phone = false)
         {
-            var wantedSize = display.ControlsTextHeight * screen.y;
+            var wantedSize = display.ControlsTextHeight * screen.y * (phone ? PhoneScale : 1f);
             mode ??= GameMode.Duel;
             var (label, standsOut) = Describe(state, isHost, problem, ownAddress, mode);
-            var lines = Lines(state, isHost, address, ownAddress);
+            var lines = Lines(state, isHost, address, ownAddress, phone);
             var names = ButtonNames(state, mode);
             var fontSize = ScreenDrawing.LargestFontSize(wantedSize, size => Width(size) <= WidestPanel * screen.x);
 
@@ -65,6 +70,11 @@ namespace Afterburn.Client
             foreach (var words in lines)
             {
                 place.y += line;
+                if (state == SessionState.Off && words == lines.Last())
+                {
+                    AddressField = new Rect(place.x + edge / 2f, place.y, place.width - edge, line);
+                    Drawing.AddBox(AddressField, ScreenDrawing.ButtonColor);
+                }
                 Drawing.AddText(new Rect(place.x + edge, place.y, place.width - 2f * edge, line), words, fontSize,
                     Color.white, TextAnchor.MiddleLeft);
             }
@@ -92,6 +102,9 @@ namespace Afterburn.Client
         /// <summary>Empty while it is closed.</summary>
         public Rect Panel { get; }
 
+        /// <summary>Where the player reads and changes the address of the host. Empty when there is nothing to type.</summary>
+        public Rect AddressField { get; }
+
         /// <summary>From top to bottom. The last one closes the panel, and the one before is what Enter does.</summary>
         public IReadOnlyList<Rect> Buttons => buttons;
 
@@ -115,12 +128,13 @@ namespace Afterburn.Client
             _ => problem is SessionEnd known ? ($"{Explain(known)}   J / Start", true) : (Invitation, false),
         };
 
-        private static string[] Lines(SessionState state, bool isHost, string address, string ownAddress) => state switch
+        private static string[] Lines(
+            SessionState state, bool isHost, string address, string ownAddress, bool phone) => state switch
         {
             SessionState.Off => new[]
             {
                 "Tous les PC sont sur le même réseau.", $"Adresse de ce PC : {ownAddress ?? "aucun réseau"}",
-                $"Adresse de l'hôte (tape-la) : {address}_",
+                $"Adresse de l'hôte ({(phone ? "touche ici" : "tape-la")}) : {address}_",
             },
             SessionState.Waiting => new[] { $"Les autres joueurs tapent cette adresse : {ownAddress ?? "aucun réseau"}" },
             SessionState.Playing when !isHost => new[] { "L'hôte choisit l'arène, le mode et les réglages." },

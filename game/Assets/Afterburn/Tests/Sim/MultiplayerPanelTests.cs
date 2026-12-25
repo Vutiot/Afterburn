@@ -183,5 +183,21 @@ namespace Afterburn.Sim.Tests
         [TestCase(null, "")]
         public void AnAddressFromAPhoneKeyboardKeepsOnlyWhatAnAddressHas(string text, string expected) =>
             Assert.That(MultiplayerPanel.AddressIn(text), Is.EqualTo(expected));
+
+        [Test]
+        public void PhonePanelFitsAndItsAddressFieldTouchesNoButton(
+            [ValueSource(nameof(Sizes))] Vector2 screen, [NUnit.Framework.Range(0, 6)] int situation)
+        {
+            var (state, host, problem) = Situations[situation];
+            var layout = new MultiplayerLayout(
+                screen, Tuning, true, state, host, problem, "255.255.255.255", "255.255.255.255", phone: true);
+            foreach (var (place, _) in layout.Drawing.Boxes)
+                ScreenLayoutTests.AssertInside(place, screen, "A box");
+            foreach (var text in layout.Drawing.Texts)
+                Assert.That(ScreenDrawing.Measure(text.Words, text.FontSize).x,
+                    Is.LessThanOrEqualTo(text.Place.width + 0.01f), text.Words);
+            Assert.That(layout.AddressField.width > 0f, Is.EqualTo(state == SessionState.Off));
+            Assert.That(layout.Buttons.Any(button => button.Overlaps(layout.AddressField)), Is.False);
+        }
     }
 }
