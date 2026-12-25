@@ -8,7 +8,10 @@ namespace Afterburn.Client
     /// <summary>Where each player starts in an arena, never two at the same place.</summary>
     public static class StartPlaces
     {
-        /// <param name="starts">Of the arena. A team without its own uses the first one.</param>
+        /// <param name="starts">
+        /// Of the arena. A team without its own uses another one in turn, so that teams 2 and 3 do not all start
+        /// together at the first marker.
+        /// </param>
         /// <param name="teams">The team of each player.</param>
         /// <param name="spacing">In metres, between players who start at the same marker.</param>
         /// <returns>One per player.</returns>
@@ -16,7 +19,7 @@ namespace Afterburn.Client
         {
             var markers = starts.OrderBy(start => start.TeamId).ToArray();
             var chosen = teams
-                .Select(team => markers.FirstOrDefault(marker => marker.TeamId == team) ?? markers[0]).ToArray();
+                .Select(team => markers.FirstOrDefault(marker => marker.TeamId == team) ?? markers[team % markers.Length]).ToArray();
             return chosen.Select((marker, player) =>
             {
                 var place = marker.transform;

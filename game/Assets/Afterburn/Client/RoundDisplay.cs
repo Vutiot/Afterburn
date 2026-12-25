@@ -22,7 +22,7 @@ namespace Afterburn.Client
         private const float HeadlineTop = 0.69f;
         private const float HeadlineTopWhenNarrow = 0.4f;
 
-        private static readonly string[] TeamNames = { "Orange", "Bleu" };
+        private static readonly string[] TeamNames = { "Orange", "Bleu", "Vert", "Violet" };
 
         private string[] column;
         private string[] headline;

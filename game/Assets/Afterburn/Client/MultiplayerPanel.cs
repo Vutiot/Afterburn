@@ -35,11 +35,12 @@ namespace Afterburn.Client
         private bool mouseSteered;
         private string address;
         private string ownAddress;
+        private GameMode mode = GameMode.Duel;
         private MultiplayerLayout layout;
 
         // Everything the layout was made for.
         private (Vector2 screen, float textHeight, bool open, SessionState state, bool host, SessionEnd? problem,
-            string address, (string ownAddress, bool hidesLabel) rest) laidOut;
+            string address, (string ownAddress, bool hidesLabel, string mode) rest) laidOut;
 
         public bool IsOpen { get; private set; }
 
@@ -103,12 +104,15 @@ namespace Afterburn.Client
                 return true;
             }
 
-            var main = shown.Buttons.Count - 2;
+            // Before a session there are two main buttons and the one for the mode; Enter still joins.
+            var off = multiplayer.Session.State == SessionState.Off;
+            var main = off ? 1 : shown.Buttons.Count - 2;
             var pressed = first.WasPressedThisFrame() ? 0
                 : second.WasPressedThisFrame() && main > 0 ? 1
                 : confirm.WasPressedThisFrame() ? main
+                : off && typing != null && typing.mKey.wasPressedThisFrame ? MultiplayerLayout.ModeIndex
                 : clicked ? shown.Buttons.ToList().FindIndex(button => button.Contains(position)) : -1;
-            if (pressed > main)
+            if (pressed == shown.Buttons.Count - 1)
                 Close();
             else if (pressed >= 0)
                 Press(pressed);
@@ -148,13 +152,13 @@ namespace Afterburn.Client
         {
             var session = multiplayer.Session;
             var wanted = (screen, tuning.Display.ControlsTextHeight, IsOpen, session.State, session.IsHost,
-                multiplayer.Problem, address, (ownAddress, HidesLabel));
+                multiplayer.Problem, address, (ownAddress, HidesLabel, mode.Name));
             if (layout == null || !wanted.Equals(laidOut))
             {
                 laidOut = wanted;
                 layout = new MultiplayerLayout(
                     screen, tuning.Display, IsOpen, session.State, session.IsHost, multiplayer.Problem, address,
-                    ownAddress, HidesLabel);
+                    ownAddress, HidesLabel, mode);
             }
             return layout;
         }
@@ -188,10 +192,12 @@ namespace Afterburn.Client
                 Close();
                 multiplayer.Leave();
             }
+            else if (button == MultiplayerLayout.ModeIndex)
+                mode = GameMode.Next(mode);
             else if (button == 0)
             {
                 Close();
-                multiplayer.Host(arena, tuning);
+                multiplayer.Host(arena, tuning, mode);
             }
             else if (IsAddress(address))
             {

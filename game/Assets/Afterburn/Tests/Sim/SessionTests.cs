@@ -190,6 +190,49 @@ namespace Afterburn.Sim.Tests
             }
         }
 
+        [Test]
+        public void HostChoosesAModeAndWaitsForAllItsPlayers()
+        {
+            var guests = Enumerable.Range(0, 5).Select(each => new Session(() => new FakeLink(hosts, "guest" + each))).ToArray();
+            host.Host(Arena, FlightWorld.Tuning, GameMode.All.Single(mode => mode.Name == "2v2v2"));
+            foreach (var each in guests.Take(4))
+                each.Join("host", FlightWorld.Tuning.Network);
+            PollEveryone(guests);
+            Assert.That(host.State, Is.EqualTo(SessionState.Waiting), "Two players are still missing.");
+            guests[4].Join("host", FlightWorld.Tuning.Network);
+            PollEveryone(guests);
+            Assert.That(host.State, Is.EqualTo(SessionState.Playing));
+            Assert.That(host.Setup.Teams, Is.EqualTo(new[] { 0, 1, 2, 0, 1, 2 }));
+            Assert.That(guests.Select(each => each.Setup.Player), Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
+            Assert.That(guests[4].Setup.Teams, Is.EqualTo(host.Setup.Teams));
+        }
+
+        [Test]
+        public void ModeMakesTheMatchFullWhenItsPlayersAreHere()
+        {
+            host.Host(Arena, FlightWorld.Tuning, GameMode.All.Single(mode => mode.Name == "1v1v1"));
+            guest.Join("host", FlightWorld.Tuning.Network);
+            PollAll();
+            Assert.That(host.State, Is.EqualTo(SessionState.Waiting));
+            var third = new Session(() => new FakeLink(hosts, "third"));
+            third.Join("host", FlightWorld.Tuning.Network);
+            host.Poll();
+            guest.Poll();
+            third.Poll();
+            host.Poll();
+            Assert.That(host.Setup.Teams, Is.EqualTo(new[] { 0, 1, 2 }));
+        }
+
+        private void PollEveryone(Session[] others)
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                host.Poll();
+                foreach (var other in others)
+                    other.Poll();
+            }
+        }
+
         private void Play()
         {
             host.Host(Arena, FlightWorld.Tuning);
