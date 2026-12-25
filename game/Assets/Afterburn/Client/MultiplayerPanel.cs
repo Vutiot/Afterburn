@@ -32,6 +32,9 @@ namespace Afterburn.Client
         private InputAction click;
         private InputAction pointer;
         private Keyboard typing;
+
+        // Of a phone or a tablet, while the player types the address. Null otherwise.
+        private TouchScreenKeyboard phoneKeyboard;
         private bool mouseSteered;
         private string address;
         private string ownAddress;
@@ -84,6 +87,8 @@ namespace Afterburn.Client
                 Close();
                 controls.MouseCaptured = false;
             }
+            if (phoneKeyboard != null)
+                return ReadPhoneKeyboard();
             if (toggle.WasPressedThisFrame())
                 Toggle();
             var shown = LayoutFor(new Vector2(Screen.width, Screen.height));
@@ -179,6 +184,9 @@ namespace Afterburn.Client
                 ? address + wanted : address;
         }
 
+        /// <summary>The address in what a phone's keyboard gives, which can hold spaces and other characters.</summary>
+        public static string AddressIn(string text) => (text ?? "").Aggregate("", Typed);
+
         private void Type(char character)
         {
             if (multiplayer.Session.State == SessionState.Off)
@@ -199,13 +207,34 @@ namespace Afterburn.Client
                 Close();
                 multiplayer.Host(arena, tuning, mode);
             }
-            else if (IsAddress(address))
-            {
-                PlayerPrefs.SetString(AddressKey, address);
-                PlayerPrefs.Save();
-                Close();
-                multiplayer.Join(address, tuning.Network);
-            }
+            else if (Application.isMobilePlatform && TouchScreenKeyboard.isSupported)
+                phoneKeyboard = TouchScreenKeyboard.Open(address, TouchScreenKeyboardType.NumbersAndPunctuation, false);
+            else
+                Join();
+        }
+
+        private void Join()
+        {
+            if (!IsAddress(address))
+                return;
+            PlayerPrefs.SetString(AddressKey, address);
+            PlayerPrefs.Save();
+            Close();
+            multiplayer.Join(address, tuning.Network);
+        }
+
+        /// <summary>Joins once the player confirms the address. Nothing else uses the fingers until then.</summary>
+        private bool ReadPhoneKeyboard()
+        {
+            var status = phoneKeyboard.status;
+            if (status != TouchScreenKeyboard.Status.Canceled)
+                address = AddressIn(phoneKeyboard.text);
+            if (status == TouchScreenKeyboard.Status.Visible)
+                return true;
+            phoneKeyboard = null;
+            if (status == TouchScreenKeyboard.Status.Done)
+                Join();
+            return true;
         }
 
         private void StopTyping()

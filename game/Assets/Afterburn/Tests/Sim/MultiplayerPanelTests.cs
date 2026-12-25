@@ -174,5 +174,14 @@ namespace Afterburn.Sim.Tests
             var (state, host, problem) = Situations[situation];
             return new MultiplayerLayout(screen, Tuning, open, state, host, problem, "255.255.255.255", "255.255.255.255");
         }
+
+        [TestCase("192.168.1.20", "192.168.1.20")]
+        [TestCase(" 192.168.1.20 \n", "192.168.1.20")]
+        [TestCase("192,168,1,20", "192.168.1.20")]
+        [TestCase("192.168.100.2000", "192.168.100.200")]
+        [TestCase("", "")]
+        [TestCase(null, "")]
+        public void AnAddressFromAPhoneKeyboardKeepsOnlyWhatAnAddressHas(string text, string expected) =>
+            Assert.That(MultiplayerPanel.AddressIn(text), Is.EqualTo(expected));
     }
 }
